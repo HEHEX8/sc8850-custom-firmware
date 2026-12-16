@@ -89,5 +89,5 @@ Build 0147〜0156 の汎用の分: ALL モードの INST MAP をその機種と�
 ## 公開 (2026-12-16)
 - 公開の倉庫 https://github.com/HEHEX8/sc8850-custom-firmware に、`tools/common/make_public.py` の写しを 1 つのコミットで載せた
   (ROM 由来の表・録音・市販曲の抜き出し・ビルドの像を除き、ホームのパスとメールアドレスを伏せる。コミットの名前は GitHub の伏せたメール)
-- リリース g0007 に SC8850_G0007.zip (343,776 バイト、SHA-256 7529df18…5f53) を上げた。説明は local/dist/g0007/release_notes.md
+- リリース g0007 に SC8850_G0007.zip を上げた。MIT License を付け、LICENSE を入れて上げ直した (344,565 バイト、SHA-256 5126f0dc…4b06)。説明は local/dist/g0007/release_notes.md
 - 写しを更新するときは、`make_public.py` で作り直したものを公開の倉庫の作業場 (~/Claude/sc8850-custom-firmware) に写してコミットする
