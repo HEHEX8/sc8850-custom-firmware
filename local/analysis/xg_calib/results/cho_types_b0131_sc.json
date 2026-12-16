@@ -1,0 +1,44 @@
+{
+ "FLANGER1": {
+  "sc": {
+   "delay_ms": 15.52,
+   "lfo_hz": 1.22,
+   "depth_ms": 12.286,
+   "fit_rms_ms": 8.078,
+   "gain": 0.7368,
+   "level_db": -8.73,
+   "leak_db": -74.6,
+   "fb": 0.51,
+   "d_min": 7.383,
+   "d_max": 40.63
+  }
+ },
+ "FLANGER2": {
+  "sc": {
+   "delay_ms": 11.601,
+   "lfo_hz": 1.33,
+   "depth_ms": 9.038,
+   "fit_rms_ms": 1.682,
+   "gain": 0.9605,
+   "level_db": -6.5,
+   "leak_db": -66.4,
+   "fb": 0.558,
+   "d_min": 7.647,
+   "d_max": 15.568
+  }
+ },
+ "FLANGER3": {
+  "sc": {
+   "delay_ms": 31.989,
+   "lfo_hz": 3.16,
+   "depth_ms": 21.666,
+   "fit_rms_ms": 14.978,
+   "gain": 0.8272,
+   "level_db": -4.79,
+   "leak_db": -74.0,
+   "fb": 0.402,
+   "d_min": 0.0,
+   "d_max": 84.476
+  }
+ }
+}

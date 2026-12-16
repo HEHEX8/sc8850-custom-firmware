@@ -1,0 +1,717 @@
+{
+ "0000": {
+  "name": "00 Thru",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.5841562499999977,
+  "tail": 30
+ },
+ "0100": {
+  "name": "01 Stereo-EQ",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.638343749999997,
+  "tail": 30
+ },
+ "0101": {
+  "name": "02 Spectrum",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.4326562499999973,
+  "tail": 30
+ },
+ "0102": {
+  "name": "03 Enhancer",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.6308124999999976,
+  "tail": 30
+ },
+ "0103": {
+  "name": "04 Humanizer",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.5985937499999974,
+  "tail": 30
+ },
+ "0110": {
+  "name": "05 Overdrive",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.179062499999997,
+  "tail": 30
+ },
+ "0111": {
+  "name": "06 Distortion",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.458468749999998,
+  "tail": 30
+ },
+ "0120": {
+  "name": "07 Phaser",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.6365312499999973,
+  "tail": 30
+ },
+ "0121": {
+  "name": "08 Auto Wah",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.2449999999999974,
+  "tail": 30
+ },
+ "0122": {
+  "name": "09 Rotary",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.4050312499999968,
+  "tail": 30
+ },
+ "0123": {
+  "name": "10 StereoFlanger",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.815437499999998,
+  "tail": 30
+ },
+ "0124": {
+  "name": "11 Step Flanger",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.5652499999999971,
+  "tail": 30
+ },
+ "0125": {
+  "name": "12 Tremolo",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.435031249999998,
+  "tail": 30
+ },
+ "0126": {
+  "name": "13 Auto Pan",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.410468749999998,
+  "tail": 30
+ },
+ "0130": {
+  "name": "14 Compressor",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.2103437499999963,
+  "tail": 30
+ },
+ "0131": {
+  "name": "15 Limiter",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.4329999999999963,
+  "tail": 30
+ },
+ "0140": {
+  "name": "16 Hexa Chorus",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.5841249999999967,
+  "tail": 30
+ },
+ "0141": {
+  "name": "17 TremoloChorus",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.4844374999999967,
+  "tail": 30
+ },
+ "0142": {
+  "name": "18 Stereo Chorus",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.4027499999999975,
+  "tail": 30
+ },
+ "0143": {
+  "name": "19 Space D",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.4419687499999974,
+  "tail": 30
+ },
+ "0144": {
+  "name": "20 3D Chorus",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.5282499999999963,
+  "tail": 30
+ },
+ "0150": {
+  "name": "21 Stereo Delay",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.363781249999997,
+  "tail": 30
+ },
+ "0151": {
+  "name": "22 Mod Delay",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.6487812499999972,
+  "tail": 30
+ },
+ "0152": {
+  "name": "23 3 Tap Delay",
+  "nonzero": 0.9308,
+  "mean": [
+   -16.404509375,
+   -13.27543125
+  ],
+  "rms": 46.94637684036437,
+  "last_move": 29.999968749999994,
+  "tail": 30
+ },
+ "0153": {
+  "name": "24 4 Tap Delay",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.6674062499999973,
+  "tail": 30
+ },
+ "0154": {
+  "name": "25 Tm Ctrl Delay",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.6580937499999973,
+  "tail": 30
+ },
+ "0155": {
+  "name": "26 Reverb",
+  "nonzero": 0.24664375,
+  "mean": [
+   -0.22586875,
+   -0.09688125
+  ],
+  "rms": 4.497785218860501,
+  "last_move": 29.999968749999994,
+  "tail": 30
+ },
+ "0156": {
+  "name": "27 Gate Reverb",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.5584687499999976,
+  "tail": 30
+ },
+ "0157": {
+  "name": "28 3D Delay",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.9161874999999977,
+  "tail": 30
+ },
+ "0160": {
+  "name": "29 2PitchShifter",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.571374999999998,
+  "tail": 30
+ },
+ "0161": {
+  "name": "30 Fb P.Shifter",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.6417187499999972,
+  "tail": 30
+ },
+ "0170": {
+  "name": "31 3D Auto",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.5584062499999973,
+  "tail": 30
+ },
+ "0171": {
+  "name": "32 3D Manual",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.573249999999998,
+  "tail": 30
+ },
+ "0172": {
+  "name": "33 Lo-Fi 1",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.161937499999997,
+  "tail": 30
+ },
+ "0173": {
+  "name": "34 Lo-Fi 2",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.5584687499999976,
+  "tail": 30
+ },
+ "0200": {
+  "name": "35 OD -> Chorus",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.1218437499999965,
+  "tail": 30
+ },
+ "0201": {
+  "name": "36 OD -> Flanger",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.0828124999999975,
+  "tail": 30
+ },
+ "0202": {
+  "name": "37 OD -> Delay",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.083624999999998,
+  "tail": 30
+ },
+ "0203": {
+  "name": "38 DS -> Chorus",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.355406249999998,
+  "tail": 30
+ },
+ "0204": {
+  "name": "39 DS -> Flanger",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.3147812499999976,
+  "tail": 30
+ },
+ "0205": {
+  "name": "40 DS -> Delay",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.3082187499999964,
+  "tail": 30
+ },
+ "0206": {
+  "name": "41 EH -> Chorus",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.3272812499999969,
+  "tail": 30
+ },
+ "0207": {
+  "name": "42 EH -> Flanger",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.3977187499999975,
+  "tail": 30
+ },
+ "0208": {
+  "name": "43 EH -> Delay",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.2884062499999978,
+  "tail": 30
+ },
+ "0209": {
+  "name": "44 Cho -> Delay",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.6134374999999963,
+  "tail": 30
+ },
+ "020a": {
+  "name": "45 FL -> Delay",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.4566874999999975,
+  "tail": 30
+ },
+ "020b": {
+  "name": "46 Cho-> Flanger",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.4309687499999963,
+  "tail": 30
+ },
+ "0300": {
+  "name": "47 Rotary Multi",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.4383437499999978,
+  "tail": 30
+ },
+ "0400": {
+  "name": "48 GTR Multi 1",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.7115312499999966,
+  "tail": 30
+ },
+ "0401": {
+  "name": "49 GTR Multi 2",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 3.1614687499999974,
+  "tail": 30
+ },
+ "0402": {
+  "name": "50 GTR Multi 3",
+  "nonzero": 0.9812625,
+  "mean": [
+   -6.4307625,
+   -6.03688125
+  ],
+  "rms": 54.943454768288824,
+  "last_move": 29.999968749999994,
+  "tail": 30
+ },
+ "0403": {
+  "name": "51 CleanGtMulti1",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.675687499999997,
+  "tail": 30
+ },
+ "0404": {
+  "name": "52 CleanGtMulti2",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.3546249999999969,
+  "tail": 30
+ },
+ "0405": {
+  "name": "53 Bass Multi",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.7942499999999963,
+  "tail": 30
+ },
+ "0406": {
+  "name": "54 Rhodes Multi",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.638124999999997,
+  "tail": 30
+ },
+ "0500": {
+  "name": "55 KeyboardMulti",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.0658749999999966,
+  "tail": 30
+ },
+ "1100": {
+  "name": "56 Cho / Delay",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.2501562499999963,
+  "tail": 30
+ },
+ "1101": {
+  "name": "57 FL / Delay",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.5362812499999965,
+  "tail": 30
+ },
+ "1102": {
+  "name": "58 Cho / Flanger",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.3402499999999975,
+  "tail": 30
+ },
+ "1103": {
+  "name": "59 OD1 / OD2",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.3919062499999963,
+  "tail": 30
+ },
+ "1104": {
+  "name": "60 OD / Rotary",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.1108437499999972,
+  "tail": 30
+ },
+ "1105": {
+  "name": "61 OD / Phaser",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.1214687499999965,
+  "tail": 30
+ },
+ "1106": {
+  "name": "62 OD / AutoWah",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.121406249999998,
+  "tail": 30
+ },
+ "1107": {
+  "name": "63 PH / Rotary",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.5260312499999973,
+  "tail": 30
+ },
+ "1108": {
+  "name": "64 PH / AutoWah",
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.5926874999999967,
+  "tail": 30
+ }
+}

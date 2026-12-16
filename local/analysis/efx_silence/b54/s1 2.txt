@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "~/Documents/Claude/SC8850_Analysis/tools/bughunt/sc8850_efx_silence.py", line 70, in <module>
+    main()
+  File "~/Documents/Claude/SC8850_Analysis/tools/bughunt/sc8850_efx_silence.py", line 64, in main
+    lm = 'never silent' if r['nonzero'] else f"silent from {r['last_move']:.1f} s"
+TypeError: unsupported format string passed to NoneType.__format__

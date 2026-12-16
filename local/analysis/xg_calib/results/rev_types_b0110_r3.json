@@ -1,0 +1,266 @@
+{
+ "HALL1": {
+  "mu": {
+   "rt": 1.56,
+   "depth": -43.501,
+   "level": -5.909,
+   "peak_ms": 80.0,
+   "rt_lo": 1.469,
+   "rt_mid": 1.576,
+   "rt_hi": 1.611,
+   "level_spread": 0.82
+  },
+  "sc": {
+   "rt": 1.405,
+   "depth": -135.941,
+   "level": -6.165,
+   "peak_ms": 190.0,
+   "rt_lo": 1.522,
+   "rt_mid": 0.892,
+   "rt_hi": 1.422,
+   "level_spread": 0.0
+  }
+ },
+ "HALL2": {
+  "mu": {
+   "rt": 2.123,
+   "depth": -42.585,
+   "level": -3.057,
+   "peak_ms": 160.0,
+   "rt_lo": 2.209,
+   "rt_mid": 2.106,
+   "rt_hi": 2.189,
+   "level_spread": 6.01
+  },
+  "sc": {
+   "rt": 1.754,
+   "depth": -130.434,
+   "level": -3.221,
+   "peak_ms": 190.0,
+   "rt_lo": 2.26,
+   "rt_mid": 1.686,
+   "rt_hi": 1.761,
+   "level_spread": 0.0
+  }
+ },
+ "ROOM1": {
+  "mu": {
+   "rt": 0.433,
+   "depth": -43.277,
+   "level": -3.636,
+   "peak_ms": 110.0,
+   "rt_lo": 0.831,
+   "rt_mid": 0.544,
+   "rt_hi": 0.434,
+   "level_spread": 1.62
+  },
+  "sc": {
+   "rt": 0.384,
+   "depth": -131.795,
+   "level": -4.291,
+   "peak_ms": 190.0,
+   "rt_lo": 0.678,
+   "rt_mid": 0.322,
+   "rt_hi": 0.39,
+   "level_spread": 0.0
+  }
+ },
+ "ROOM2": {
+  "mu": {
+   "rt": 1.147,
+   "depth": -36.185,
+   "level": -11.104,
+   "peak_ms": 30.0,
+   "rt_lo": 1.239,
+   "rt_mid": 1.08,
+   "rt_hi": 1.198,
+   "level_spread": 5.65
+  },
+  "sc": {
+   "rt": 1.112,
+   "depth": -129.628,
+   "level": -12.478,
+   "peak_ms": 60.0,
+   "rt_lo": 0.81,
+   "rt_mid": 0.886,
+   "rt_hi": 1.142,
+   "level_spread": 0.03
+  }
+ },
+ "ROOM3": {
+  "mu": {
+   "rt": 0.898,
+   "depth": -39.594,
+   "level": -10.56,
+   "peak_ms": 130.0,
+   "rt_lo": 0.831,
+   "rt_mid": 0.875,
+   "rt_hi": 0.921,
+   "level_spread": 3.67
+  },
+  "sc": {
+   "rt": 0.974,
+   "depth": -128.233,
+   "level": -10.863,
+   "peak_ms": 60.0,
+   "rt_lo": 0.761,
+   "rt_mid": 0.582,
+   "rt_hi": 1.002,
+   "level_spread": 0.0
+  }
+ },
+ "STAGE1": {
+  "mu": {
+   "rt": 1.665,
+   "depth": -45.38,
+   "level": -3.605,
+   "peak_ms": 210.0,
+   "rt_lo": 2.056,
+   "rt_mid": 1.943,
+   "rt_hi": 1.692,
+   "level_spread": 5.75
+  },
+  "sc": {
+   "rt": 1.614,
+   "depth": -135.517,
+   "level": -3.579,
+   "peak_ms": 190.0,
+   "rt_lo": 2.022,
+   "rt_mid": 1.368,
+   "rt_hi": 1.619,
+   "level_spread": 0.0
+  }
+ },
+ "STAGE2": {
+  "mu": {
+   "rt": 1.04,
+   "depth": -45.202,
+   "level": -3.959,
+   "peak_ms": 70.0,
+   "rt_lo": 0.965,
+   "rt_mid": 0.94,
+   "rt_hi": 1.059,
+   "level_spread": 0.52
+  },
+  "sc": {
+   "rt": 1.01,
+   "depth": -131.372,
+   "level": -3.744,
+   "peak_ms": 190.0,
+   "rt_lo": 1.03,
+   "rt_mid": 0.645,
+   "rt_hi": 1.035,
+   "level_spread": 0.0
+  }
+ },
+ "PLATE": {
+  "mu": {
+   "rt": 1.879,
+   "depth": -42.667,
+   "level": -7.351,
+   "peak_ms": 30.0,
+   "rt_lo": 2.131,
+   "rt_mid": 2.027,
+   "rt_hi": 1.981,
+   "level_spread": 0.11
+  },
+  "sc": {
+   "rt": 1.758,
+   "depth": -127.984,
+   "level": -8.102,
+   "peak_ms": 30.0,
+   "rt_lo": 1.643,
+   "rt_mid": 1.875,
+   "rt_hi": 1.752,
+   "level_spread": 0.0
+  }
+ },
+ "WHITE ROOM": {
+  "mu": {
+   "rt": 0.84,
+   "depth": -43.084,
+   "level": -5.084,
+   "peak_ms": 140.0,
+   "rt_lo": 3.678,
+   "rt_mid": 1.026,
+   "rt_hi": 0.862,
+   "level_spread": 0.71
+  },
+  "sc": {
+   "rt": 0.904,
+   "depth": -130.291,
+   "level": -4.825,
+   "peak_ms": 190.0,
+   "rt_lo": 1.066,
+   "rt_mid": 0.552,
+   "rt_hi": 0.923,
+   "level_spread": 0.0
+  }
+ },
+ "TUNNEL": {
+  "mu": {
+   "rt": 3.274,
+   "depth": -40.85,
+   "level": -5.499,
+   "peak_ms": 160.0,
+   "rt_lo": 3.105,
+   "rt_mid": 3.363,
+   "rt_hi": 3.398,
+   "level_spread": 0.25
+  },
+  "sc": {
+   "rt": 3.402,
+   "depth": -130.875,
+   "level": -4.242,
+   "peak_ms": 30.0,
+   "rt_lo": 3.336,
+   "rt_mid": 3.611,
+   "rt_hi": 3.395,
+   "level_spread": 0.0
+  }
+ },
+ "CANYON": {
+  "mu": {
+   "rt": 4.807,
+   "depth": -43.407,
+   "level": -5.305,
+   "peak_ms": 150.0,
+   "rt_lo": 7.749,
+   "rt_mid": 5.99,
+   "rt_hi": 5.068,
+   "level_spread": 0.21
+  },
+  "sc": {
+   "rt": 4.787,
+   "depth": -130.788,
+   "level": -5.396,
+   "peak_ms": 60.0,
+   "rt_lo": 4.927,
+   "rt_mid": 4.728,
+   "rt_hi": 4.81,
+   "level_spread": 0.0
+  }
+ },
+ "BASEMENT": {
+  "mu": {
+   "rt": 0.261,
+   "depth": -39.765,
+   "level": -9.488,
+   "peak_ms": 90.0,
+   "rt_lo": 1.921,
+   "rt_mid": 0.371,
+   "rt_hi": 0.267,
+   "level_spread": 0.31
+  },
+  "sc": {
+   "rt": 0.254,
+   "depth": -128.194,
+   "level": -9.142,
+   "peak_ms": 100.0,
+   "rt_lo": 0.244,
+   "rt_mid": 0.22,
+   "rt_hi": 0.255,
+   "level_spread": 0.0
+  }
+ }
+}

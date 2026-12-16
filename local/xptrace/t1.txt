@@ -1,0 +1,12 @@
+midi F0 41 10 42 12 40 00 7F 00 41 F7
+wait 16000
+midi B0 00 00
+midi B0 20 04
+midi C0 00
+wait 3200
+mark noteon 60 100
+midi 90 3C 64
+wait 32000
+mark noteoff
+midi 80 3C 00
+wait 32000

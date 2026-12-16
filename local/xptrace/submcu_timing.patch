@@ -1,0 +1,201 @@
+Round 75 (2026-10-08): the USB sub-MCU's mailbox timing measured on the hardware (Build 0034 DIAG / BENCH rxpoll,
+rxgap, txpoll) in the behavioural model: IBF held after an SH write (loader 1979 states a byte, running 170), the next
+received byte 335 states after a read (1137 before a USB-MIDI packet's first byte), wake events from the board.
+Only with sh2::g_calibratedTiming. Cumulative diff of mcu/sc8850_submcu.* and the board's hunks for it.
+
+diff --git a/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.cpp b/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.cpp
+index fb15db3..7577683 100644
+--- a/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.cpp
++++ b/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.cpp
+@@ -9,6 +9,8 @@ namespace emu88Lib
+ 
+ 	void Sc8850SubMcu::reset()
+ 	{
++		m_writeBusyUntil = 0;
++		m_readReadyAt = 0;
+ 		m_bootState = BootState::VersionHigh;
+ 		m_toHost.clear();
+ 		m_pendingPackets.clear();
+@@ -49,25 +51,29 @@ namespace emu88Lib
+ 		const bool statusPort = (_address & 1) != 0;
+ 		if(!receiveChannel)
+ 		{
+-			// Channel zero is SH -> UIPC. The HLE consumes writes immediately,
+-			// therefore IBF is never observed set by the SH.
+-			return statusPort ? 0x00 : 0xff;
++			// Channel zero is SH -> UIPC. The HLE consumes writes immediately; with the measured timing IBF (bit 1)
++			// stays set while the MCU would still be taking the last byte.
++			if(statusPort)
++				return (clock && now() < m_writeBusyUntil) ? 0x02 : 0x00;
++			return 0xff;
+ 		}
+ 
+ 		if(statusPort)
+ 		{
+-			if(m_toHost.empty())
++			if(m_toHost.empty() || readPending())
+ 				return 0x00;
+ 			const auto& value = m_toHost.front();
+ 			return static_cast<uint8_t>(value.tag | (value.packetStart ? 0x04 : 0x00) | 0x01);
+ 		}
+ 
+-		if(m_toHost.empty())
++		if(m_toHost.empty() || readPending())
+ 			return 0xff;
+ 
+ 		m_receiveRequestOutstanding = false;
+ 		const MailboxByte value = m_toHost.front();
+ 		m_toHost.pop_front();
++		if(clock && readBusy)
++			m_readReadyAt = now() + ((!m_toHost.empty() && m_toHost.front().packetStart && readPacketBusy) ? readPacketBusy : readBusy);
+ 		if(m_bootState == BootState::FinalReply && value.value == 0xff)
+ 			enterRuntime();
+ 
+@@ -79,6 +85,8 @@ namespace emu88Lib
+ 	{
+ 		if(_address >= 0x00580000)
+ 			return;
++		if(clock)
++			m_writeBusyUntil = now() + (m_bootState == BootState::Runtime ? writeBusy : bootWriteBusy);
+ 
+ 		switch(m_bootState)
+ 		{
+@@ -174,7 +182,11 @@ namespace emu88Lib
+ 	{
+ 		if(m_bootState != BootState::Runtime || !m_ready)
+ 			return;
+-		if(!m_toHost.empty() && !m_receiveRequestOutstanding && receiveInterrupt && receiveInterrupt())
++		if(!m_toHost.empty() && !m_receiveRequestOutstanding && readPending())
++		{
++			if(wake) wake(m_readReadyAt);
++		}
++		else if(!m_toHost.empty() && !m_receiveRequestOutstanding && receiveInterrupt && receiveInterrupt())
+ 			m_receiveRequestOutstanding = true;
+ 		if(m_transmitIrqPending && !m_transmitRequestOutstanding && transmitInterrupt && transmitInterrupt())
+ 		{
+diff --git a/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.h b/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.h
+index 90f210a..e69356c 100644
+--- a/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.h
++++ b/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.h
+@@ -57,6 +57,15 @@ namespace emu88Lib
+ 		InterruptCallback receiveInterrupt;
+ 		InterruptCallback transmitInterrupt;
+ 
++		// local analysis (round 75): mailbox timing measured on the hardware (0 = the instant behaviour). With a clock,
++		// a byte the SH writes keeps IBF (status bit 1 of 0x540001) set for writeBusy states (bootWriteBusy while the
++		// loader takes the program), and after the SH reads a byte the next one appears readBusy states later (readPacketBusy
++		// when it starts the next USB-MIDI packet: the hardware hands a packet's bytes over quickly, then waits); wake(at)
++		// asks the board to call kickInterrupts() at that time.
++		std::function<uint64_t()> clock;
++		std::function<void(uint64_t)> wake;
++		uint32_t bootWriteBusy = 0, writeBusy = 0, readBusy = 0, readPacketBusy = 0;	// readPacketBusy: before a packet's first byte
++
+ 	private:
+ 		struct MailboxByte
+ 		{
+@@ -117,6 +126,9 @@ namespace emu88Lib
+ 		uint8_t m_configuration = 0;
+ 		bool m_transmitIrqPending = false;
+ 		bool m_receiveRequestOutstanding = false;
++		uint64_t m_writeBusyUntil = 0, m_readReadyAt = 0;
++		uint64_t now() const { return clock ? clock() : 0; }
++		bool readPending() const { return clock && now() < m_readReadyAt; }
+ 		bool m_transmitRequestOutstanding = false;
+ 		uint32_t m_enumerationDelay = 0;
+ 		bool m_ready = false;
+diff --git a/source/ronaldo/88emu/88lib/boards/sc8850.cpp b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+index 0aa2451..1bc82d7 100644
+--- a/source/ronaldo/88emu/88lib/boards/sc8850.cpp
++++ b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+@@ -119,9 +132,32 @@ namespace emu88Lib
+ 		// array's multiplexed event output.
+ 		m_xp[0].setInterruptCallback([this](const bool _level) { m_machine.intc().set_irq_pin(0, _level); });
+ 		m_xp[1].setInterruptCallback([this](const bool _level) { m_machine.intc().set_irq_pin(1, _level); });
+-		m_gateArray.setIrqCallback([this](const bool _level) { m_machine.intc().set_irq_pin(2, _level); });
++		m_gateArray.setIrqCallback([this](const bool _level)
++		{
++			m_machine.intc().set_irq_pin(2, _level);
++			// local analysis (XPTRACE_BOOTSCAN): the boot ROM's power-on key scan (0x22c0) polls the IRQ2 line
++			// as PA8 in PADRL with interrupts masked (bit clear = request): mirror the line there
++			if(std::getenv("XPTRACE_BOOTSCAN"))
++				m_machine.ports().set_pins(sh2::Port::A, static_cast<uint16_t>(_level ? 0xfeff : 0xffff));
++		});
+ 		m_usb.receiveInterrupt = [this] { return queueGateIrq(hwLib::Tc160g22af::externalIrqSource(1)); };
+ 		m_usb.transmitInterrupt = [this] { return queueGateIrq(hwLib::Tc160g22af::externalIrqSource(0)); };
++		if(sh2::g_calibratedTiming)
++		{
++			// local analysis (round 75): the sub-MCU's mailbox speed measured on the hardware (Build 0034 BENCH / DIAG):
++			// the loader takes a program byte in 71 us (32 KiB in 2.33 s at boot), the running program takes a byte from
++			// the SH in about 7.8 us and hands a received packet's bytes over 13 us apart, 41 us before a packet's first.
++			m_usb.clock = [this] { return m_machine.now(); };
++			m_usb.wake = [this](const uint64_t _at)
++			{
++				if(!m_usbWakeEvent)
++					m_usbWakeEvent = m_machine.sched().schedule(_at, &onUsbWake, this);
++			};
++			m_usb.bootWriteBusy = UsbBootWriteBusy;
++			m_usb.writeBusy = UsbWriteBusy;
++			m_usb.readBusy = UsbReadBusy;
++			m_usb.readPacketBusy = UsbReadPacketBusy;
++		}
+ 		m_xpEnabled = {!_waveRom0.empty() || !_waveRom1.empty(), !_waveRom0.empty() || !_waveRom1.empty()};
+ 		// MIDI OUT 2 is SCI0, MIDI OUT 1 is SCI1.
+ 		for(unsigned channel = 0; channel < 2; ++channel)
+@@ -206,6 +242,8 @@ namespace emu88Lib
+ 	{
+ 		if(m_lcdDmaEvent) m_machine.sched().cancel(m_lcdDmaEvent);
+ 		m_lcdDmaEvent = 0;
++		if(m_usbWakeEvent) m_machine.sched().cancel(m_usbWakeEvent);
++		m_usbWakeEvent = 0;
+ 		for(auto& e : m_gateTimerEvent)
+ 		{
+ 			if(e) m_machine.sched().cancel(e);
+@@ -350,6 +419,13 @@ namespace emu88Lib
+ 		                                                      _timer == 0 ? &onGateTimer1 : &onGateTimer2, this);
+ 	}
+ 
++	void Sc8850::onUsbWake(void* _self, uint64_t, uint64_t)
++	{
++		auto* self = static_cast<Sc8850*>(_self);
++		self->m_usbWakeEvent = 0;
++		self->m_usb.kickInterrupts();
++	}
++
+ 	void Sc8850::onGateTimer1(void* _self, const uint64_t _when, uint64_t) { static_cast<Sc8850*>(_self)->gateTimerFired(0, _when); }
+ 	void Sc8850::onGateTimer2(void* _self, const uint64_t _when, uint64_t) { static_cast<Sc8850*>(_self)->gateTimerFired(1, _when); }
+ 
+diff --git a/source/ronaldo/88emu/88lib/boards/sc8850.h b/source/ronaldo/88emu/88lib/boards/sc8850.h
+index 1ac9850..0cec43c 100644
+--- a/source/ronaldo/88emu/88lib/boards/sc8850.h
++++ b/source/ronaldo/88emu/88lib/boards/sc8850.h
+@@ -222,11 +239,22 @@ namespace emu88Lib
+ 		void tickUsb();
+ 		bool lcdDmaWanted() const;
+ 		static void onLcdDma(void* _self, uint64_t _when, uint64_t _now);
++		static void onUsbWake(void* _self, uint64_t _when, uint64_t _now);
++		// local analysis (round 75): sub-MCU mailbox busy times in CPU states (28.224 MHz), measured on the hardware
++		static constexpr uint32_t UsbBootWriteBusy = 1979, UsbWriteBusy = 170, UsbReadBusy = 335,
++		                          UsbReadPacketBusy = 1137;
+ 		void lcdDmaTick(uint64_t _when);
+ 
+ 		uint8_t programFlashRead(uint32_t _addr) const;
+ 		void programFlashWrite(uint32_t _addr, uint8_t _value);
+ 		void programFlashWriteWord(uint32_t _addr, uint16_t _value);
++		uint8_t dataFlashRead(uint32_t _addr) const;
++		void dataFlashWrite(uint32_t _addr, uint8_t _value);
++		void setDataFlashMode(FlashMode _mode);
++	public:
++		const std::vector<uint8_t>& dataRom() const { return m_dataRom; }	// local: analysis access
++		const std::vector<uint8_t>& programRom() const { return m_programRom; }	// local: analysis access
++	private:
+ 		void setFlashMode(FlashMode _mode);
+ 		void invalidateProgramFlash(uint32_t _offset, uint32_t _size);
+ 		void storeProgramByte(uint32_t _offset, uint8_t _value);
+@@ -261,6 +290,7 @@ namespace emu88Lib
+ 		uint16_t m_gateQueuedSources = 0;
+ 		emu::Scheduler::EventId m_gateTimerEvent[2] = {0, 0};
+ 		emu::Scheduler::EventId m_lcdDmaEvent = 0;
++		emu::Scheduler::EventId m_usbWakeEvent = 0;
+ 
+ 		bool m_valid = false;
+ 		bool m_lspEnabled = true;

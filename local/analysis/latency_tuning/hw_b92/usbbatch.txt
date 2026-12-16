@@ -1,0 +1,16 @@
+BENCH plain 済み ['46    879.32 states/iter   USB transmit mailbox: one 4-byte packet to the sub-MCU (active sensing to the host; N = packets)'] 
+BENCH dma 済み ['46    881.27 states/iter   USB transmit mailbox: one 4-byte packet to the sub-MCU (active sensing to the host; N = packets)'] 
+BENCH load 済み ['27     14.08 states/iter   empty loop with interrupts on (time taken by interrupts and other tasks)'] 
+BENCH rx 済み ['USB receive mailbox: 506.8 states = 17.96 us a byte ({2000: 6694072, 4000: 7707642})'] 
+BENCH gap 済み ['packet-start bytes 750: 1132 states, other bytes 2250: 368 states (average 559)'] 
+再起動前 {'total': 2713.6, 'e0': 30.1, 'start': 0.1, 'end': 2713.3, 'boots': 38, 'timeouts': [0, 0, 2, 238, 0, 12, 162], 'stage': 202}
+1 ページ 256 {'total': 2713.6, 'e0': 1559.6, 'start': 1559.7, 'end': 2713.3, 'boots': 39, 'timeouts': [0, 0, 0, 0, 0, 0, 0], 'stage': 7}
+2 ページ 256 {'total': 2713.6, 'e0': 1559.6, 'start': 1559.7, 'end': 2713.3, 'boots': 40, 'timeouts': [0, 0, 0, 0, 0, 0, 0], 'stage': 7}
+3 ページ 256 {'total': 2713.6, 'e0': 1559.6, 'start': 1559.7, 'end': 2713.3, 'boots': 41, 'timeouts': [0, 0, 0, 0, 0, 0, 0], 'stage': 7}
+4 ページ 256 {'total': 2713.6, 'e0': 1559.6, 'start': 1559.7, 'end': 2713.3, 'boots': 42, 'timeouts': [0, 0, 0, 0, 0, 0, 0], 'stage': 7}
+5 ページ 256 {'total': 2713.6, 'e0': 1559.6, 'start': 1559.7, 'end': 2713.3, 'boots': 43, 'timeouts': [0, 0, 0, 0, 0, 0, 0], 'stage': 7}
+6 ページ 256 {'total': 2713.6, 'e0': 1559.6, 'start': 1559.7, 'end': 2713.3, 'boots': 44, 'timeouts': [0, 0, 0, 0, 0, 0, 0], 'stage': 7}
+7 ページ 256 {'total': 2713.6, 'e0': 1559.6, 'start': 1559.7, 'end': 2713.3, 'boots': 45, 'timeouts': [0, 0, 0, 0, 0, 0, 0], 'stage': 7}
+8 ページ 256 {'total': 2713.6, 'e0': 1559.6, 'start': 1559.7, 'end': 2713.3, 'boots': 46, 'timeouts': [0, 0, 0, 0, 0, 0, 0], 'stage': 7}
+9 ページ 256 {'total': 2713.6, 'e0': 1559.6, 'start': 1559.7, 'end': 2713.3, 'boots': 47, 'timeouts': [0, 0, 0, 0, 0, 0, 0], 'stage': 7}
+10 ページ 256 {'total': 2713.6, 'e0': 1559.6, 'start': 1559.7, 'end': 2713.3, 'boots': 48, 'timeouts': [0, 0, 0, 0, 0, 0, 0], 'stage': 7}

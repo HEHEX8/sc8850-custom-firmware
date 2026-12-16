@@ -1,0 +1,65 @@
+--- a/source/ronaldo/custom_chips/xp/xp.h
++++ b/source/ronaldo/custom_chips/xp/xp.h
+@@ -267,7 +267,7 @@
+ 		const State& state() const { return m_state; }
+ 		// The caller owns the mapped ROM data and must keep it alive.
+ 		void mapWaveRom(size_t _chipSelect, const uint8_t* _data, size_t _size, PhysicalWaveRomWidth _width,
+-						uint8_t _apertureBankShift = 0, uint8_t _voiceBankShift = 0);
++						uint8_t _apertureBankShift = 0, uint8_t _voiceBankShift = 0, uint8_t _apertureBankMask = 0x0f);
+ 
+ 	private:
+ 		struct WaveRomView
+@@ -275,10 +275,12 @@
+ 			const uint8_t* data = nullptr;
+ 			size_t size = 0;
+ 			PhysicalWaveRomWidth width = PhysicalWaveRomWidth::bits8;
+-			// The host aperture and voice descriptor have distinct bank encodings
+-			// on the SC-8850: 3922 uses 0/4/8/C, while voice control uses 0/1/2/3.
++			// local (SC-8850 hardware, 2026-10-18): the 3922 low nibble selects the 1 MiB
++			// bank of a 4 MiB chip by its low two bits (0/1/2/3); bits 2-3 are ignored.
++			// _apertureBankMask keeps the bits the chip decodes before the shift.
+ 			uint8_t apertureBankShift = 0;
+ 			uint8_t voiceBankShift = 0;
++			uint8_t apertureBankMask = 0x0f;		// mapWaveRom の初期化の並びと同じ順に
+ 		};
+ 
+ 		struct WideRegister
+--- a/source/ronaldo/custom_chips/xp/xp_host.cpp
++++ b/source/ronaldo/custom_chips/xp/xp_host.cpp
+@@ -494,7 +494,7 @@
+ 	}
+ 
+ 	void XP::mapWaveRom(const size_t _chipSelect, const uint8_t* _data, const size_t _size, PhysicalWaveRomWidth _width,
+-						const uint8_t _apertureBankShift, const uint8_t _voiceBankShift)
++						const uint8_t _apertureBankShift, const uint8_t _voiceBankShift, const uint8_t _apertureBankMask)
+ 	{
+ 		if (_chipSelect >= nWaveChipSelects)
+ 		{
+@@ -506,6 +506,7 @@
+ 			_width,
+ 			static_cast<uint8_t>(std::min(_apertureBankShift, uint8_t{3})),
+ 			static_cast<uint8_t>(std::min(_voiceBankShift, uint8_t{3})),
++			static_cast<uint8_t>(_apertureBankMask & 0x0f),
+ 		};
+ 	}
+ 
+@@ -513,7 +514,7 @@
+ 	{
+ 		const auto chipSelect = static_cast<size_t>((m_state.waveRomBank >> 4) & 7);
+ 		const auto& rom = m_waveRoms[chipSelect];
+-		const auto highAddress = (static_cast<size_t>(m_state.waveRomBank & 0x0f) >> rom.apertureBankShift) << 20;
++		const auto highAddress = (static_cast<size_t>(m_state.waveRomBank & rom.apertureBankMask) >> rom.apertureBankShift) << 20;
+ 		const auto pageAddress = static_cast<size_t>(m_state.waveRomPage & 0x03ff) << 10;
+ 		const auto windowAddress = static_cast<size_t>(_address - Address::waveRomAperture_3c00);
+ 		const auto romAddress = highAddress | pageAddress | windowAddress;
+--- a/source/ronaldo/88emu/88lib/boards/sc8850.cpp
++++ b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+@@ -127,7 +127,7 @@
+ 				{
+ 					const size_t physicalOffset = chip * 0x400000;
+ 					xp.mapWaveRom(chip, m_waveRom.data() + physicalOffset, 0x400000,
+-								  xpLib::XP::PhysicalWaveRomWidth::bits16, 2, 0);
++								  xpLib::XP::PhysicalWaveRomWidth::bits16, 0, 0, 0x03);	// local: 3922 low two bits = MiB (hardware)
+ 				}
+ 			}
+ 		}

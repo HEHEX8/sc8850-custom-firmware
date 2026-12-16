@@ -1,0 +1,128 @@
+{
+ "CHORUS1": {
+  "delay_ms": 22.59,
+  "lfo_hz": 0.25,
+  "depth_ms": 8.02,
+  "fit_rms_ms": 0.34,
+  "d_min": 17.78,
+  "d_max": 27.43,
+  "level_db": 3.03
+ },
+ "CHORUS2": {
+  "delay_ms": 9.23,
+  "lfo_hz": 0.34,
+  "depth_ms": 9.21,
+  "fit_rms_ms": 0.41,
+  "d_min": 3.6,
+  "d_max": 14.86,
+  "level_db": 0.8
+ },
+ "CHORUS3": {
+  "delay_ms": 27.53,
+  "lfo_hz": 4.36,
+  "depth_ms": 3.15,
+  "fit_rms_ms": 1.84,
+  "d_min": 23.81,
+  "d_max": 31.72,
+  "level_db": 3.26
+ },
+ "CHORUS4": {
+  "delay_ms": 17.87,
+  "lfo_hz": 0.38,
+  "depth_ms": 4.73,
+  "fit_rms_ms": 0.2,
+  "d_min": 15.07,
+  "d_max": 20.75,
+  "level_db": 2.94
+ },
+ "CELESTE1": {
+  "delay_ms": 4.54,
+  "lfo_hz": 0.97,
+  "depth_ms": 4.18,
+  "fit_rms_ms": 2.94,
+  "d_min": 0.0,
+  "d_max": 13.89,
+  "level_db": 2.48
+ },
+ "CELESTE2": {
+  "delay_ms": 4.2,
+  "lfo_hz": 1.8,
+  "depth_ms": 3.64,
+  "fit_rms_ms": 2.68,
+  "d_min": 0.0,
+  "d_max": 12.81,
+  "level_db": 2.05
+ },
+ "CELESTE3": {
+  "delay_ms": 7.57,
+  "lfo_hz": 0.07,
+  "depth_ms": 6.48,
+  "fit_rms_ms": 3.26,
+  "d_min": 0.26,
+  "d_max": 13.64,
+  "level_db": 4.04
+ },
+ "CELESTE4": {
+  "delay_ms": 4.37,
+  "lfo_hz": 0.33,
+  "depth_ms": 2.93,
+  "fit_rms_ms": 2.46,
+  "d_min": 0.0,
+  "d_max": 13.39,
+  "level_db": 4.08
+ },
+ "FLANGER1": {
+  "delay_ms": 1.41,
+  "lfo_hz": 0.59,
+  "depth_ms": 1.46,
+  "fit_rms_ms": 0.64,
+  "d_min": 0.0,
+  "d_max": 3.02,
+  "level_db": -1.58
+ },
+ "FLANGER2": {
+  "delay_ms": 1.73,
+  "lfo_hz": 1.34,
+  "depth_ms": 2.13,
+  "fit_rms_ms": 0.73,
+  "d_min": 0.0,
+  "d_max": 4.1,
+  "level_db": 0.37
+ },
+ "FLANGER3": {
+  "delay_ms": 7.77,
+  "lfo_hz": 0.16,
+  "depth_ms": 11.52,
+  "fit_rms_ms": 3.32,
+  "d_min": 0.0,
+  "d_max": 19.95,
+  "level_db": 1.53
+ },
+ "SYMPHONIC": {
+  "delay_ms": 4.24,
+  "lfo_hz": 2.59,
+  "depth_ms": 1.61,
+  "fit_rms_ms": 1.56,
+  "d_min": 1.73,
+  "d_max": 11.99,
+  "level_db": 4.03
+ },
+ "PHASER1": {
+  "delay_ms": 0.89,
+  "lfo_hz": 1.01,
+  "depth_ms": 1.29,
+  "fit_rms_ms": 0.63,
+  "d_min": 0.0,
+  "d_max": 2.59,
+  "level_db": -1.92
+ },
+ "ENS DETUNE": {
+  "delay_ms": 4.73,
+  "lfo_hz": 1.52,
+  "depth_ms": 2.68,
+  "fit_rms_ms": 0.77,
+  "d_min": 2.65,
+  "d_max": 7.34,
+  "level_db": -0.41
+ }
+}

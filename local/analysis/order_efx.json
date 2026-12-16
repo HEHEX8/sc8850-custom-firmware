@@ -1,0 +1,467 @@
+{
+ "0100": {
+  "name": "01 Stereo-EQ",
+  "orderDependent": []
+ },
+ "0101": {
+  "name": "02 Spectrum",
+  "orderDependent": []
+ },
+ "0102": {
+  "name": "03 Enhancer",
+  "orderDependent": []
+ },
+ "0103": {
+  "name": "04 Humanizer",
+  "orderDependent": [
+   {
+    "param": 2,
+    "n": 30,
+    "slots": [
+     "04f: 20120d/201219",
+     "050: c050cf/c050a2",
+     "05a: 28751e/28750f",
+     "05b: c05000/c05080",
+     "05f: 28100d/281019",
+     "060: c050cf/c050a2",
+     "065: 20970e/20970b",
+     "066: c0d0be/c0d052",
+     "070: 287517/287513",
+     "075: 28950e/28950b"
+    ]
+   },
+   {
+    "param": 3,
+    "n": 16,
+    "slots": [
+     "04f: 20120d/201219",
+     "050: c050cf/c050a2",
+     "05a: 28751e/28750f",
+     "05b: c05000/c05080",
+     "05f: 28100d/281019",
+     "060: c050cf/c050a2",
+     "065: 20970e/20970b",
+     "066: c0d0be/c0d052",
+     "070: 287517/287513",
+     "075: 28950e/28950b"
+    ]
+   },
+   {
+    "param": 16,
+    "n": 16,
+    "slots": [
+     "04f: 20120d/201219",
+     "050: c050cf/c050a2",
+     "05a: 28751e/28750f",
+     "05b: c05000/c05080",
+     "05f: 28100d/281019",
+     "060: c050cf/c050a2",
+     "065: 20970e/20970b",
+     "066: c0d0be/c0d052",
+     "070: 287517/287513",
+     "075: 28950e/28950b"
+    ]
+   },
+   {
+    "param": 17,
+    "n": 16,
+    "slots": [
+     "04f: 20120d/201219",
+     "050: c050cf/c050a2",
+     "05a: 28751e/28750f",
+     "05b: c05000/c05080",
+     "05f: 28100d/281019",
+     "060: c050cf/c050a2",
+     "065: 20970e/20970b",
+     "066: c0d0be/c0d052",
+     "070: 287517/287513",
+     "075: 28950e/28950b"
+    ]
+   },
+   {
+    "param": 18,
+    "n": 16,
+    "slots": [
+     "04f: 20120d/201219",
+     "050: c050cf/c050a2",
+     "05a: 28751e/28750f",
+     "05b: c05000/c05080",
+     "05f: 28100d/281019",
+     "060: c050cf/c050a2",
+     "065: 20970e/20970b",
+     "066: c0d0be/c0d052",
+     "070: 287517/287513",
+     "075: 28950e/28950b"
+    ]
+   },
+   {
+    "param": 19,
+    "n": 16,
+    "slots": [
+     "04f: 20120d/201219",
+     "050: c050cf/c050a2",
+     "05a: 28751e/28750f",
+     "05b: c05000/c05080",
+     "05f: 28100d/281019",
+     "060: c050cf/c050a2",
+     "065: 20970e/20970b",
+     "066: c0d0be/c0d052",
+     "070: 287517/287513",
+     "075: 28950e/28950b"
+    ]
+   }
+  ]
+ },
+ "0110": {
+  "name": "05 Overdrive",
+  "orderDependent": []
+ },
+ "0111": {
+  "name": "06 Distortion",
+  "orderDependent": []
+ },
+ "0120": {
+  "name": "07 Phaser",
+  "orderDependent": []
+ },
+ "0121": {
+  "name": "08 Auto Wah",
+  "orderDependent": []
+ },
+ "0122": {
+  "name": "09 Rotary",
+  "orderDependent": []
+ },
+ "0123": {
+  "name": "10 StereoFlanger",
+  "orderDependent": [
+   {
+    "param": 0,
+    "n": 2,
+    "slots": [
+     "067: 080f7f/080f74",
+     "0aa: 08117f/081174"
+    ]
+   },
+   {
+    "param": 1,
+    "n": 2,
+    "slots": [
+     "067: 080f7f/080f74",
+     "0aa: 08117f/081174"
+    ]
+   },
+   {
+    "param": 2,
+    "n": 2,
+    "slots": [
+     "067: 080f7f/080f74",
+     "0aa: 08117f/081174"
+    ]
+   },
+   {
+    "param": 3,
+    "n": 2,
+    "slots": [
+     "067: 080f7f/080f74",
+     "0aa: 08117f/081174"
+    ]
+   },
+   {
+    "param": 4,
+    "n": 2,
+    "slots": [
+     "067: 080f7f/080f74",
+     "0aa: 08117f/081174"
+    ]
+   },
+   {
+    "param": 5,
+    "n": 2,
+    "slots": [
+     "067: 080f7f/080f74",
+     "0aa: 08117f/081174"
+    ]
+   },
+   {
+    "param": 6,
+    "n": 2,
+    "slots": [
+     "067: 080f7f/080f74",
+     "0aa: 08117f/081174"
+    ]
+   }
+  ]
+ },
+ "0124": {
+  "name": "11 Step Flanger",
+  "orderDependent": []
+ },
+ "0125": {
+  "name": "12 Tremolo",
+  "orderDependent": []
+ },
+ "0126": {
+  "name": "13 Auto Pan",
+  "orderDependent": []
+ },
+ "0130": {
+  "name": "14 Compressor",
+  "orderDependent": []
+ },
+ "0131": {
+  "name": "15 Limiter",
+  "orderDependent": []
+ },
+ "0140": {
+  "name": "16 Hexa Chorus",
+  "orderDependent": []
+ },
+ "0141": {
+  "name": "17 TremoloChorus",
+  "orderDependent": []
+ },
+ "0142": {
+  "name": "18 Stereo Chorus",
+  "orderDependent": []
+ },
+ "0143": {
+  "name": "19 Space D",
+  "orderDependent": []
+ },
+ "0144": {
+  "name": "20 3D Chorus",
+  "orderDependent": []
+ },
+ "0150": {
+  "name": "21 Stereo Delay",
+  "orderDependent": []
+ },
+ "0151": {
+  "name": "22 Mod Delay",
+  "orderDependent": []
+ },
+ "0152": {
+  "name": "23 3 Tap Delay",
+  "orderDependent": []
+ },
+ "0153": {
+  "name": "24 4 Tap Delay",
+  "orderDependent": []
+ },
+ "0154": {
+  "name": "25 Tm Ctrl Delay",
+  "orderDependent": []
+ },
+ "0155": {
+  "name": "26 Reverb",
+  "orderDependent": []
+ },
+ "0156": {
+  "name": "27 Gate Reverb",
+  "orderDependent": []
+ },
+ "0157": {
+  "name": "28 3D Delay",
+  "orderDependent": []
+ },
+ "0160": {
+  "name": "29 2PitchShifter",
+  "orderDependent": []
+ },
+ "0161": {
+  "name": "30 Fb P.Shifter",
+  "orderDependent": [
+   {
+    "param": 19,
+    "n": 4,
+    "slots": [
+     "093: 2062f7/206208",
+     "094: c050c4/c0508d",
+     "0a3: 2066f7/206608",
+     "0a4: c050c4/c0508d"
+    ]
+   }
+  ]
+ },
+ "0170": {
+  "name": "31 3D Auto",
+  "orderDependent": []
+ },
+ "0171": {
+  "name": "32 3D Manual",
+  "orderDependent": []
+ },
+ "0172": {
+  "name": "33 Lo-Fi 1",
+  "orderDependent": []
+ },
+ "0173": {
+  "name": "34 Lo-Fi 2",
+  "orderDependent": []
+ },
+ "0200": {
+  "name": "35 OD -> Chorus",
+  "orderDependent": []
+ },
+ "0201": {
+  "name": "36 OD -> Flanger",
+  "orderDependent": []
+ },
+ "0202": {
+  "name": "37 OD -> Delay",
+  "orderDependent": []
+ },
+ "0203": {
+  "name": "38 DS -> Chorus",
+  "orderDependent": []
+ },
+ "0204": {
+  "name": "39 DS -> Flanger",
+  "orderDependent": []
+ },
+ "0205": {
+  "name": "40 DS -> Delay",
+  "orderDependent": []
+ },
+ "0206": {
+  "name": "41 EH -> Chorus",
+  "orderDependent": []
+ },
+ "0207": {
+  "name": "42 EH -> Flanger",
+  "orderDependent": []
+ },
+ "0208": {
+  "name": "43 EH -> Delay",
+  "orderDependent": []
+ },
+ "0209": {
+  "name": "44 Cho -> Delay",
+  "orderDependent": []
+ },
+ "020a": {
+  "name": "45 FL -> Delay",
+  "orderDependent": []
+ },
+ "020b": {
+  "name": "46 Cho-> Flanger",
+  "orderDependent": []
+ },
+ "0300": {
+  "name": "47 Rotary Multi",
+  "orderDependent": []
+ },
+ "0400": {
+  "name": "48 GTR Multi 1",
+  "orderDependent": []
+ },
+ "0401": {
+  "name": "49 GTR Multi 2",
+  "orderDependent": []
+ },
+ "0402": {
+  "name": "50 GTR Multi 3",
+  "orderDependent": []
+ },
+ "0403": {
+  "name": "51 CleanGtMulti1",
+  "orderDependent": [
+   {
+    "param": 10,
+    "n": 1,
+    "slots": [
+     "07e: 087500/087521"
+    ]
+   },
+   {
+    "param": 11,
+    "n": 1,
+    "slots": [
+     "07e: 087500/087521"
+    ]
+   }
+  ]
+ },
+ "0404": {
+  "name": "52 CleanGtMulti2",
+  "orderDependent": []
+ },
+ "0405": {
+  "name": "53 Bass Multi",
+  "orderDependent": [
+   {
+    "param": 6,
+    "n": 1,
+    "slots": [
+     "0e5: 00c400/00c4a6"
+    ]
+   },
+   {
+    "param": 7,
+    "n": 1,
+    "slots": [
+     "0e5: 00c400/00c4a6"
+    ]
+   },
+   {
+    "param": 8,
+    "n": 1,
+    "slots": [
+     "0e5: 00c400/00c4a6"
+    ]
+   },
+   {
+    "param": 9,
+    "n": 1,
+    "slots": [
+     "0e5: 00c400/00c4a6"
+    ]
+   }
+  ]
+ },
+ "0406": {
+  "name": "54 Rhodes Multi",
+  "orderDependent": []
+ },
+ "0500": {
+  "name": "55 KeyboardMulti",
+  "orderDependent": []
+ },
+ "1100": {
+  "name": "56 Cho / Delay",
+  "orderDependent": []
+ },
+ "1101": {
+  "name": "57 FL / Delay",
+  "orderDependent": []
+ },
+ "1102": {
+  "name": "58 Cho / Flanger",
+  "orderDependent": []
+ },
+ "1103": {
+  "name": "59 OD1 / OD2",
+  "orderDependent": []
+ },
+ "1104": {
+  "name": "60 OD / Rotary",
+  "orderDependent": []
+ },
+ "1105": {
+  "name": "61 OD / Phaser",
+  "orderDependent": []
+ },
+ "1106": {
+  "name": "62 OD / AutoWah",
+  "orderDependent": []
+ },
+ "1107": {
+  "name": "63 PH / Rotary",
+  "orderDependent": []
+ },
+ "1108": {
+  "name": "64 PH / AutoWah",
+  "orderDependent": []
+ }
+}

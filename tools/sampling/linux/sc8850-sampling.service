@@ -1,0 +1,23 @@
+# SC-8850 tone sampling in CT 3000 (sc8850-cap). Install:
+#   cp tools/sampling/linux/sc8850-sampling.service /etc/systemd/system/ && systemctl daemon-reload
+# Plans and output folder: /etc/sc8850/sampling.env, e.g.
+#   OUT=/mnt/sc8850/samples/planned_hw
+#   PLANS=/mnt/sc8850/ops/plans/plan_retake.json
+# Start with `systemctl start sc8850-sampling`, follow with `journalctl -u sc8850-sampling -f`
+# and the plan's .log. Deliberately not enabled: after a power cut a run does not restart by
+# itself (the take in progress is incomplete and gets recorded again when started by hand).
+[Unit]
+Description=SC-8850 tone sampling (i2scap)
+RequiresMountsFor=/mnt/sc8850
+ConditionPathExists=/etc/sc8850/sampling.env
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/sc8850/sampling.env
+Environment=LANG=C.UTF-8 I2SCAP=/opt/sc8850/bin/i2scap
+ExecStart=/usr/bin/zsh /opt/sc8850/tools/linux/sampling_supervisor.sh ${OUT} $PLANS
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+LimitRTPRIO=20
+Nice=-5

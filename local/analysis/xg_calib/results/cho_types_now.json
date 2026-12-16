@@ -1,0 +1,30 @@
+{
+ "CHORUS1": {
+  "mu": {
+   "delay_ms": 1.5,
+   "level": 1.062,
+   "mod_hz": 2.991,
+   "mod_db": 10.614
+  },
+  "sc": {
+   "delay_ms": 22.0,
+   "level": 0.52,
+   "mod_hz": 0.684,
+   "mod_db": 8.625
+  }
+ },
+ "FLANGER1": {
+  "mu": {
+   "delay_ms": 11.5,
+   "level": -30.929,
+   "mod_hz": 0.476,
+   "mod_db": 7.642
+  },
+  "sc": {
+   "delay_ms": 24.0,
+   "level": 9.736,
+   "mod_hz": 0.696,
+   "mod_db": 2.551
+  }
+ }
+}

@@ -1,0 +1,7 @@
+on the module: local/builds/build101/R01678145_custom_b0101.bin
+4 pages differ from local/builds/build102/R01678145_custom_b0102.bin: 220000 253000 2a1000 2ff000
+5 records, 120 bytes (word differences), blocks [2, 5, 10, 15]
+staged in 2.5 s; committing
+画面に「Update complete!」が出たら、本体の電源を入れ直してください (自分で再起動した場合は不要)。答えるまで待ちます
+done in 15.1 s: all 256 pages match
+本体は Build 0101

@@ -1,0 +1,74 @@
+{
+ "P4=0": {
+  "delay_ms": 1.07,
+  "lfo_hz": 0.59,
+  "depth_ms": 1.51,
+  "fit_rms_ms": 0.34,
+  "d_min": 0.0,
+  "d_max": 1.97,
+  "level_db": -0.03
+ },
+ "P4=10": {
+  "delay_ms": 2.19,
+  "lfo_hz": 0.59,
+  "depth_ms": 1.06,
+  "fit_rms_ms": 0.05,
+  "d_min": 1.56,
+  "d_max": 2.8,
+  "level_db": -0.03
+ },
+ "P4=30": {
+  "delay_ms": 4.19,
+  "lfo_hz": 0.59,
+  "depth_ms": 1.06,
+  "fit_rms_ms": 0.05,
+  "d_min": 3.55,
+  "d_max": 4.82,
+  "level_db": -0.03
+ },
+ "P4=64": {
+  "delay_ms": 7.59,
+  "lfo_hz": 0.59,
+  "depth_ms": 1.05,
+  "fit_rms_ms": 0.05,
+  "d_min": 6.96,
+  "d_max": 8.23,
+  "level_db": -0.03
+ },
+ "P2=40": {
+  "delay_ms": 2.54,
+  "lfo_hz": 0.59,
+  "depth_ms": 3.11,
+  "fit_rms_ms": 0.21,
+  "d_min": 0.0,
+  "d_max": 4.35,
+  "level_db": -0.03
+ },
+ "P2=80": {
+  "delay_ms": 4.37,
+  "lfo_hz": 0.59,
+  "depth_ms": 5.97,
+  "fit_rms_ms": 0.26,
+  "d_min": 0.7,
+  "d_max": 7.89,
+  "level_db": -0.04
+ },
+ "P1=4": {
+  "delay_ms": 0.87,
+  "lfo_hz": 0.1,
+  "depth_ms": 1.77,
+  "fit_rms_ms": 0.32,
+  "d_min": 0.0,
+  "d_max": 1.9,
+  "level_db": -0.04
+ },
+ "P1=30": {
+  "delay_ms": 1.25,
+  "lfo_hz": 1.27,
+  "depth_ms": 1.46,
+  "fit_rms_ms": 0.3,
+  "d_min": 0.0,
+  "d_max": 2.1,
+  "level_db": -0.04
+ }
+}

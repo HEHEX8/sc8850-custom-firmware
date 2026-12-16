@@ -1,0 +1,232 @@
+{
+ "0": {
+  "what": "loop overhead, code in flash",
+  "per_iter": 14.0,
+  "overhead": 25
+ },
+ "1": {
+  "what": "loop overhead, code in DRAM",
+  "per_iter": 14.137,
+  "overhead": 27
+ },
+ "2": {
+  "what": "8 nop, code in flash",
+  "per_iter": 42.0,
+  "overhead": 25
+ },
+ "3": {
+  "what": "8 nop, code in DRAM",
+  "per_iter": 42.412,
+  "overhead": 21
+ },
+ "4": {
+  "what": "8 DRAM long reads (one address), code in flash",
+  "per_iter": 78.575,
+  "overhead": 17
+ },
+ "5": {
+  "what": "8 DRAM long reads, code in DRAM",
+  "per_iter": 78.971,
+  "overhead": 33
+ },
+ "6": {
+  "what": "8 flash long reads, code in flash",
+  "per_iter": 86.0,
+  "overhead": 25
+ },
+ "7": {
+  "what": "8 on-chip RAM long reads, code in flash",
+  "per_iter": 46.0,
+  "overhead": 25
+ },
+ "8": {
+  "what": "8 on-chip peripheral byte reads (MTU TSTR)",
+  "per_iter": 54.0,
+  "overhead": 25
+ },
+ "9": {
+  "what": "8 DRAM long writes (one address)",
+  "per_iter": 78.558,
+  "overhead": 43
+ },
+ "10": {
+  "what": "8 DRAM long reads, sequential (N x 32 bytes, N <= 2560)",
+  "per_iter": 78.584,
+  "overhead": 3
+ },
+ "11": {
+  "what": "8 DRAM word reads",
+  "per_iter": 62.86,
+  "overhead": 21
+ },
+ "12": {
+  "what": "8 LSP status byte reads (0x5c0003)",
+  "per_iter": 62.0,
+  "overhead": 25
+ },
+ "13": {
+  "what": "8 XP word reads (0xa83910)",
+  "per_iter": 82.0,
+  "overhead": 25
+ },
+ "14": {
+  "what": "8 nop, code in on-chip RAM",
+  "per_iter": 12.0,
+  "overhead": 25
+ },
+ "15": {
+  "what": "8 DRAM long reads, code in on-chip RAM",
+  "per_iter": 48.669,
+  "overhead": 16
+ },
+ "16": {
+  "what": "internal ROM copy 0x780, 64 bytes DRAM to DRAM",
+  "per_iter": 217.604,
+  "overhead": 56
+ },
+ "17": {
+  "what": "dt, bt (not taken), bra + nop slot",
+  "per_iter": 15.0,
+  "overhead": 31
+ },
+ "18": {
+  "what": "bsr + nop, rts + nop, dt, bf",
+  "per_iter": 40.0,
+  "overhead": 28
+ },
+ "19": {
+  "what": "dt, bf/s + nop slot",
+  "per_iter": 14.0,
+  "overhead": 31
+ },
+ "20": {
+  "what": "8 mul.l",
+  "per_iter": 63.0,
+  "overhead": 25
+ },
+ "21": {
+  "what": "8 flash word reads",
+  "per_iter": 62.0,
+  "overhead": 25
+ },
+ "22": {
+  "what": "8 DRAM byte writes",
+  "per_iter": 62.868,
+  "overhead": 4
+ },
+ "23": {
+  "what": "(repeat) 8 nop, code in on-chip RAM",
+  "per_iter": 12.0,
+  "overhead": 25
+ },
+ "24": {
+  "what": "8 XP long writes (voice register)",
+  "per_iter": 139.279,
+  "overhead": 32
+ },
+ "25": {
+  "what": "8 XP word writes (voice register)",
+  "per_iter": 95.845,
+  "overhead": 63
+ },
+ "26": {
+  "what": "8 XP long reads (0xa83910)",
+  "per_iter": 130.0,
+  "overhead": 25
+ },
+ "27": {
+  "what": "empty loop with interrupts on (time taken by interrupts and other tasks)",
+  "per_iter": 14.07077,
+  "overhead": 1588
+ },
+ "28": {
+  "what": "8 DRAM long reads, two rows in turn, code in on-chip RAM",
+  "per_iter": 56.488,
+  "overhead": 27
+ },
+ "29": {
+  "what": "8 DRAM long reads, two addresses of one row in turn, code in on-chip RAM",
+  "per_iter": 48.673,
+  "overhead": 12
+ },
+ "30": {
+  "what": "4 x (DRAM read row A, write row B), code in on-chip RAM",
+  "per_iter": 56.49,
+  "overhead": 26
+ },
+ "31": {
+  "what": "8 DRAM long reads, two rows in turn, code in flash",
+  "per_iter": 91.424,
+  "overhead": 45
+ },
+ "32": {
+  "what": "(repeat 15) 8 DRAM long reads one address, code in on-chip RAM",
+  "per_iter": 48.664,
+  "overhead": 25
+ },
+ "33": {
+  "what": "8 DRAM long reads, two addresses 0x100 apart in turn, on-chip RAM code",
+  "per_iter": 48.664,
+  "overhead": 27
+ },
+ "34": {
+  "what": "8 DRAM long reads, two addresses 0x200 apart in turn, on-chip RAM code",
+  "per_iter": 56.576,
+  "overhead": 20
+ },
+ "35": {
+  "what": "8 DRAM long reads, two addresses 0x400 apart in turn, on-chip RAM code",
+  "per_iter": 56.571,
+  "overhead": 25
+ },
+ "36": {
+  "what": "8 DRAM long reads, two addresses 0x800 apart in turn, on-chip RAM code",
+  "per_iter": 56.575,
+  "overhead": 21
+ },
+ "37": {
+  "what": "8 DRAM long reads, two addresses 0x1000 apart in turn, on-chip RAM code",
+  "per_iter": 56.567,
+  "overhead": 33
+ },
+ "38": {
+  "what": "8 DRAM long reads, code in DRAM 1 KiB above the data",
+  "per_iter": 78.969,
+  "overhead": 34
+ },
+ "39": {
+  "what": "8 DRAM long reads, code in DRAM 64 bytes above the data",
+  "per_iter": 62.825,
+  "overhead": 93
+ },
+ "40": {
+  "what": "8 XP long writes (voice register), code in on-chip RAM",
+  "per_iter": 111.785,
+  "overhead": 26
+ },
+ "41": {
+  "what": "8 XP word writes (voice register), code in on-chip RAM",
+  "per_iter": 65.661,
+  "overhead": 143
+ },
+ "42": {
+  "what": "8 XP long reads, code in on-chip RAM",
+  "per_iter": 100.0,
+  "overhead": 25
+ },
+ "43": {
+  "what": "8 XP word reads, code in on-chip RAM",
+  "per_iter": 52.0,
+  "overhead": 25
+ },
+ "44": {
+  "what": "4 x (XP long write, 3 nop), code in on-chip RAM",
+  "per_iter": 66.092,
+  "overhead": -8
+ },
+ "46": {
+  "what": "USB transmit mailbox: one 4-byte packet to the sub-MCU (active sensing to the host; N = packets)",
+  "per_iter": 881.27,
+  "overhead": 1025
+ }
+}

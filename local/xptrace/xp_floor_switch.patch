@@ -1,0 +1,29 @@
+diff --git a/source/ronaldo/custom_chips/xp/xp_dsp_ops.h b/source/ronaldo/custom_chips/xp/xp_dsp_ops.h
+index 2c4f948..4b61ea0 100644
+--- a/source/ronaldo/custom_chips/xp/xp_dsp_ops.h
++++ b/source/ronaldo/custom_chips/xp/xp_dsp_ops.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include <cstdlib>
+ 
+ // Arithmetic and state helpers shared by every DSP engine. All of them are inline and take the shared
+ // DspState explicitly, so the naive, IR and (later) generated-code paths cannot drift apart on the
+@@ -55,9 +56,17 @@ namespace xpLib::dspOps
+ 		return signExtend(_cram & 0x3fff, 14) << shifts[_cram >> 14];
+ 	}
+ 
++	// XP_FLOOR=1 (experiment): the product rounded toward minus infinity (an arithmetic shift) instead of toward zero
++	inline bool xpFloorMultiply()
++	{
++		static const bool on = std::getenv("XP_FLOOR") != nullptr;
++		return on;
++	}
++
+ 	inline int64_t multiplyCram(const int64_t _input, const uint16_t _cram)
+ 	{
+-		return saturate((_input * cramCoefficient(_cram)) / 8192, 29);
++		const int64_t p = _input * cramCoefficient(_cram);
++		return saturate(xpFloorMultiply() ? (p >> 13) : p / 8192, 29);
+ 	}
+ 
+ 	// The multiplier keeps, next to its truncated result, whether it discarded a negative fraction: a

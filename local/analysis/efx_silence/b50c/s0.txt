@@ -1,0 +1,2 @@
+0111 06 Distortion    ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.7 s
+1103 59 OD1 / OD2     ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.9 s

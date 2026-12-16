@@ -1,0 +1,30 @@
+{
+ "CHORUS1": {
+  "mu": {
+   "delay_ms": 9.585,
+   "lfo_hz": 1.03,
+   "depth_ms": 12.285,
+   "fit_rms_ms": 7.373,
+   "gain": 2.2147,
+   "level_db": 0.89,
+   "leak_db": 0.0,
+   "fb": 0.616,
+   "d_min": 0.0,
+   "d_max": 28.951
+  }
+ },
+ "CHORUS2": {
+  "mu": {
+   "delay_ms": 6.625,
+   "lfo_hz": 0.31,
+   "depth_ms": 3.698,
+   "fit_rms_ms": 2.529,
+   "gain": 2.3103,
+   "level_db": 0.6,
+   "leak_db": 0.0,
+   "fb": 0.635,
+   "d_min": 0.0,
+   "d_max": 13.283
+  }
+ }
+}

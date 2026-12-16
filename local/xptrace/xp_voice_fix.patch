@@ -1,0 +1,65 @@
+diff -ru a/source/ronaldo/custom_chips/xp/xp.cpp b/source/ronaldo/custom_chips/xp/xp.cpp
+--- a/source/ronaldo/custom_chips/xp/xp.cpp	2026-09-30 02:48:44.367815480 +0900
++++ b/source/ronaldo/custom_chips/xp/xp.cpp	2026-09-30 02:51:27.443372793 +0900
+@@ -235,8 +235,9 @@
+ 				{
+ 					const auto pending = destinationPending(_voice.tvfFDestination_1300);
+ 					const auto target = _voice.tvfFDestination_1300 & ~rampAcknowledge;
+-					if (pending || _voice.tvfFCurrent_1c00 != target)
+-						_voice.tvfFCoefficient_2200 = (decodePitch(_voice.tvfFCurrent_1c00) << 2) & rampScratchMask;
++					// Every TVF-F slot publishes the coefficient of the value before its step (there is no refresh at
++					// counter 6), so a ramp's final value also reaches the filter one service after the ramp ends.
++					_voice.tvfFCoefficient_2200 = (decodePitch(_voice.tvfFCurrent_1c00) << 2) & rampScratchMask;
+ 					const auto linear = (_voice.tvfFRamp_1800 & rampCurveMask) == 0x04000;
+ 					if (pending)
+ 					{
+@@ -471,9 +472,16 @@
+ 	{
+ 		// 0x2700 is updated before the frame's TVA multiplication. Smoothing begins in the starting phase; preload
+ 		// and initialization retain the firmware seed. Reset voices use the truncating decay at the start of step().
+-		const auto gain = _voice.tvaGain_2700;
++		// The gain moves 1/8 of the way to the target per frame with the step rounded away from zero, so it settles
++		// on the target exactly from either side. (A +3 rounding bias parks it 3 above a falling target and 4 below a
++		// rising one: release tails then hang at gain 3 until the voice is reset and quiet notes sit off by up to
++		// 1 dB, which SC-8850 I2S captures do not show.)
++		const auto gain = static_cast<uint32_t>(_voice.tvaGain_2700);
+ 		const auto target = (_voice.combinedAmp_2300 & rampScratchMask) >> 4;
+-		_voice.tvaGain_2700 = static_cast<uint16_t>((uint64_t{7} * gain + target + 3) >> 3);
++		if (target > gain)
++			_voice.tvaGain_2700 = static_cast<uint16_t>(gain + ((target - gain + 7) >> 3));
++		else
++			_voice.tvaGain_2700 = static_cast<uint16_t>(gain - ((gain - target + 7) >> 3));
+ 	}
+ 
+ 	void XP::prepareMixer(const size_t _voiceCount)
+diff -ru a/source/ronaldo/custom_chips/xp/xp_voice.cpp b/source/ronaldo/custom_chips/xp/xp_voice.cpp
+--- a/source/ronaldo/custom_chips/xp/xp_voice.cpp	2026-09-30 02:48:44.369353946 +0900
++++ b/source/ronaldo/custom_chips/xp/xp_voice.cpp	2026-09-30 02:51:27.442787505 +0900
+@@ -132,11 +132,9 @@
+ 		_voice.playbackStateConfig_1000 = playbackRunning | (_voice.playbackStateConfig_1000 & 0x18) | playbackCounter;
+ 		if ((_voice.waveControl_0000 & (WaveControl::waveEngineHalt | WaveControl::producerBlocked)) != 0)
+ 		{
++			// Counter 6 is the pitch slot; the TVF coefficient is refreshed in its own slot (see below).
+ 			if (playbackCounter == 6)
+-			{
+ 				_voice.pitchIncrement_0d00 = decodePitch(_voice.pitchCurrent_1b00);
+-				_voice.tvfFCoefficient_2200 = (decodePitch(_voice.tvfFCurrent_1c00) << 2) & rampScratchMask;
+-			}
+ 			stepVoiceRamps(_voiceIndex, _voice);
+ 			return {};
+ 		}
+@@ -173,11 +171,11 @@
+ 			for (uint32_t cell = 0; cell < cellCount; ++cell)
+ 				refillVoiceCell(_voiceIndex, _voice);
+ 		}
++		// The TVF coefficient is refreshed only in the TVF-F slot (counter 4, from the value before that slot's step),
++		// so like the pitch increment it trails its ramp by one service cycle: SC-8850 captures of fast filter openings
++		// follow each coefficient step 8 frames after the ramp moves, not 2.
+ 		if (playbackCounter == 6)
+-		{
+ 			_voice.pitchIncrement_0d00 = decodePitch(_voice.pitchCurrent_1b00);
+-			_voice.tvfFCoefficient_2200 = (decodePitch(_voice.tvfFCurrent_1c00) << 2) & rampScratchMask;
+-		}
+ 		stepVoiceRamps(_voiceIndex, _voice);
+ 		return {interpolatedSample, true};
+ 	}

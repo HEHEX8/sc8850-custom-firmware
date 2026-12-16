@@ -1,0 +1,81 @@
+Round 95 (2026-10-10): XPTRACE_USBTXEDGE=1 makes the mailbox interrupt to the SH (gate-array source 0) an edge when IBF
+clears after an SH write (the MBI IBF0 output falling), instead of the board requesting it while queue 5's output
+ring in SH RAM holds anything (which the sub-MCU cannot see). Off by default. Only with sh2::g_calibratedTiming.
+
+--- a/mcu/sc8850_submcu.h
++++ b/mcu/sc8850_submcu.h
+@@ -65,6 +65,9 @@
+ 		std::function<uint64_t()> clock;
+ 		std::function<void(uint64_t)> wake;
+ 		uint32_t bootWriteBusy = 0, writeBusy = 0, readBusy = 0, readPacketBusy = 0;	// readPacketBusy: before a packet's first byte
++		// local analysis (round 95, XPTRACE_USBTXEDGE): the mailbox interrupt to the SH as an edge when IBF clears after a
++		// write (the MBI's IBF0 output falling), instead of the board asking for data while queue 5's output ring holds any
++		bool txEdge = false;
+ 
+ 	private:
+ 		struct MailboxByte
+@@ -130,6 +133,7 @@
+ 		uint64_t now() const { return clock ? clock() : 0; }
+ 		bool readPending() const { return clock && now() < m_readReadyAt; }
+ 		bool m_transmitRequestOutstanding = false;
++		bool m_txEdgePending = false;
+ 		uint32_t m_enumerationDelay = 0;
+ 		bool m_ready = false;
+ 
+--- a/mcu/sc8850_submcu.cpp
++++ b/mcu/sc8850_submcu.cpp
+@@ -14,6 +14,7 @@
+ 		m_bootState = BootState::VersionHigh;
+ 		m_toHost.clear();
+ 		m_pendingPackets.clear();
++		m_txEdgePending = false;
+ 		m_uploadedProgram.clear();
+ 		m_uploadedProgram.reserve(ProgramSize);
+ 		m_midiOut.clear();
+@@ -130,6 +131,11 @@
+ 			break;
+ 		}
+ 		m_transmitRequestOutstanding = false;
++		if(txEdge && clock)
++		{
++			m_txEdgePending = true;
++			if(wake) wake(m_writeBusyUntil);
++		}
+ 
+ 		// PutUsbMidi marks the first byte by writing it through the A0=1
+ 		// alias, then writes the remaining three through A0=0.
+@@ -193,6 +199,15 @@
+ 			m_transmitIrqPending = false;
+ 			m_transmitRequestOutstanding = true;
+ 		}
++		if(m_txEdgePending)
++		{
++			if(now() < m_writeBusyUntil)
++			{
++				if(wake) wake(m_writeBusyUntil);
++			}
++			else if(transmitInterrupt && transmitInterrupt())
++				m_txEdgePending = false;
++		}
+ 	}
+ 
+ 	void Sc8850SubMcu::requestTransmit()
+--- a/boards/sc8850.cpp
++++ b/boards/sc8850.cpp
+@@ -146,6 +146,7 @@
+ 		});
+ 		m_usb.receiveInterrupt = [this] { return queueGateIrq(hwLib::Tc160g22af::externalIrqSource(1)); };
+ 		m_usb.transmitInterrupt = [this] { return queueGateIrq(hwLib::Tc160g22af::externalIrqSource(0)); };
++		m_usb.txEdge = std::getenv("XPTRACE_USBTXEDGE") != nullptr;
+ 		if(sh2::g_calibratedTiming)
+ 		{
+ 			// local analysis (round 75): the sub-MCU's mailbox speed measured on the hardware (Build 0034 BENCH / DIAG):
+@@ -567,7 +568,7 @@
+ 
+ 	void Sc8850::tickUsb()
+ 	{
+-		if(!m_usb.ready()) return;
++		if(!m_usb.ready() || m_usb.txEdge) return;
+ 		// The stock USB task dequeues 32-bit event packets from RTOS queue 5.
+ 		// Its queue table base is stored at 0x105334c; entry 5 is 0x68 bytes
+ 		// wide and uses the read/write indices at +0x10/+0x12. Requesting a

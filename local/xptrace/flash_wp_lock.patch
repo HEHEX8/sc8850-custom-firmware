@@ -1,0 +1,184 @@
+From 99bfa953fc08100de7514132f1dfbb15223f9dcd Mon Sep 17 00:00:00 2001
+From: HEHEX <author@example.invalid>
+Date: Wed, 21 Oct 2026 21:50:52 +0900
+Subject: [PATCH] =?UTF-8?q?SC-8850:=20=E3=83=95=E3=83=A9=E3=83=83=E3=82=B7?=
+ =?UTF-8?q?=E3=83=A5=E3=81=AE=E3=83=96=E3=83=AD=E3=83=83=E3=82=AF=E3=81=AE?=
+ =?UTF-8?q?=E3=83=AD=E3=83=83=E3=82=AF=E3=81=A8=20WP#=20(=E3=83=97?=
+ =?UTF-8?q?=E3=83=AD=E3=82=B0=E3=83=A9=E3=83=A0=20PE9=20/=20=E3=83=87?=
+ =?UTF-8?q?=E3=83=BC=E3=82=BF=20PE8)=20=E3=82=92=E6=A8=A1=E5=9E=8B?=
+ =?UTF-8?q?=E3=81=AB?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+ロックされたブロックは WP# が下がっていると消せず書けない (SR.1 + SR.5 / SR.4)。
+ロックの設定・全解除は WP# が上がっているときだけ。ロックは電源を切っても残るので、はじめは全部ロック
+(XPTRACE_FLASH_NOLOCK=1 で前の模型)。PE8 / PE9 は入力のあいだ 15k の引き下げで低い。
+データ ROM の USB 書き換えで PE9 だけ上げた誤り (実機で中身が変わらなかった) を、エミュで見つけられるように。
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ source/ronaldo/88emu/88lib/boards/sc8850.cpp | 73 ++++++++++++++++++--
+ source/ronaldo/88emu/88lib/boards/sc8850.h   |  8 +++
+ 2 files changed, 74 insertions(+), 7 deletions(-)
+
+diff --git a/source/ronaldo/88emu/88lib/boards/sc8850.cpp b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+index 44e47286..6299ef0a 100644
+--- a/source/ronaldo/88emu/88lib/boards/sc8850.cpp
++++ b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+@@ -106,6 +106,11 @@ namespace emu88Lib
+ 		bus.map_ram(0x00c00000u, 0x100000, Bus::kClsCs3);
+ 		// IC10, LH28F160: the 2 MiB system-program/tone-parameter flash on CS3.
+ 		m_dataFlashEnabled = std::getenv("XPTRACE_DATAFLASH") != nullptr;
++		{
++			const bool locked = std::getenv("XPTRACE_FLASH_NOLOCK") == nullptr;
++			m_programLocked.fill(locked);
++			m_dataLocked.fill(locked);
++		}
+ 		if(m_dataFlashEnabled) bus.map_rom_device(0x00d00000u, 0x200000, &m_dataFlashDevice, Bus::kClsCs3);
+ 		else bus.map_rom(0x00d00000u, 0x200000, Bus::kClsCs3);
+ 		bus.load(0x00d00000u, m_dataRom.data(), m_dataRom.size());
+@@ -289,6 +294,8 @@ namespace emu88Lib
+ 		m_programFlashPendingAddress = 0xffffffff;
+ 		m_programFlashPendingHigh = 0xff;
+ 		m_machine.reset();
++		// PE8 / PE9 (the flashes' WP#) read low while they are inputs: 15k pull-downs R84 / R85
++		m_machine.ports().set_pins(sh2::Port::E, 0xfcff);
+ 		setMidiTransport(m_midiTransport);
+ 	}
+ 
+@@ -695,8 +702,16 @@ namespace emu88Lib
+ 
+ 	void Sc8850::programFlashWriteWord(const uint32_t _offset, const uint16_t _value)
+ 	{
++		const uint32_t lockBlock = _offset / ProgramEraseBlockSize;
++		const bool wp = flashWp(9);
+ 		if(m_programFlashMode == FlashMode::ProgramSetup)
+ 		{
++			if(m_programLocked[lockBlock] && !wp)
++			{
++				m_programFlashStatus = 0x0092;	// SR.4 + SR.1: a locked block with WP# low
++				setFlashMode(FlashMode::ReadStatus);
++				return;
++			}
+ 			// Flash programming can change one bits to zero only. This also
+ 			// catches an updater sequence that accidentally skipped erase.
+ 			storeProgramByte(_offset, m_programRom[_offset] & static_cast<uint8_t>(_value >> 8));
+@@ -719,14 +734,29 @@ namespace emu88Lib
+ 		case 0x20: setFlashMode(FlashMode::EraseSetup); break;
+ 		case 0x40: setFlashMode(FlashMode::ProgramSetup); break;
+ 		case 0x60: setFlashMode(FlashMode::LockSetup); break;
++		case 0x01:
++			if(m_programFlashMode != FlashMode::LockSetup) { m_programFlashStatus = 0x00a0; setFlashMode(FlashMode::ReadStatus); break; }
++			if(wp) { m_programLocked[lockBlock] = true; m_programFlashStatus = 0x0080; }
++			else m_programFlashStatus = 0x0092;	// set lock-bit needs WP# high
++			setFlashMode(FlashMode::ReadStatus);
++			break;
+ 		case 0xd0:
++			m_programFlashStatus = 0x0080;
+ 			if(m_programFlashMode == FlashMode::EraseSetup)
+ 			{
+-				const uint32_t block = _offset & ~(ProgramEraseBlockSize - 1u);
+-				for(uint32_t i = 0; i < ProgramEraseBlockSize; ++i) storeProgramByte(block + i, 0xff);
+-				invalidateProgramFlash(block, ProgramEraseBlockSize);
++				if(m_programLocked[lockBlock] && !wp) m_programFlashStatus = 0x00a2;	// SR.5 + SR.1
++				else
++				{
++					const uint32_t block = _offset & ~(ProgramEraseBlockSize - 1u);
++					for(uint32_t i = 0; i < ProgramEraseBlockSize; ++i) storeProgramByte(block + i, 0xff);
++					invalidateProgramFlash(block, ProgramEraseBlockSize);
++				}
++			}
++			else if(m_programFlashMode == FlashMode::LockSetup)
++			{
++				if(wp) m_programLocked.fill(false);	// clear block lock-bits: every block
++				else m_programFlashStatus = 0x00a2;
+ 			}
+-			m_programFlashStatus = 0x0080;
+ 			setFlashMode(FlashMode::ReadStatus);
+ 			break;
+ 		default:
+@@ -752,6 +782,12 @@ namespace emu88Lib
+ 		else bus.map_device(0x00d00000u, 0x200000, &m_dataFlashDevice, Bus::kClsCs3);
+ 	}
+ 
++	// WP# of a flash (PE8 data, PE9 program): the pin's level outside the CPU (output latch, or the pull-down)
++	bool Sc8850::flashWp(const unsigned _pin)
++	{
++		return (m_machine.ports().pin_levels(sh2::Port::E) >> _pin) & 1u;
++	}
++
+ 	uint8_t Sc8850::dataFlashRead(const uint32_t _addr) const
+ 	{
+ 		const uint32_t offset = (_addr - 0x00d00000u) & (DataRomSize - 1);
+@@ -783,8 +819,16 @@ namespace emu88Lib
+ 			m_dataRom[_o] = _v;
+ 			*m_machine.bus().ptr(0x00d00000u + _o) = _v;
+ 		};
++		const uint32_t lockBlock = even >> 16;
++		const bool wp = flashWp(8);
+ 		if(m_dataFlashMode == FlashMode::ProgramSetup)
+ 		{
++			if(m_dataLocked[lockBlock] && !wp)
++			{
++				m_dataFlashStatus = 0x0092;
++				setDataFlashMode(FlashMode::ReadStatus);
++				return;
++			}
+ 			store(even, m_dataRom[even] & static_cast<uint8_t>(value >> 8));
+ 			store(even + 1, m_dataRom[even + 1] & static_cast<uint8_t>(value));
+ 			m_dataFlashStatus = 0x0080;
+@@ -800,13 +844,28 @@ namespace emu88Lib
+ 		case 0x20: setDataFlashMode(FlashMode::EraseSetup); break;
+ 		case 0x40: setDataFlashMode(FlashMode::ProgramSetup); break;
+ 		case 0x60: setDataFlashMode(FlashMode::LockSetup); break;
++		case 0x01:
++			if(m_dataFlashMode != FlashMode::LockSetup) { m_dataFlashStatus = 0x00a0; setDataFlashMode(FlashMode::ReadStatus); break; }
++			if(wp) { m_dataLocked[lockBlock] = true; m_dataFlashStatus = 0x0080; }
++			else m_dataFlashStatus = 0x0092;
++			setDataFlashMode(FlashMode::ReadStatus);
++			break;
+ 		case 0xd0:
++			m_dataFlashStatus = 0x0080;
+ 			if(m_dataFlashMode == FlashMode::EraseSetup)
+ 			{
+-				const uint32_t block = even & ~0xffffu;
+-				for(uint32_t i = 0; i < 0x10000; ++i) store(block + i, 0xff);
++				if(m_dataLocked[lockBlock] && !wp) m_dataFlashStatus = 0x00a2;
++				else
++				{
++					const uint32_t block = even & ~0xffffu;
++					for(uint32_t i = 0; i < 0x10000; ++i) store(block + i, 0xff);
++				}
++			}
++			else if(m_dataFlashMode == FlashMode::LockSetup)
++			{
++				if(wp) m_dataLocked.fill(false);
++				else m_dataFlashStatus = 0x00a2;
+ 			}
+-			m_dataFlashStatus = 0x0080;
+ 			setDataFlashMode(FlashMode::ReadStatus);
+ 			break;
+ 		default:
+diff --git a/source/ronaldo/88emu/88lib/boards/sc8850.h b/source/ronaldo/88emu/88lib/boards/sc8850.h
+index 4e58ee45..42f8ccfa 100644
+--- a/source/ronaldo/88emu/88lib/boards/sc8850.h
++++ b/source/ronaldo/88emu/88lib/boards/sc8850.h
+@@ -310,6 +310,14 @@ namespace emu88Lib
+ 		uint8_t m_programFlashPendingHigh = 0xff;
+ 		DataFlashDevice m_dataFlashDevice{*this};
+ 		bool m_dataFlashEnabled = false;
++		// local analysis: the flashes' block lock-bits and the WP# pins (IC9 WP# = PE9 "WP8", IC10 WP# = PE8 "WP16",
++		// both pulled down by 15k: R84 / R85; VPP is +5 V and RP# is XRST on the board, so these are the only write gates).
++		// A locked block cannot be erased or written while its chip's WP# is low; setting or clearing lock-bits needs
++		// WP# high (SR.1 + SR.4 / SR.5 otherwise). Lock-bits are non-volatile: every block starts locked, as the boot
++		// ROM's updater leaves them (XPTRACE_FLASH_NOLOCK=1: start unlocked, the old model).
++		std::array<bool, ProgramRomSize / ProgramEraseBlockSize> m_programLocked{};
++		std::array<bool, DataRomSize / 0x10000> m_dataLocked{};
++		bool flashWp(unsigned _pin);
+ 		FlashMode m_dataFlashMode = FlashMode::ReadArray;
+ 		uint16_t m_dataFlashStatus = 0x0080;
+ 		uint32_t m_dataFlashPendingAddress = 0xffffffff;
+-- 
+2.54.0 (Apple Git-157)
+

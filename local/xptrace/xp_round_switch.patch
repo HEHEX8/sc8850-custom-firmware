@@ -1,0 +1,203 @@
+Rounds 76-77 (2026-10-08, #37): XP_ROUND (multiplier rounding experiments, naive engine) and the IRAM3 parameter ramp
+landing exactly on its target (dspOps::g_rampLandsOnTarget, set by the SC-8850 board; XPTRACE_OLDRAMP=1 / XP_RAMPEXACT=1).
+Hardware readback (Build 0034 peek) showed every settled parameter on its target while the model stopped a few units
+short; with the fix the model reproduces the hardware's reverb residual (#37). Cumulative diff of custom_chips/xp and
+the board's lines for it.
+
+diff --git a/source/ronaldo/custom_chips/xp/xp.h b/source/ronaldo/custom_chips/xp/xp.h
+index 280e4d4..cf3596a 100644
+--- a/source/ronaldo/custom_chips/xp/xp.h
++++ b/source/ronaldo/custom_chips/xp/xp.h
+@@ -245,6 +245,8 @@ namespace xpLib
+ 
+ 		uint16_t hostRead(uint16_t _address);
+ 		void hostWrite(uint16_t _address, uint16_t _value);
++		// Analysis hook (local): every committed per-voice register write as (bank, voice, value).
++		std::function<void(uint16_t, uint16_t, uint32_t)> traceWrite;
+ 		uint8_t hostRead8(uint16_t _address);
+ 		void hostWrite8(uint16_t _address, uint8_t _value);
+ 		// Hardware power-on reset. ROM mappings and
+diff --git a/source/ronaldo/custom_chips/xp/xp_dsp.cpp b/source/ronaldo/custom_chips/xp/xp_dsp.cpp
+index 864ac93..20614be 100644
+--- a/source/ronaldo/custom_chips/xp/xp_dsp.cpp
++++ b/source/ronaldo/custom_chips/xp/xp_dsp.cpp
+@@ -1,3 +1,4 @@
++#include <cstdlib>
+ #include "xp_dsp.h"
+ 
+ #include "xp_dsp_jit.h"
+@@ -222,6 +223,13 @@ namespace xpLib
+ 			auto next = current + (direction < 0 ? -delta : delta);
+ 			if ((direction > 0 && next > exactTarget) || (direction < 0 && next < exactTarget))
+ 				next = exactTarget;
++			// local (#37, round 76): the SC-8850's XPs read back with every settled parameter exactly on its target
++			// (0xe100e1 = 14400 for Reverb Time, 13056 = 51/32 for the output gain); this model stops a few units short
++			// when the step rounds to nothing. With g_rampLandsOnTarget (the SC-8850 board, or XP_RAMPEXACT=1) it lands
++			// on the target then.
++			static const bool rampExactEnv = std::getenv("XP_RAMPEXACT") != nullptr;
++			if ((dspOps::g_rampLandsOnTarget || rampExactEnv) && delta == 0)
++				next = exactTarget;
+ 			m_state.iram3[slot] = ((static_cast<uint32_t>(next) & 0xffff) << 10) | low;
+ 		}
+ 	}
+@@ -277,7 +285,8 @@ namespace xpLib
+ 	void Dsp::runJitFrame(const StepRequest& _request)
+ 	{
+ 		// The jumps form has no cycle-based deposit code: its frames must come with the deposits hoisted.
+-		const auto compiled = _request.executeProgram && !(m_flat.jumps && _request.mixerFrame != nullptr);
++		const auto compiled = _request.executeProgram && !(m_flat.jumps && _request.mixerFrame != nullptr) &&
++							  dspOps::xpRoundMode() == 0;
+ 		const auto run = compiled ? jit().acquire(m_generation, m_flat, nullptr) : nullptr;
+ 		if (run == nullptr)
+ 		{
+diff --git a/source/ronaldo/custom_chips/xp/xp_dsp_naive.cpp b/source/ronaldo/custom_chips/xp/xp_dsp_naive.cpp
+index dcc8415..98e36cb 100644
+--- a/source/ronaldo/custom_chips/xp/xp_dsp_naive.cpp
++++ b/source/ronaldo/custom_chips/xp/xp_dsp_naive.cpp
+@@ -169,7 +169,7 @@ namespace xpLib::dspNaive
+ 				}
+ 				static constexpr std::array<unsigned, 4> shifts = {0, 1, 2, 4};
+ 				const auto numerator = (_multiplyInput * factor) << shifts[_cram >> 14];
+-				_nextMultiply = saturate(numerator / 32768, 29);
++				_nextMultiply = saturate(scaleProduct(numerator, 15), 29);
+ 				_nextNegativeFraction = multiplyNegativeFraction(numerator, 15);
+ 				_multiplyIssued = true;
+ 			}
+@@ -350,7 +350,7 @@ namespace xpLib::dspNaive
+ 					coefficientInput = _state.multiplyFeedbackLatch;
+ 			}
+ 			const auto numerator = coefficientInput * cramCoefficient(instruction.cram);
+-			nextMultiply = saturate(numerator / 8192, 29);
++			nextMultiply = saturate(scaleProduct(numerator, 13), 29);
+ 			nextNegativeFraction = multiplyNegativeFraction(numerator, 13);
+ 			multiplyIssued = true;
+ 		}
+diff --git a/source/ronaldo/custom_chips/xp/xp_dsp_ops.h b/source/ronaldo/custom_chips/xp/xp_dsp_ops.h
+index 2c4f948..028da6c 100644
+--- a/source/ronaldo/custom_chips/xp/xp_dsp_ops.h
++++ b/source/ronaldo/custom_chips/xp/xp_dsp_ops.h
+@@ -1,4 +1,6 @@
+ #pragma once
++#include <cstdlib>
++#include <string>
+ 
+ // Arithmetic and state helpers shared by every DSP engine. All of them are inline and take the shared
+ // DspState explicitly, so the naive, IR and (later) generated-code paths cannot drift apart on the
+@@ -55,9 +57,47 @@ namespace xpLib::dspOps
+ 		return signExtend(_cram & 0x3fff, 14) << shifts[_cram >> 14];
+ 	}
+ 
++	// local (#37, round 77): IRAM3 parameter ramps end exactly on their targets (SC-8850 hardware readback); set by
++	// the SC-8850 board, off for the other users of the model.
++	inline bool g_rampLandsOnTarget = false;
++
++	// local (#37, round 76): XP_ROUND=trunc|floor|near|nearup selects how the multiplier's products are scaled back
++	// (/8192 and /32768): toward zero (the model), toward minus infinity, to nearest with ties away from zero, to
++	// nearest with ties up. Anything but trunc runs the naive engine (the JIT keeps truncating).
++	inline int xpRoundMode()
++	{
++		static const int mode = []
++		{
++			const char* e = std::getenv("XP_ROUND");
++			if (!e) return 0;
++			const std::string s(e);
++			return s == "floor" ? 1 : s == "near" ? 2 : s == "nearup" ? 3 : 0;
++		}();
++		return mode;
++	}
++	inline int64_t scaleProduct(const int64_t _p, const unsigned _shift)
++	{
++		const int64_t one = int64_t{1} << _shift, half = one >> 1;
++		switch (xpRoundMode())
++		{
++		case 1: return _p >> _shift;
++		case 2: return _p >= 0 ? (_p + half) >> _shift : -((-_p + half) >> _shift);
++		case 3: return (_p + half) >> _shift;
++		default: return _p / one;
++		}
++	}
++
++	// XP_FLOOR=1 (experiment): the product rounded toward minus infinity (an arithmetic shift) instead of toward zero
++	inline bool xpFloorMultiply()
++	{
++		static const bool on = std::getenv("XP_FLOOR") != nullptr;
++		return on;
++	}
++
+ 	inline int64_t multiplyCram(const int64_t _input, const uint16_t _cram)
+ 	{
+-		return saturate((_input * cramCoefficient(_cram)) / 8192, 29);
++		const int64_t p = _input * cramCoefficient(_cram);
++		return saturate(xpFloorMultiply() ? (p >> 13) : p / 8192, 29);
+ 	}
+ 
+ 	// The multiplier keeps, next to its truncated result, whether it discarded a negative fraction: a
+diff --git a/source/ronaldo/custom_chips/xp/xp_host.cpp b/source/ronaldo/custom_chips/xp/xp_host.cpp
+index 24f152e..859ff80 100644
+--- a/source/ronaldo/custom_chips/xp/xp_host.cpp
++++ b/source/ronaldo/custom_chips/xp/xp_host.cpp
+@@ -349,6 +349,9 @@ namespace xpLib
+ 		if (const auto reg = findVoiceWideRegister(_address); reg.value != nullptr)
+ 		{
+ 			writeWide(reg, _address, _value);
++			if (traceWrite && (_address & 2) != 0)
++				traceWrite(static_cast<uint16_t>(_address & 0xff00), static_cast<uint16_t>((_address & 0xff) / voiceWideStride),
++						   *reg.value);
+ 			if ((_address & 0xff02) == (Address::ampRamp_1a00 | 2))
+ 			{
+ 				const auto voiceIndex = static_cast<size_t>(_address & 0x00ff) / voiceWideStride;
+@@ -376,6 +379,8 @@ namespace xpLib
+ 			{
+ 				const auto voice = static_cast<size_t>(_address - Address::tvaGain_2700) / voiceWideStride;
+ 				m_state.voices[voice].tvaGain_2700 = _value;
++				if (traceWrite)
++					traceWrite(Address::tvaGain_2700, static_cast<uint16_t>(voice), (static_cast<uint32_t>(m_state.wideWriteLatch) << 16) | _value);
+ 			}
+ 			return;
+ 		}
+@@ -420,6 +425,8 @@ namespace xpLib
+ 			const auto mixerIndex = offset >> 7;
+ 			const auto voice = (offset & 0x7f) / voiceNarrowStride;
+ 			m_state.voices[voice].mixer_3a00[mixerIndex] = _value;
++			if (traceWrite)
++				traceWrite(static_cast<uint16_t>(Address::mixerA_3a00 + mixerIndex), static_cast<uint16_t>(voice), _value);
+ 			return;
+ 		}
+ 
+@@ -430,6 +437,8 @@ namespace xpLib
+ 		case Address::voiceReset_3900 + 4:
+ 		case Address::voiceReset_3900 + 6:
+ 			writeReleaseMask(static_cast<size_t>(_address - Address::voiceReset_3900) / voiceNarrowStride, _value);
++			if (traceWrite)
++				traceWrite(Address::voiceReset_3900, static_cast<uint16_t>((_address - Address::voiceReset_3900) / voiceNarrowStride), _value);
+ 			return;
+ 		case Address::waveRomConfig_3908:
+ 		case Address::waveRomConfig_3908 + 2:
+diff --git a/source/ronaldo/88emu/88lib/boards/sc8850.cpp b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+index 0aa2451..f4a9e2e 100644
+--- a/source/ronaldo/88emu/88lib/boards/sc8850.cpp
++++ b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+@@ -1,7 +1,9 @@
+ #include "88lib/boards/sc8850.h"
++#include "xp/xp_dsp_ops.h"
+ 
+ #include <algorithm>
+ #include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ 
+ namespace
+@@ -59,6 +64,13 @@ namespace emu88Lib
+ 		, m_dataRom(std::move(_dataRom))
+ 		, m_waveRom(combineWaveRoms(_waveRom0, _waveRom1))
+ 	{
++		// local analysis: the SH7016's bus timing as measured on the hardware (round 74, SC8850_Analysis
++		// tools/firmware/sc8850_bench.py); XPTRACE_OLDTIMING=1 keeps the uncalibrated model. Takes effect when the
++		// firmware programs the BSC at boot.
++		sh2::g_calibratedTiming = std::getenv("XPTRACE_OLDTIMING") == nullptr;
++		// local analysis (round 77, #37): the XPs' IRAM3 parameters settle exactly on their targets (hardware readback);
++		// XPTRACE_OLDRAMP=1 keeps the model's stop a few units short.
++		xpLib::dspOps::g_rampLandsOnTarget = std::getenv("XPTRACE_OLDRAMP") == nullptr;
+ 		if(m_cpuRom.size() != CpuRomSize)
+ 		{
+ 			std::fprintf(stderr, "Sc8850: CPU ROM must be %u bytes, got %zu\n", CpuRomSize, m_cpuRom.size());

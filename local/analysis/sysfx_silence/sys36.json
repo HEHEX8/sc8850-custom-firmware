@@ -1,0 +1,470 @@
+{
+ "rev char 0 time 64": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.3328125000000028
+ },
+ "rev char 0 time 127": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 3.8348437500000028
+ },
+ "rev char 1 time 64": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.4002812500000026
+ },
+ "rev char 1 time 127": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 8.337687500000003
+ },
+ "rev char 2 time 64": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.221406250000003
+ },
+ "rev char 2 time 127": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 6.949281250000002
+ },
+ "rev char 3 time 64": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.400343750000003
+ },
+ "rev char 3 time 127": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 7.605937500000003
+ },
+ "rev char 4 time 64": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.9319375000000027
+ },
+ "rev char 4 time 127": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 9.073718750000003
+ },
+ "rev char 5 time 64": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.3842500000000024
+ },
+ "rev char 5 time 127": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 4.356406250000003
+ },
+ "rev char 6 time 64": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.3587812500000025
+ },
+ "rev char 6 time 127": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.5792812500000029
+ },
+ "rev char 7 time 64": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.3587812500000025
+ },
+ "rev char 7 time 127": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.5792812500000029
+ },
+ "cho macro 0 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.240031250000003
+ },
+ "cho macro 0 fb max": {
+  "nonzero": 0.1845265625,
+  "mean": [
+   -6.47515,
+   -6.474578125
+  ],
+  "rms": 76.30121584262272,
+  "last_move": 23.678875
+ },
+ "cho macro 1 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.240031250000003
+ },
+ "cho macro 1 fb max": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 18.425968750000003
+ },
+ "cho macro 2 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.240031250000003
+ },
+ "cho macro 2 fb max": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 17.567375000000002
+ },
+ "cho macro 3 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.240031250000003
+ },
+ "cho macro 3 fb max": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 14.992937500000004
+ },
+ "cho macro 4 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.240031250000003
+ },
+ "cho macro 4 fb max": {
+  "nonzero": 0.42241875,
+  "mean": [
+   -0.746603125,
+   -0.823546875
+  ],
+  "rms": 303.24515276422807,
+  "last_move": 27.063875000000003
+ },
+ "cho macro 5 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.757718750000003
+ },
+ "cho macro 5 fb max": {
+  "nonzero": 0.2416484375,
+  "mean": [
+   1.310234375,
+   1.296778125
+  ],
+  "rms": 94.04518126278454,
+  "last_move": 23.519062500000004
+ },
+ "cho macro 6 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.240031250000003
+ },
+ "cho macro 6 fb max": {
+  "nonzero": 0.92086875,
+  "mean": [
+   40.174640625,
+   40.400346875
+  ],
+  "rms": 1962.7093597371975,
+  "last_move": 29.99996875
+ },
+ "cho macro 7 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.240031250000003
+ },
+ "cho macro 7 fb max": {
+  "nonzero": 0.92086875,
+  "mean": [
+   40.174640625,
+   40.400346875
+  ],
+  "rms": 1962.7093597371975,
+  "last_move": 29.99996875
+ },
+ "dly macro 0 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 2.9440000000000026
+ },
+ "dly macro 0 fb max": {
+  "nonzero": 0.9999,
+  "mean": [
+   -13.26026875,
+   -13.26026875
+  ],
+  "rms": 10767.497969054835,
+  "last_move": 29.99996875
+ },
+ "dly macro 1 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 4.835031250000004
+ },
+ "dly macro 1 fb max": {
+  "nonzero": 0.999984375,
+  "mean": [
+   195.1819125,
+   195.1819125
+  ],
+  "rms": 32090.904936217034,
+  "last_move": 29.99996875
+ },
+ "dly macro 2 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 6.0699375000000035
+ },
+ "dly macro 2 fb max": {
+  "nonzero": 0.99998125,
+  "mean": [
+   -324.723809375,
+   -324.723809375
+  ],
+  "rms": 56865.56059598268,
+  "last_move": 29.99996875
+ },
+ "dly macro 3 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.2869687500000024
+ },
+ "dly macro 3 fb max": {
+  "nonzero": 0.825203125,
+  "mean": [
+   -15.6858625,
+   -15.6858625
+  ],
+  "rms": 212.98781220999476,
+  "last_move": 29.99996875
+ },
+ "dly macro 4 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 3.177125000000003
+ },
+ "dly macro 4 fb max": {
+  "nonzero": 0.9999203125,
+  "mean": [
+   -54.548484375,
+   -80.05536875
+  ],
+  "rms": 17595.40381844321,
+  "last_move": 29.99996875
+ },
+ "dly macro 5 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 3.759000000000003
+ },
+ "dly macro 5 fb max": {
+  "nonzero": 0.999971875,
+  "mean": [
+   156.613453125,
+   159.236996875
+  ],
+  "rms": 25932.720095433913,
+  "last_move": 29.99996875
+ },
+ "dly macro 6 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 6.137812500000003
+ },
+ "dly macro 6 fb max": {
+  "nonzero": 0.9999828125,
+  "mean": [
+   -321.065753125,
+   -284.39371875
+  ],
+  "rms": 42618.886967947765,
+  "last_move": 29.99996875
+ },
+ "dly macro 7 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 1.7755937500000032
+ },
+ "dly macro 7 fb max": {
+  "nonzero": 0.9998671875,
+  "mean": [
+   -169.604740625,
+   -191.264609375
+  ],
+  "rms": 5068.7911075561815,
+  "last_move": 29.99996875
+ },
+ "dly macro 8 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 3.022937500000003
+ },
+ "dly macro 8 fb max": {
+  "nonzero": 0.9999703125,
+  "mean": [
+   154.2035625,
+   159.236996875
+  ],
+  "rms": 24106.57727116771,
+  "last_move": 29.99996875
+ },
+ "dly macro 9 fb def": {
+  "nonzero": 0.0,
+  "mean": [
+   0.0,
+   0.0
+  ],
+  "rms": 0.0,
+  "last_move": 9.294687500000002
+ },
+ "dly macro 9 fb max": {
+  "nonzero": 0.9999859375,
+  "mean": [
+   211.939678125,
+   -130.4685375
+  ],
+  "rms": 49617.79330847074,
+  "last_move": 29.99996875
+ }
+}

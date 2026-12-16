@@ -1,0 +1,333 @@
+[
+ {
+  "A": "Reverb Character",
+  "B": "Chorus Rate",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0xc9df40/0x6a9e40"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Reverb Pre-LPF",
+  "B": "Chorus Rate",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0xc9df40/0x889c00"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Reverb Level",
+  "B": "Chorus Rate",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0xc9df40/0x889c00"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Reverb Time",
+  "B": "Chorus Rate",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0xc9df40/0x889c00"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Reverb Delay Feedback",
+  "B": "Chorus Rate",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0xc9df40/0x889c00"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Reverb Pre-Delay",
+  "B": "Chorus Rate",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0xc9df40/0x6a9e40"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Pre-LPF",
+  "B": "Delay Time Center",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Pre-LPF",
+  "B": "Delay Time Ratio Left",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Pre-LPF",
+  "B": "Delay Time Ratio Right",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Level",
+  "B": "Delay Time Center",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Level",
+  "B": "Delay Time Ratio Left",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Level",
+  "B": "Delay Time Ratio Right",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Feedback",
+  "B": "Delay Time Center",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x1680"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Feedback",
+  "B": "Delay Time Ratio Left",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x1680"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Feedback",
+  "B": "Delay Time Ratio Right",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x1680"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Delay",
+  "B": "Delay Time Center",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Delay",
+  "B": "Delay Time Ratio Left",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Delay",
+  "B": "Delay Time Ratio Right",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "Delay Pre-LPF",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0x889c00/0xc9df40"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "Delay Time Center",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200",
+   "chip0 IRAM3[0xa] 0x6a9e40/0xc9df40"
+  ],
+  "n": 2
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "Delay Time Ratio Left",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200",
+   "chip0 IRAM3[0xa] 0x6a9e40/0xc9df40"
+  ],
+  "n": 2
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "Delay Time Ratio Right",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200",
+   "chip0 IRAM3[0xa] 0x6a9e40/0xc9df40"
+  ],
+  "n": 2
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "Delay Level Center",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0x889c00/0xc9df40"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "Delay Level Left",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0x889c00/0xc9df40"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "Delay Level Right",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0x889c00/0xc9df40"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "Delay Level",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0x889c00/0xc9df40"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "Delay Feedback",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0x889c00/0xc9df40"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "Delay Send To Reverb",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0x889c00/0xc9df40"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "EQ Low Freq",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0x889c00/0xc9df40"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "EQ Low Gain",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0x889c00/0xc9df40"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "EQ High Freq",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0x889c00/0xc9df40"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Rate",
+  "B": "EQ High Gain",
+  "diffs": [
+   "chip0 IRAM3[0xa] 0x889c00/0xc9df40"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Depth",
+  "B": "Delay Time Center",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Depth",
+  "B": "Delay Time Ratio Left",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Depth",
+  "B": "Delay Time Ratio Right",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Send To Reverb",
+  "B": "Delay Time Center",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Send To Reverb",
+  "B": "Delay Time Ratio Left",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Send To Reverb",
+  "B": "Delay Time Ratio Right",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Send To Delay",
+  "B": "Delay Time Center",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Send To Delay",
+  "B": "Delay Time Ratio Left",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ },
+ {
+  "A": "Chorus Send To Delay",
+  "B": "Delay Time Ratio Right",
+  "diffs": [
+   "chip0 CRAM[0x97] 0x0/0x200"
+  ],
+  "n": 1
+ }
+]

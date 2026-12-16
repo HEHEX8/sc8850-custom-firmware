@@ -1,0 +1,168 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: HEHEX <author@example.invalid>
+Date: Thu, 22 Oct 2026 11:47:22 +0900
+Subject: [PATCH 3/7] LSP: an ERAM word is a 16-bit float (14-bit mantissa,
+ 2-bit exponent), as on the SC-8850
+
+---
+ source/ronaldo/custom_chips/lsp/lsp_common.h  | 18 ++++++++++
+ .../custom_chips/lsp/lsp_interpreter.h        |  2 +-
+ .../ronaldo/custom_chips/lsp/lsp_jit_arm64.h  | 17 +++++++++-
+ .../ronaldo/custom_chips/lsp/lsp_jit_wasm.h   | 33 +++++++++++++++++--
+ source/ronaldo/custom_chips/lsp/lsp_jit_x86.h | 25 ++++++++++++--
+ 5 files changed, 88 insertions(+), 7 deletions(-)
+
+diff --git a/source/ronaldo/custom_chips/lsp/lsp_common.h b/source/ronaldo/custom_chips/lsp/lsp_common.h
+index 3ead5b83..706d2156 100644
+--- a/source/ronaldo/custom_chips/lsp/lsp_common.h
++++ b/source/ronaldo/custom_chips/lsp/lsp_common.h
+@@ -35,6 +35,24 @@ namespace lspLib
+ 		return static_cast<int32_t>(static_cast<uint32_t>(_x) << 8) >> 8;
+ 	}
+ 
++	// An ERAM word is a 16-bit float: a 14-bit signed mantissa and a 2-bit exponent. A write keeps
++	// the finest of the steps 16, 64, 256 and 1024 whose mantissa fits -8192..8191, floored (as measured
++	// on an SC-8850). The 24-bit write value always
++	// fits the step 1024. Returned in the 20-bit units the ERAM array holds; the JITs emit the same.
++	constexpr int32_t eramStoreValue(const int32_t _latch)
++	{
++		const int32_t mag = _latch ^ (_latch >> 31);
++		if(mag < (1 << 17)) return _latch >> 4;
++		if(mag < (1 << 19)) return (_latch >> 6) * 4;
++		if(mag < (1 << 21)) return (_latch >> 8) * 16;
++		return (_latch >> 10) * 64;
++	}
++	// Values measured on an SC-8850 (value written -> value stored, in 24-bit units)
++	static_assert(eramStoreValue(262143) * 16 == 262080);
++	static_assert(eramStoreValue(1048575) * 16 == 1048320);
++	static_assert(eramStoreValue(-131073) * 16 == -131136);
++	static_assert(eramStoreValue(8388607) * 16 == 8387584);
++
+ 	enum class Op : uint8_t { Skip, Mac, Mul, Special };
+ 
+ 	// Write control: which accumulator history value a store or special reads.
+diff --git a/source/ronaldo/custom_chips/lsp/lsp_interpreter.h b/source/ronaldo/custom_chips/lsp/lsp_interpreter.h
+index 6dd643d6..090bb0b2 100644
+--- a/source/ronaldo/custom_chips/lsp/lsp_interpreter.h
++++ b/source/ronaldo/custom_chips/lsp/lsp_interpreter.h
+@@ -138,7 +138,7 @@ namespace lspLib
+ 				a[3] = a[4]; a[4] = a[5]; a[5] = newB;
+ 
+ 				if(i.eramWrite)
+-					_rt.eram[(_rt.eramPos + _p.eramAddr[pc]) & EramMask] = _rt.eramWriteLatch >> 4;
++					_rt.eram[(_rt.eramPos + _p.eramAddr[pc]) & EramMask] = eramStoreValue(_rt.eramWriteLatch);
+ 
+ 				if(i.jump != Jump::None && pred)
+ 				{
+diff --git a/source/ronaldo/custom_chips/lsp/lsp_jit_arm64.h b/source/ronaldo/custom_chips/lsp/lsp_jit_arm64.h
+index df1cc8e4..37841646 100644
+--- a/source/ronaldo/custom_chips/lsp/lsp_jit_arm64.h
++++ b/source/ronaldo/custom_chips/lsp/lsp_jit_arm64.h
+@@ -471,8 +471,23 @@ namespace lspLib
+ 
+ 			if(i.eramWrite)
+ 			{
++				// eramStoreValue(): t0 = magnitude, t1 = the value at the finest step that fits
++				const auto latch = regWriteLatch.w();
+ 				emitEramAddr(_pc, false);
+-				a.asr(t1, regWriteLatch, 4);
++				a.eor(t0.w(), latch, latch, a64::asr(31));
++				a.asr(t1.w(), latch, 10);
++				a.lsl(t1.w(), t1.w(), 6);
++				a.asr(t3.w(), latch, 8);
++				a.lsl(t3.w(), t3.w(), 4);
++				a.cmp(t0.w(), 1 << 21);
++				a.csel(t1.w(), t3.w(), t1.w(), a64::CondCode::kLO);
++				a.asr(t3.w(), latch, 6);
++				a.lsl(t3.w(), t3.w(), 2);
++				a.cmp(t0.w(), 1 << 19);
++				a.csel(t1.w(), t3.w(), t1.w(), a64::CondCode::kLO);
++				a.asr(t3.w(), latch, 4);
++				a.cmp(t0.w(), 1 << 17);
++				a.csel(t1.w(), t3.w(), t1.w(), a64::CondCode::kLO);
+ 				a.str(t1.w(), a64::ptr(regEram, t2, a64::lsl(2)));
+ 			}
+ 
+diff --git a/source/ronaldo/custom_chips/lsp/lsp_jit_wasm.h b/source/ronaldo/custom_chips/lsp/lsp_jit_wasm.h
+index 7dc66cb2..5e483b6b 100644
+--- a/source/ronaldo/custom_chips/lsp/lsp_jit_wasm.h
++++ b/source/ronaldo/custom_chips/lsp/lsp_jit_wasm.h
+@@ -642,10 +642,37 @@ namespace lspLib
+ 
+ 			if(i.eramWrite)
+ 			{
++				// eramStoreValue(): select(step 16, select(step 64, select(step 256, step 1024, mag < 2^21),
++				// mag < 2^19), mag < 2^17) with mag = latch ^ (latch >> 63)
++				const auto step = [&](const int _shift)
++				{
++					f.get(m_writeLatch);
++					f.i64Const(_shift);
++					f.i64ShrS();
++					f.i64Const(_shift - 4);
++					f.i64Shl();
++				};
++				const auto fits = [&](const int _bits)
++				{
++					f.get(m_writeLatch);
++					f.get(m_writeLatch);
++					f.i64Const(63);
++					f.i64ShrS();
++					f.i64Xor();
++					f.i64Const(int64_t{1} << _bits);
++					f.i64LtS();
++				};
+ 				pushEramAddr(_pc, false);
+-				f.get(m_writeLatch);
+-				f.i64Const(4);
+-				f.i64ShrS();
++				step(4);
++				step(6);
++				step(8);
++				step(10);
++				fits(21);
++				f.select();
++				fits(19);
++				f.select();
++				fits(17);
++				f.select();
+ 				f.i64Store32();
+ 			}
+ 
+diff --git a/source/ronaldo/custom_chips/lsp/lsp_jit_x86.h b/source/ronaldo/custom_chips/lsp/lsp_jit_x86.h
+index eb27d798..797ae0d3 100644
+--- a/source/ronaldo/custom_chips/lsp/lsp_jit_x86.h
++++ b/source/ronaldo/custom_chips/lsp/lsp_jit_x86.h
+@@ -477,10 +477,31 @@ namespace lspLib
+ 
+ 			if(i.eramWrite)
+ 			{
++				// eramStoreValue(): t0 = magnitude, t3 = the value at the finest step that fits
++				const auto latch = rt(offsetof(LSPRuntime, eramWriteLatch));
+ 				emitEramAddr(_pc, false);
+-				a.mov(t1.r32(), rt(offsetof(LSPRuntime, eramWriteLatch)));
++				a.mov(t0.r32(), latch);
++				a.mov(t1.r32(), t0.r32());
++				a.sar(t1.r32(), 31);
++				a.xor_(t0.r32(), t1.r32());
++				a.mov(t3.r32(), latch);
++				a.sar(t3.r32(), 10);
++				a.shl(t3.r32(), 6);
++				a.mov(t1.r32(), latch);
++				a.sar(t1.r32(), 8);
++				a.shl(t1.r32(), 4);
++				a.cmp(t0.r32(), 1 << 21);
++				a.cmovb(t3.r32(), t1.r32());
++				a.mov(t1.r32(), latch);
++				a.sar(t1.r32(), 6);
++				a.shl(t1.r32(), 2);
++				a.cmp(t0.r32(), 1 << 19);
++				a.cmovb(t3.r32(), t1.r32());
++				a.mov(t1.r32(), latch);
+ 				a.sar(t1.r32(), 4);
+-				a.mov(eramAt(t2), t1.r32());
++				a.cmp(t0.r32(), 1 << 17);
++				a.cmovb(t3.r32(), t1.r32());
++				a.mov(eramAt(t2), t3.r32());
+ 			}
+ 
+ 			if(i.jump == Jump::None)

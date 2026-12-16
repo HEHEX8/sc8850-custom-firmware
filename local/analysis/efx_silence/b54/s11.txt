@@ -1,0 +1,65 @@
+0000 00 Thru          ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0100 01 Stereo-EQ     ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0101 02 Spectrum      ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0102 03 Enhancer      ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0103 04 Humanizer     ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.4 s
+0110 05 Overdrive     ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 3.0 s
+0111 06 Distortion    ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.6 s
+0120 07 Phaser        ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 1.8 s
+0121 08 Auto Wah      ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.0 s
+0122 09 Rotary        ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0123 10 StereoFlanger ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.3 s
+0124 11 Step Flanger  ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.8 s
+0125 12 Tremolo       ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.1 s
+0126 13 Auto Pan      ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0130 14 Compressor    ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.8 s
+0131 15 Limiter       ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0140 16 Hexa Chorus   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0141 17 TremoloChorus ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 1.8 s
+0142 18 Stereo Chorus ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0143 19 Space D       ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.1 s
+0144 20 3D Chorus     ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.1 s
+0150 21 Stereo Delay  ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.8 s
+0151 22 Mod Delay     ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.4 s
+0152 23 3 Tap Delay   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.4 s
+0153 24 4 Tap Delay   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 3.5 s
+0154 25 Tm Ctrl Delay ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 3.2 s
+0155 26 Reverb        RESIDUAL nonzero 0.002 mean -0.0/-0.0 rms 0.3  never silent
+0156 27 Gate Reverb   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.3 s
+0157 28 3D Delay      ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0160 29 2PitchShifter ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.1 s
+0161 30 Fb P.Shifter  ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0170 31 3D Auto       ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0171 32 3D Manual     ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0172 33 Lo-Fi 1       ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.8 s
+0173 34 Lo-Fi 2       ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0200 35 OD -> Chorus  ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 3.1 s
+0201 36 OD -> Flanger ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 3.0 s
+0202 37 OD -> Delay   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 3.0 s
+0203 38 DS -> Chorus  ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.9 s
+0204 39 DS -> Flanger ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.8 s
+0205 40 DS -> Delay   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 3.0 s
+0206 41 EH -> Chorus  ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.1 s
+0207 42 EH -> Flanger ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0208 43 EH -> Delay   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0209 44 Cho -> Delay  ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.3 s
+020a 45 FL -> Delay   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.5 s
+020b 46 Cho-> Flanger ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.4 s
+0300 47 Rotary Multi  ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.0 s
+0400 48 GTR Multi 1   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 3.3 s
+0401 49 GTR Multi 2   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 3.5 s
+0402 50 GTR Multi 3   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 3.2 s
+0403 51 CleanGtMulti1 ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 3.0 s
+0404 52 CleanGtMulti2 ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s
+0405 53 Bass Multi    ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 3.1 s
+0406 54 Rhodes Multi  ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.1 s
+0500 55 KeyboardMulti ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.0 s
+1100 56 Cho / Delay   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 1.9 s
+1101 57 FL / Delay    ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.4 s
+1102 58 Cho / Flanger ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.0 s
+1103 59 OD1 / OD2     ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.8 s
+1104 60 OD / Rotary   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.6 s
+1105 61 OD / Phaser   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.6 s
+1106 62 OD / AutoWah  ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.6 s
+1107 63 PH / Rotary   ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.0 s
+1108 64 PH / AutoWah  ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.2 s

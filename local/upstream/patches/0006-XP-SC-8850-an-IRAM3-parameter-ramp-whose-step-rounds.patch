@@ -1,0 +1,79 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: HEHEX <author@example.invalid>
+Date: Thu, 22 Oct 2026 11:10:53 +0900
+Subject: [PATCH 6/7] XP: SC-8850: an IRAM3 parameter ramp whose step rounds to
+ nothing lands on its target
+
+---
+ source/ronaldo/88emu/88lib/boards/sc8850.cpp | 2 ++
+ source/ronaldo/custom_chips/xp/xp_dsp.cpp    | 7 ++++++-
+ source/ronaldo/custom_chips/xp/xp_dsp.h      | 4 ++++
+ 3 files changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/source/ronaldo/88emu/88lib/boards/sc8850.cpp b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+index 0aa2451c..ca6a7c07 100644
+--- a/source/ronaldo/88emu/88lib/boards/sc8850.cpp
++++ b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+@@ -117,6 +117,8 @@ namespace emu88Lib
+ 		// The schematic and the installed vector table agree: XP0INT and XP1INT
+ 		// go directly to SH7016 IRQ0 and IRQ1. IRQ2 is reserved for the gate
+ 		// array's multiplexed event output.
++		for(auto& xp : m_xp)
++			xp.dsp().setRampLandsOnTarget(true);
+ 		m_xp[0].setInterruptCallback([this](const bool _level) { m_machine.intc().set_irq_pin(0, _level); });
+ 		m_xp[1].setInterruptCallback([this](const bool _level) { m_machine.intc().set_irq_pin(1, _level); });
+ 		m_gateArray.setIrqCallback([this](const bool _level) { m_machine.intc().set_irq_pin(2, _level); });
+diff --git a/source/ronaldo/custom_chips/xp/xp_dsp.cpp b/source/ronaldo/custom_chips/xp/xp_dsp.cpp
+index bb9c84c1..80292405 100644
+--- a/source/ronaldo/custom_chips/xp/xp_dsp.cpp
++++ b/source/ronaldo/custom_chips/xp/xp_dsp.cpp
+@@ -35,7 +35,7 @@ namespace xpLib
+ 	Dsp::Dsp(const Dsp& _other)
+ 		: m_program(_other.m_program), m_state(_other.m_state), m_params(_other.m_params), m_flat(_other.m_flat),
+ 		  m_generation(_other.m_generation), m_programTainted(_other.m_programTainted),
+-		  m_jit(std::make_unique<DspJitDispatcher>()), m_link(std::make_unique<DspJitDispatcher>())
++		  m_rampLandsOnTarget(_other.m_rampLandsOnTarget), m_jit(std::make_unique<DspJitDispatcher>()), m_link(std::make_unique<DspJitDispatcher>())
+ 	{
+ 	}
+ 
+@@ -49,6 +49,7 @@ namespace xpLib
+ 		m_flat = _other.m_flat;
+ 		m_generation = _other.m_generation;
+ 		m_programTainted = _other.m_programTainted;
++		m_rampLandsOnTarget = _other.m_rampLandsOnTarget;
+ 		return *this;
+ 	}
+ 
+@@ -223,6 +224,10 @@ namespace xpLib
+ 			auto next = current + (direction < 0 ? -delta : delta);
+ 			if ((direction > 0 && next > exactTarget) || (direction < 0 && next < exactTarget))
+ 				next = exactTarget;
++			// On the SC-8850 every settled parameter sits exactly on its target (Reverb Time 14400, the
++			// output gain 13056 = 51/32); without this the model stops a few units short.
++			if (m_rampLandsOnTarget && delta == 0)
++				next = exactTarget;
+ 			m_state.iram3[slot] = ((static_cast<uint32_t>(next) & 0xffff) << 10) | low;
+ 		}
+ 	}
+diff --git a/source/ronaldo/custom_chips/xp/xp_dsp.h b/source/ronaldo/custom_chips/xp/xp_dsp.h
+index 8f12d79e..41aae712 100644
+--- a/source/ronaldo/custom_chips/xp/xp_dsp.h
++++ b/source/ronaldo/custom_chips/xp/xp_dsp.h
+@@ -55,6 +55,9 @@ namespace xpLib
+ 		static uint8_t iram3PartitionCount(uint16_t _serialAudio1Config);
+ 		void setIram3Target(size_t _index, uint16_t _target, uint8_t _partitionCount = 0);
+ 		void stepIram3Ramps(const std::array<uint16_t, 4>& _rates, uint8_t _partitionCount, uint8_t _roundingPhase);
++		// SC-8850: a ramp whose step rounds to nothing lands on its target (as measured
++		// on an SC-8850) instead of stopping a few units short.
++		void setRampLandsOnTarget(const bool _on) { m_rampLandsOnTarget = _on; }
+ 		void setSerialInput(SerialBus _bus, const int32_t* _words, size_t _count);
+ 		static uint32_t encodeBcdPacket(int32_t _word, uint16_t _serialFormat_3932);
+ 		void step(bool _executeProgram, bool _serialInputEnabled = true, uint16_t _serialAudio0Config = 0xffff,
+@@ -152,6 +155,7 @@ namespace xpLib
+ 		FlatProgram m_flat{};
+ 		uint64_t m_generation = 0;
+ 		bool m_programTainted = true;
++		bool m_rampLandsOnTarget = false;
+ 		std::unique_ptr<DspJitDispatcher> m_jit;  // jit engines only; not copied
+ 		std::unique_ptr<DspJitDispatcher> m_link; // the lockstep pair function, owned by the first chip
+ 		const Dsp* m_linkPartner = nullptr;

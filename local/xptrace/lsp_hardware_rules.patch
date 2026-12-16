@@ -1,0 +1,393 @@
+diff --git a/ronaldo/custom_chips/lsp/lsp.h b/ronaldo/custom_chips/lsp/lsp.h
+index f3e0873..4763d58 100644
+--- a/ronaldo/custom_chips/lsp/lsp.h
++++ b/ronaldo/custom_chips/lsp/lsp.h
+@@ -6,6 +6,8 @@
+ #include <memory>
+ #include <mutex>
+ #include <thread>
++#include <cstdio>
++#include <cstdlib>
+ #include <utility>
+ #include <vector>
+ 
+@@ -87,6 +89,7 @@ namespace lspLib
+ 
+ 		void hostWrite(const uint16_t _reg, const uint8_t _value)
+ 		{
++			if(std::getenv("XPTRACE_LSPHOST")) std::fprintf(stderr, "LH %x %02x\n", _reg, _value);	// local: log every host write
+ 			switch(_reg)
+ 			{
+ 			case HostDataLo:  m_hostLatch = (m_hostLatch & 0xffff00u) | _value; return;
+@@ -141,7 +144,7 @@ namespace lspLib
+ 		void runProgram()
+ 		{
+ 			pollCompile();
+-			if(m_canJit)
++			if(m_canJit && !g_lspNoJit && !m_program->execEram)	// local: execution-order ERAM addresses need the interpreter
+ 				m_jit->runProgram();
+ 			else
+ 				LSPInterpreter::runProgram(*m_program, *m_runtime);
+@@ -180,6 +183,7 @@ namespace lspLib
+ 		void applyConfig(const uint16_t _config)
+ 		{
+ 			m_config = _config;
++			if(std::getenv("XPTRACE_LSPCFG")) std::fprintf(stderr, "LSPCFG %04x\n", _config);	// local: XPTRACE_LSPCFG=1 logs the host's config writes
+ 			switch(_config)
+ 			{
+ 			case 0x0001:
+@@ -190,6 +194,11 @@ namespace lspLib
+ 			case 0x1021:
+ 				m_running = false;
+ 				break;
++			case 0x1001:	// local, round 86: on the hardware 0x1001 stops the LSP too (the firmware: 0x1001, program words, 0x0001);
++							// XPTRACE_LSP_OLDCFG=1 keeps the old no-op
++				if(!std::getenv("XPTRACE_LSP_OLDCFG"))
++					m_running = false;
++				break;
+ 			default:
+ 				break;
+ 			}
+diff --git a/ronaldo/custom_chips/lsp/lsp_common.h b/ronaldo/custom_chips/lsp/lsp_common.h
+index 3ead5b8..92262c2 100644
+--- a/ronaldo/custom_chips/lsp/lsp_common.h
++++ b/ronaldo/custom_chips/lsp/lsp_common.h
+@@ -95,10 +95,13 @@ namespace lspLib
+ 		uint8_t  slot = 0;
+ 		bool     imm50d0 = false;	// slot 0x10 without write control: immediate accumulate
+ 		uint8_t  prevMem = 0;		// previous instruction's memOffs, operand of 50/d0
++		bool     immMuted = false;	// local, round 89: an immediate operand right after a 50/d0 word reads 0 on the hardware
++		uint8_t  latchedImm = 0;	// local, round 89: after a MUL lo with an immediate, the operand is that immediate
+ 
+ 		// Control flow
+ 		Jump     jump = Jump::None;
+ 		uint16_t jumpDest = 0;
++		bool     jumpTwoSlots = false;	// local, round 85: the jump word has no source (0xc0.., non-stock): two delay slots
+ 		bool     isJumpTarget = false;
+ 
+ 		// External RAM access committed by this instruction
+diff --git a/ronaldo/custom_chips/lsp/lsp_interpreter.h b/ronaldo/custom_chips/lsp/lsp_interpreter.h
+index 6dd643d..9668d9c 100644
+--- a/ronaldo/custom_chips/lsp/lsp_interpreter.h
++++ b/ronaldo/custom_chips/lsp/lsp_interpreter.h
+@@ -2,8 +2,47 @@
+ 
+ #include "lsp_program.h"
+ 
++#include <cstdio>
++#include <string>
++#include <vector>
++#include <cstdlib>
++
+ namespace lspLib
+ {
++	// Experiment (XPTRACE_LSP_TRUNC set): products are divided toward zero instead of shifted (floor), and
++	// the JIT is not used. Tells whether the floor rounding alone leaves the idle DC / limit cycles.
++	inline const bool g_lspTrunc = std::getenv("XPTRACE_LSP_TRUNC") != nullptr;
++	// XPTRACE_LSP_NOJIT set: the reference interpreter only (checks the JIT against it).
++	// local: delay slots of a taken jump. Round 85 (2026-10-08, hardware LSP readback and Rhodes Multi takes): the stock
++	// conditional jumps (0xc86d / 0xc86e / 0xd06e) have ONE delay slot (the word after the jump word runs, then the
++	// destination); the stock programs give the same output either way (Rhodes Multi's own 0x13a / 0x13e pair is written
++	// for one). A jump word without a source (0xc00f.., no stock program has it) keeps two (jumpTwoSlots): that is what
++	// Build 0005 / 0016 used, and their hardware takes (demo song 01's 57 Hz line, Build 0016's Overdrive oscillation)
++	// need two. XPTRACE_LSP2DELAY=1 gives every jump two. Either way the interpreter runs.
++	inline bool g_lspTwoDelaySlots = std::getenv("XPTRACE_LSP2DELAY") != nullptr;
++	inline const bool g_lspNoJit = true;	// local: the interpreter always (the JITs do not write A from jump words, round 85); XPTRACE_LSP_NOJIT kept for scripts
++	// local: xptrace 'lsptrace' — one line per executed instruction (pass, pc, A, B, ERAM read value) for the next passes
++	inline FILE* g_lspTraceFile = nullptr;
++	inline int g_lspTracePasses = 0;
++	inline int g_lspTracePass = 0;
++	// local, round 86 (hardware: an ERAM word written and read back through a stock read): the external RAM keeps a 16-bit
++	// float, a 14-bit signed mantissa and a 2-bit exponent: the value is floored to steps of 16, 64, 256 or 1024, the
++	// smallest whose mantissa fits -8192 .. 8191 (so 20-bit only below 2^17). XPTRACE_LSP_ERAM20=1: the old 20-bit word.
++	inline const bool g_lspEram20 = std::getenv("XPTRACE_LSP_ERAM20") != nullptr;
++	inline int32_t lspEramStore(const int32_t _v)		// in the ERAM's 20-bit units (value >> 4)
++	{
++		if(g_lspEram20)
++			return _v >> 4;
++		for(int s = 4; s <= 10; s += 2)
++		{
++			const int32_t m = _v >> s;
++			if(m >= -8192 && m <= 8191)
++				return m * (1 << (s - 4));
++		}
++		return (_v < 0 ? -8192 : 8191) * 64;
++	}
++	inline int64_t lspShift(const int64_t _v, const int _s) { return g_lspTrunc ? _v / (int64_t{1} << _s) : _v >> _s; }
++
+ 	// Reference engine. Keeps the accumulator pipeline as the silicon does —
+ 	// three shift stages per accumulator — so it is exact across jumps and is
+ 	// what the JIT is validated against. Everything odd-looking below is
+@@ -19,6 +58,12 @@ namespace lspLib
+ 		{
+ 			_rt.audioIn = _rt.audioInR;
+ 			bool pred = _rt.jumpPending != 0;
++			int32_t delayed = 0;
++
++			// local: the program counters executed in this pass (ring of 16), for execution-order ERAM addresses
++			uint16_t hist[16];
++			uint32_t nHist = 0;
++			const bool execEram = _p.execEram;
+ 
+ 			uint32_t total = 0;
+ 			for(uint32_t pc = 0; pc < ProgramWords && total < ProgramWords; ++pc, ++total)
+@@ -27,8 +72,10 @@ namespace lspLib
+ 
+ 				if(i.eramRead)
+ 				{
+-					const uint32_t addr = (_rt.eramPos + _p.eramAddr[pc]
+-						+ (i.eramSecondTap ? static_cast<uint32_t>(_rt.eramSecondTapOffs) : 0u)) & EramMask;
++					bool secondTap = i.eramSecondTap;
++					const uint32_t base = execEram ? _p.eramBaseExec(pc, hist, nHist, secondTap) : _p.eramAddr[pc];
++					const uint32_t addr = (_rt.eramPos + base
++						+ (secondTap ? static_cast<uint32_t>(_rt.eramSecondTapOffs) : 0u)) & EramMask;
+ 					_rt.eramReadValue = static_cast<int32_t>(static_cast<uint32_t>(_rt.eram[addr]) << 4);
+ 				}
+ 
+@@ -56,9 +103,11 @@ namespace lspLib
+ 					{
+ 						if(i.src != Src::None)
+ 							_rt.writeRing(i.memOffs, src);
+-						const int64_t incr = i.immShift
+-							? (static_cast<int64_t>(cc) << i.immShift) >> i.scaler
+-							: (static_cast<int64_t>(_rt.readRing(i.memOffs)) * cc) >> i.scaler;
++						const int64_t incr = i.immMuted ? 0 : i.latchedImm
++							? lspShift(static_cast<int64_t>(cc) << i.latchedImm, i.scaler)
++							: i.immShift
++							? lspShift(static_cast<int64_t>(cc) << i.immShift, i.scaler)
++							: lspShift(static_cast<int64_t>(_rt.readRing(i.memOffs)) * cc, i.scaler);
+ 						dest = static_cast<int32_t>(i.replace ? incr : live + incr);
+ 						if(i.abs && dest < 0)
+ 							dest = static_cast<int32_t>(0u - static_cast<uint32_t>(dest));
+@@ -70,9 +119,10 @@ namespace lspLib
+ 						opB = i.mulLower ? (opB & 0xffff) >> 9 : opB >> 16;
+ 						if(i.src != Src::None)
+ 							_rt.writeRing(i.memOffs, src);
+-						const int64_t opA = i.immShift ? (1 << i.immShift) : _rt.readRing(i.memOffs);
++						const int64_t opA = i.immMuted ? 0 : i.latchedImm ? (1 << i.latchedImm)
++							: i.immShift ? (1 << i.immShift) : _rt.readRing(i.memOffs);
+ 						int64_t result = i.mulZero ? 0 : opA * opB;
+-						result >>= i.scaler + (i.mulLower ? 7 : 0);
++						result = lspShift(result, i.scaler + (i.mulLower ? 7 : 0));
+ 						if(i.mulNegate)
+ 							result = -result;
+ 						if(!i.replace)
+@@ -125,7 +175,7 @@ namespace lspLib
+ 						}
+ 						if(i.writesAcc)
+ 						{
+-							const int64_t incr = (static_cast<int64_t>(src) * cc) >> i.scaler;
++							const int64_t incr = lspShift(static_cast<int64_t>(src) * cc, i.scaler);
+ 							dest = static_cast<int32_t>(i.replace ? incr : live + incr);
+ 						}
+ 						break;
+@@ -138,11 +188,28 @@ namespace lspLib
+ 				a[3] = a[4]; a[4] = a[5]; a[5] = newB;
+ 
+ 				if(i.eramWrite)
+-					_rt.eram[(_rt.eramPos + _p.eramAddr[pc]) & EramMask] = _rt.eramWriteLatch >> 4;
++				{
++					bool secondTap = false;
++					const uint32_t base = execEram ? _p.eramBaseExec(pc, hist, nHist, secondTap) : _p.eramAddr[pc];
++					_rt.eram[(_rt.eramPos + base) & EramMask] = lspEramStore(_rt.eramWriteLatch);
++				}
++				hist[nHist++ & 15] = static_cast<uint16_t>(pc);
++				if(g_lspTracePasses > 0 && g_lspTraceFile)
++					std::fprintf(g_lspTraceFile, "%d %03x %d %d %d\n", g_lspTracePass, pc + 0x80, a[2], a[5], _rt.eramReadValue);
+ 
+-				if(i.jump != Jump::None && pred)
++				// local: g_lspTwoDelaySlots = a taken jump lands two instructions after the jump word (hypothesis for the
++				// hardware; the stock programs give the same output either way)
++				if(delayed != 0)
++				{
++					pc = static_cast<uint32_t>(delayed - 1);
++					delayed = 0;
++				}
++				else if(i.jump != Jump::None && pred)
+ 				{
+-					pc = static_cast<uint32_t>(i.jumpDest - 1);
++					if(g_lspTwoDelaySlots || i.jumpTwoSlots)
++						delayed = static_cast<int32_t>(i.jumpDest);
++					else
++						pc = static_cast<uint32_t>(i.jumpDest - 1);
+ 					pred = false;
+ 				}
+ 
+@@ -150,7 +217,21 @@ namespace lspLib
+ 					_rt.audioOutR = _rt.audioOut;
+ 			}
+ 
++			// local experiment: XPTRACE_LSP_FIXCELLS="s:y[:k],..." (hex ring offsets, k decimal, default 2) = at the end of every
++			// pass, if R[y] < 0 then R[s] += k (the ideal DC-blocker correction, or a rounding-toward-zero fix for an integrator
++			// with k = 1, to find which cells matter before writing code for them)
++			struct FixCell { uint8_t s, y; int32_t k; };
++			static const auto fixCells = []{ std::vector<FixCell> v; if(const char* e = std::getenv("XPTRACE_LSP_FIXCELLS")) { std::string s(e); size_t p = 0; while(p < s.size()) { const auto q = s.find(',', p); const auto t = s.substr(p, q == std::string::npos ? std::string::npos : q - p); const auto c = t.find(':'); if(c != std::string::npos) { const auto c2 = t.find(':', c + 1); v.push_back({static_cast<uint8_t>(std::stoul(t.substr(0, c), nullptr, 16)), static_cast<uint8_t>(std::stoul(t.substr(c + 1, c2 == std::string::npos ? std::string::npos : c2 - c - 1), nullptr, 16)), c2 == std::string::npos ? 2 : static_cast<int32_t>(std::stol(t.substr(c2 + 1)))}); } if(q == std::string::npos) break; p = q + 1; } } return v; }();
++			for(const auto& f : fixCells)
++				if(_rt.readRing(f.y) < 0)
++					_rt.writeRing(f.s, _rt.readRing(f.s) + f.k);
+ 			_rt.jumpPending = pred;
++			if(g_lspTracePasses > 0 && --g_lspTracePasses == 0 && g_lspTraceFile)
++			{
++				std::fclose(g_lspTraceFile);
++				g_lspTraceFile = nullptr;
++			}
++			++g_lspTracePass;
+ 			_rt.endOfPass();
+ 		}
+ 	};
+diff --git a/ronaldo/custom_chips/lsp/lsp_program.h b/ronaldo/custom_chips/lsp/lsp_program.h
+index cfad6dd..e3c8415 100644
+--- a/ronaldo/custom_chips/lsp/lsp_program.h
++++ b/ronaldo/custom_chips/lsp/lsp_program.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include <cstdlib>
+ 
+ #include "lsp_common.h"
+ 
+@@ -37,6 +38,10 @@ namespace lspLib
+ 		// when execution can revisit a slot.
+ 		bool     hasJump = false;
+ 		bool     hasBackwardJump = false;
++		// local: an ERAM access whose address window (the 12 / 8 instructions before it) contains a jump target.
++		// The silicon builds the address from the control bits of the instructions it actually executed, so
++		// such a program needs the interpreter's execution-order address (eramBaseExec), not eramAddr[].
++		bool     execEram = false;
+ 
+ 		bool hasProgram = false;
+ 
+@@ -51,7 +56,7 @@ namespace lspLib
+ 			std::memset(eramAddr, 0, sizeof(eramAddr));
+ 			for(auto& i : instr)
+ 				i = LSPInstr{};
+-			hasJump = hasBackwardJump = false;
++			hasJump = hasBackwardJump = execEram = false;
+ 			hasProgram = false;
+ 			taintBits = TaintStructural;
+ 		}
+@@ -116,6 +121,23 @@ namespace lspLib
+ 				LSPInstr& o = instr[pc];
+ 				const LSPInstr& prev = instr[pc - 1];
+ 				o.prevMem = prev.memOffs;
++				// local, round 89 (hardware, tools/firmware/sc8850_lspprobe.py set 17): a MAC / MUL immediate (memOffs 1-4)
++				// directly after a low-byte word (special 50/d0) adds 0; one word between, or a ring operand, is unaffected.
++				// No stock program has the pair. XPTRACE_LSP_IMMAFTER50=1 restores the old model.
++				o.immMuted = prev.imm50d0 && o.immShift && (o.op == Op::Mac || o.op == Op::Mul)
++					&& std::getenv("XPTRACE_LSP_IMMAFTER50") == nullptr;
++				// After a MUL lo word (set 18): its operand stays latched for the next word. With an immediate operand
++				// the next MAC / MUL multiplies that immediate instead of its own operand (ring or immediate); with a
++				// ring operand the next word's immediate reads 0. Stock programs: only ring-operand words follow MUL lo
++				// words with a ring operand (unaffected).
++				if(prev.op == Op::Mul && prev.mulLower && (o.op == Op::Mac || o.op == Op::Mul)
++					&& std::getenv("XPTRACE_LSP_IMMAFTER50") == nullptr)
++				{
++					if(prev.immShift)
++						o.latchedImm = prev.immShift;
++					else if(o.immShift)
++						o.immMuted = true;
++				}
+ 
+ 				if(prev.op != Op::Special)
+ 					continue;
+@@ -127,6 +149,7 @@ namespace lspLib
+ 				default: continue;
+ 				}
+ 				o.jumpDest = static_cast<uint16_t>((static_cast<uint8_t>(prev.cc) << 1) - 0x80);
++				o.jumpTwoSlots = prev.src == Src::None;
+ 
+ 				// Programs end in a one-instruction self-loop; treating it as
+ 				// a jump would burn the whole slot budget every sample.
+@@ -152,10 +175,50 @@ namespace lspLib
+ 				eramAddr[pc] = a.base;
+ 			}
+ 
++			execEram = false;
++			for(uint32_t pc = 0; pc < ProgramWords && !execEram; ++pc)
++			{
++				if(!instr[pc].eramRead && !instr[pc].eramWrite)
++					continue;
++				const int start = static_cast<int>(pc) - (instr[pc].eramWrite ? 9 : 12);	// 9: a write's run may start one earlier
++				for(int t = start + 1 > 1 ? start + 1 : 1; t <= static_cast<int>(pc); ++t)
++					if(instr[t].isJumpTarget)
++						execEram = true;
++			}
++
+ 			assignRegs();
+ 			taintBits = 0;
+ 		}
+ 
++		// local: the ERAM base address of an access from the instructions executed before it, newest last in
++		// _hist (program counters, _n of them kept in a 16-entry ring). Same rules as decodeEram(), applied to
++		// the execution order. Falls back to the static address when the pass has not run far enough.
++		uint16_t eramBaseExec(const uint32_t _pc, const uint16_t* _hist, const uint32_t _n, bool& _secondTap) const
++		{
++			const LSPInstr& o = instr[_pc];
++			uint32_t back = o.eramWrite ? 8 : 12;
++			_secondTap = o.eramSecondTap;
++			if(_n < back)
++				return eramAddr[_pc];
++			const auto h = [&](const uint32_t _k) { return _hist[(_n - _k) & 15]; };
++			if(o.eramWrite && !isWriteStart(h(back)) && _n >= back + 1 && isWriteStart(h(back + 1)))
++				++back;
++			const auto ctrl = [&](const uint32_t _i) { return static_cast<uint8_t>((words[h(back - _i)] >> 16) & 0x07); };
++			const bool secondTap = (ctrl(0) & 0x06) == 0x04;
++			uint32_t base = 0;
++			for(uint32_t i = 1; i <= 6; ++i)
++			{
++				uint16_t incr = static_cast<uint16_t>(ctrl(i) << ((i - 1) * 3));
++				if(secondTap)
++					incr = (ctrl(i) == 0x02 && i == 1) ? 1 : 0;
++				if(i < 6 || (ctrl(i) & 1))
++					base += incr;
++			}
++			if(o.eramRead)
++				_secondTap = secondTap;
++			return static_cast<uint16_t>(base);
++		}
++
+ 	private:
+ 		struct EramAccess
+ 		{
+@@ -211,6 +274,11 @@ namespace lspLib
+ 				case SlotJumpIfNegative:
+ 				case SlotJumpIfNonNegative:
+ 				case SlotJumpAlways:
++					// local, round 85 (hardware readback, tools/firmware/sc8850_lspdump.py): a jump word also writes its
++					// accumulator like any special, A = src * cc (its destination byte) with rr bit 5 = replace; the stock
++					// programs never read A after one. XPTRACE_LSP_JUMPNOACC=1 restores the old model.
++					o.writesAcc = std::getenv("XPTRACE_LSP_JUMPNOACC") == nullptr;
++					break;
+ 				case SlotEramWriteLatch:
+ 				case SlotMulCoef1:
+ 				case SlotMulCoef2:
+@@ -266,9 +334,16 @@ namespace lspLib
+ 			if(!a.read && !a.write)
+ 				return a;
+ 
+-			const int start = static_cast<int>(_pc) - (a.write ? 8 : 12);
++			int start = static_cast<int>(_pc) - (a.write ? 8 : 12);
+ 			if(start < 0)
+ 				return a;
++			// local: a write's address run belongs to its start word (slot 0x10 without a
++			// source, ext-RAM control bits set), which is eight slots back in every ROM
++			// program but one: SC-8850 GTR Multi 3 has one instruction more in between.
++			// The hardware takes the run after the start word (verified on the module:
++			// no 448 ms offset on that type's delay).
++			if(a.write && start >= 1 && !isWriteStart(start) && isWriteStart(start - 1))
++				--start;
+ 
+ 			const auto ctrl = [&](const int _i) { return static_cast<uint8_t>((words[start + _i] >> 16) & 0x07); };
+ 			a.secondTap = (ctrl(0) & 0x06) == 0x04;
+@@ -285,6 +360,12 @@ namespace lspLib
+ 			return a;
+ 		}
+ 
++		bool isWriteStart(const int _pc) const
++		{
++			const LSPInstr& o = instr[_pc];
++			return o.op == Op::Special && o.src == Src::None && o.slot == SlotEramWriteLatch && ((words[_pc] >> 16) & 0x07) != 0;
++		}
++
+ 		// A write that moved only ext-RAM control bits at _pc affects the
+ 		// accesses in the twelve slots after it. Live-patch their addresses if
+ 		// nothing else about them changed.

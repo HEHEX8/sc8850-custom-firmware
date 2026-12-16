@@ -1,0 +1,14 @@
+Round 73 (2026-10-08): the USB sub-MCU model is reset when the gate array's register 0x3a bit 0 (the sub-MCU's reset,
+active low) goes 1 -> 0, so that a boot after the USB flash writer's watchdog reset finds the sub-MCU in its loader
+(without it the program waits forever in 0x27607a). Applied in gearmulator source/ronaldo/88emu/88lib/boards/sc8850.cpp,
+Sc8850::gateArrayWrite, after the kickInterrupts line; rebuilt with `ninja xptrace` in temp/b88.
+
+--- a/source/ronaldo/88emu/88lib/boards/sc8850.cpp
++++ b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+@@ Sc8850::gateArrayWrite @@
+ 		m_gateArray.write(_reg, _val);
+ 		if(_reg == 0x12 || _reg == 0x13) m_usb.kickInterrupts();
++		// local analysis: bit 0 of 0x3a is the USB sub-MCU's reset (active low; the boot ROM writes 00 first and the
++		// program releases it with 01 before it sends the sub-MCU's program, 0x275e44 pulses it). A boot that does
++		// not start from power-on (the watchdog reset of the USB flash writer) needs the sub-MCU back in its loader.
++		if(_reg == 0x3a && (prevVal & 1) && !(_val & 1)) m_usb.reset();

@@ -1,0 +1,142 @@
+第 117 回 (2026-12-14): XPTRACE_CPUSCALE=N で SH の命令とバスの待ちを 1/N の時間にする (録音専用、実機では不可能な速さ)。
+時計 (28.224 MHz のステート、882 ステート = 1 サンプル)・タイマー・XP は実機どおりに進む。CPU の予算を 1/N ステート単位で持ち、
+時計へは端数を持ち越して足す (emu::SliceCore の scale_ / frac_、既定 1 で今までと同じ)。サブ MCU の受け渡しの待ち (動いている間の分) も 1/N、
+起動の挨拶とローダーは実機のまま。結果は SC8850_Analysis/local/analysis/latency_tuning/README.md の「録音用の速い CPU」。
+
+diff --git a/source/cpu/common/core.hpp b/source/cpu/common/core.hpp
+index 70f931b8..87b23f45 100644
+--- a/source/cpu/common/core.hpp
++++ b/source/cpu/common/core.hpp
+@@ -52,8 +52,17 @@ class SliceCore : public CodeSink, public Clock {
+   // Elapsed states.  Live while a slice is running (e.g. read by a device
+   // during an MMIO access): resolves to the start of the current instruction.
+   u64 total_states() const {
+-    return in_slice_ ? total_states_ + u64(s64(slice_len_) - s64(true_budget())) : total_states_;
++    if (EMU_LIKELY(scale_ == 1))
++      return in_slice_ ? total_states_ + u64(s64(slice_len_) - s64(true_budget())) : total_states_;
++    // local (録音用の速い CPU): 予算は 1/scale_ ステート単位。時計には端数 frac_ を足して割った分だけ進む
++    return in_slice_ ? total_states_ + u64(s64(frac_) + s64(slice_len_) - s64(true_budget())) / u64(scale_)
++                     : total_states_;
+   }
++  // local (録音用の速い CPU、XPTRACE_CPUSCALE): 命令とバスの待ちにかかる時間を 1/scale にする。
++  // 時計 (周辺回路・タイマー・音源のサンプル) は実機どおりに進むので、ファームの処理だけが速く終わる。
++  // 実機では不可能な速さなので、録音専用。1 で今までと同じ
++  void set_time_scale(s32 scale) { scale_ = scale < 1 ? 1 : scale; frac_ = 0; }
++  s32 time_scale() const { return scale_; }
+   u64 now() const override { return total_states(); }
+   // At an instruction boundary: the bus was used by another master for
+   // `states`; the CPU waited.
+@@ -73,8 +82,9 @@ class SliceCore : public CodeSink, public Clock {
+   void cut_slice(u64 at) {
+     if (!in_slice_) return;
+     const s64 left = true_budget();
+-    const s64 now = s64(total_states_) + (s64(slice_len_) - left);
+-    s64 remaining = s64(at) - now;
++    // local: scale_ 倍の単位 (1 なら今までと同じ式)
++    const s64 now = s64(total_states_) * scale_ + frac_ + (s64(slice_len_) - left);
++    s64 remaining = s64(at) * scale_ - now;
+     if (remaining < 0) remaining = 0;
+     if (remaining >= left) return;
+     const s32 delta = s32(left - remaining);
+@@ -95,15 +105,28 @@ class SliceCore : public CodeSink, public Clock {
+     }
+   }
+   void set_budget(s32 states) { budget_ = states - (pending_ ? kForce : 0); }
++  // local: 使った予算 (1/scale_ ステート単位) を時計に足し、進んだステート数を返す
++  u64 fold_used(s64 used) {
++    if (EMU_LIKELY(scale_ == 1)) {
++      total_states_ += u64(used);
++      return u64(used);
++    }
++    const s64 sub = frac_ + used;
++    const u64 adv = u64(sub / scale_);
++    frac_ = s32(sub % scale_);
++    total_states_ += adv;
++    return adv;
++  }
+   s32 true_budget() const { return budget_ + (pending_ ? kForce : 0); }
+   // Close the slice: fold the states used into the running total.
+   u64 end_slice() {
+     const s64 used = s64(slice_len_) - s64(true_budget());
+     in_slice_ = false;
+-    total_states_ += u64(used);
+-    return u64(used);
++    return fold_used(used);
+   }
++  // slice はステート数。予算は scale_ 倍の単位で持つ (呼ぶ側が kMaxSlice / scale_ 以下に抑える)
+   void begin_slice(s32 slice) {
++    slice *= scale_;
+     set_budget(slice);
+     slice_len_ = slice;
+     in_slice_ = true;
+@@ -121,6 +144,8 @@ class SliceCore : public CodeSink, public Clock {
+   bool in_slice_ = false;
+   bool cut_ = false;
+   u64 total_states_ = 0;
++  s32 scale_ = 1;  // local: 1 ステートあたりの予算の単位数
++  s32 frac_ = 0;   // local: まだ時計に足していない端数 (0 <= frac_ < scale_)
+ };
+ 
+ }  // namespace emu
+diff --git a/source/cpu/sh2/cpu.cpp b/source/cpu/sh2/cpu.cpp
+index f5671feb..850b2795 100644
+--- a/source/cpu/sh2/cpu.cpp
++++ b/source/cpu/sh2/cpu.cpp
+@@ -129,7 +129,7 @@ u64 Cpu::run_slice(s32 slice) {
+   begin_slice(slice);
+   if (sleeping_) {
+     if (pending_ & wake_mask()) service_pending();
+-    else budget_ -= slice;
++    else budget_ -= slice_len_;  // local: scale_ 倍した長さ
+   } else {
+     const Cell* ip = cells_for(regs_.pc);
+     // A slice ends at the first instruction boundary at or after its target
+@@ -159,16 +159,14 @@ u64 Cpu::poll() {
+   if (sleeping_ && !(pending_ & wake_mask())) return 0;
+   set_budget(0);
+   service_pending();
+-  const u64 used = u64(-s64(true_budget()));
+-  total_states_ += used;
+-  return used;
++  return fold_used(-s64(true_budget()));  // local: 割り込みの受け付けも scale_ 倍の単位
+ }
+ 
+ u64 Cpu::run(u64 states) {
+   irq_taken_ = false;
+   u64 used = 0;
+   while (used < states) {
+-    const s32 slice = s32(std::min<u64>(states - used, u64(kMaxSlice)));
++    const s32 slice = s32(std::min<u64>(states - used, u64(kMaxSlice / scale_)));  // local: scale_ 倍しても溢れない長さ
+     if (sleeping_ && !(pending_ & wake_mask())) {
+       total_states_ += u64(slice);
+       used += u64(slice);
+diff --git a/source/ronaldo/88emu/88lib/boards/sc8850.cpp b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+index 6299ef0a..d5ed7162 100644
+--- a/source/ronaldo/88emu/88lib/boards/sc8850.cpp
++++ b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+@@ -76,6 +76,9 @@ namespace emu88Lib
+ 		// local analysis (round 77, #37): the XPs' IRAM3 parameters settle exactly on their targets (hardware readback);
+ 		// XPTRACE_OLDRAMP=1 keeps the model's stop a few units short.
+ 		xpLib::dspOps::g_rampLandsOnTarget = std::getenv("XPTRACE_OLDRAMP") == nullptr;
++		// local (録音用、2026-12-14): XPTRACE_CPUSCALE=N で SH の命令とバスの待ちを 1/N の時間に (時計・タイマー・XP は実機どおり)。
++		// 発音の遅れを詰めるための実機では不可能な速さ。描画は約 N 倍遅くなる
++		if(const char* v = std::getenv("XPTRACE_CPUSCALE")) m_machine.cpu().set_time_scale(std::atoi(v));
+ 		if(m_cpuRom.size() != CpuRomSize)
+ 		{
+ 			std::fprintf(stderr, "Sc8850: CPU ROM must be %u bytes, got %zu\n", CpuRomSize, m_cpuRom.size());
+@@ -172,6 +175,15 @@ namespace emu88Lib
+ 			m_usb.writeBusy = UsbWriteBusy;
+ 			m_usb.readBusy = UsbReadBusy;
+ 			m_usb.readPacketBusy = UsbReadPacketBusy;
++			// local (録音用、2026-12-14): XPTRACE_CPUSCALE=N ならサブ MCU の受け渡しの待ち (動いている間の分) も 1/N に。
++			// 起動の挨拶とローダーの速さは実機のまま
++			if(const char* v = std::getenv("XPTRACE_CPUSCALE"))
++			{
++				const uint32_t n = std::max(1, std::atoi(v));
++				m_usb.writeBusy = std::max<uint32_t>(1, UsbWriteBusy / n);
++				m_usb.readBusy = std::max<uint32_t>(1, UsbReadBusy / n);
++				m_usb.readPacketBusy = std::max<uint32_t>(1, UsbReadPacketBusy / n);
++			}
+ 			// local analysis (2026-10-21): GP0 を M37640 の RESET として扱い (開発機はダイオード)、解いてから挨拶まで UsbBootDelayMs 待たせる
+ 			// (実機の Build 0091 の DIAG: 0x27607a に入ってから E0 まで 1560 ms)。XPTRACE_USBBOOTDELAY=秒 で変える (0 = 前の、すぐ挨拶する形)
+ 			m_usb.bootDelay = static_cast<uint64_t>(UsbBootDelayMs) * CpuClockHz / 1000;

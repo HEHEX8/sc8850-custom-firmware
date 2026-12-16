@@ -1,0 +1,7 @@
+on the module: local/builds/build92/R01678145_custom_b0092.bin
+13 pages differ from local/builds/build100/R01678145_custom_b0100.bin: 200000 201000 204000 207000 21f000 220000 25a000 2a1000 2b7000 2d5000 2dd000 2de000 2ff000
+31 records, 2044 bytes (word differences), blocks [0, 1, 2, 5, 10, 11, 13, 15]
+staged in 3.9 s; committing
+画面に「Update complete!」が出たら、本体の電源を入れ直してください (自分で再起動した場合は不要)。答えるまで待ちます
+done in 21.6 s: all 256 pages match
+本体は Build 0092

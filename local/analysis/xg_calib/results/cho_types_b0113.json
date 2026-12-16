@@ -1,0 +1,366 @@
+{
+ "CHORUS1": {
+  "mu": {
+   "delay_ms": 28.636,
+   "lfo_hz": 0.25,
+   "depth_ms": 8.001,
+   "fit_rms_ms": 0.348,
+   "gain": 1.4889,
+   "level_db": -3.49,
+   "leak_db": -53.3,
+   "fb": 0.15,
+   "d_min": 23.826,
+   "d_max": 33.423
+  },
+  "sc": {
+   "delay_ms": 21.997,
+   "lfo_hz": 0.37,
+   "depth_ms": 1.509,
+   "fit_rms_ms": 0.088,
+   "gain": 2.4032,
+   "level_db": -0.24,
+   "leak_db": -65.4,
+   "fb": 0.032,
+   "d_min": 21.043,
+   "d_max": 22.986
+  }
+ },
+ "CHORUS2": {
+  "mu": {
+   "delay_ms": 15.367,
+   "lfo_hz": 0.34,
+   "depth_ms": 9.366,
+   "fit_rms_ms": 0.402,
+   "gain": 1.1984,
+   "level_db": -5.43,
+   "leak_db": -53.3,
+   "fb": 0.278,
+   "d_min": 9.77,
+   "d_max": 20.935
+  },
+  "sc": {
+   "delay_ms": 21.988,
+   "lfo_hz": 0.37,
+   "depth_ms": 1.493,
+   "fit_rms_ms": 0.07,
+   "gain": 2.3433,
+   "level_db": -0.25,
+   "leak_db": -72.4,
+   "fb": 0.032,
+   "d_min": 21.07,
+   "d_max": 22.87
+  }
+ },
+ "CHORUS3": {
+  "mu": {
+   "delay_ms": 36.517,
+   "lfo_hz": 1.33,
+   "depth_ms": 5.925,
+   "fit_rms_ms": 3.886,
+   "gain": 1.2755,
+   "level_db": -4.39,
+   "leak_db": -53.3,
+   "fb": 0.178,
+   "d_min": 26.914,
+   "d_max": 45.207
+  },
+  "sc": {
+   "delay_ms": 18.142,
+   "lfo_hz": 0.37,
+   "depth_ms": 5.051,
+   "fit_rms_ms": 0.229,
+   "gain": 2.3414,
+   "level_db": -0.22,
+   "leak_db": -63.5,
+   "fb": 0.298,
+   "d_min": 15.075,
+   "d_max": 21.186
+  }
+ },
+ "CHORUS4": {
+  "mu": {
+   "delay_ms": 0.0,
+   "lfo_hz": 0.05,
+   "depth_ms": 0.0,
+   "fit_rms_ms": 0.0,
+   "gain": 0.004,
+   "level_db": -53.32,
+   "leak_db": -53.3,
+   "fb": 0.737,
+   "d_min": 0.0,
+   "d_max": 0.0
+  },
+  "sc": {
+   "delay_ms": 21.856,
+   "lfo_hz": 0.36,
+   "depth_ms": 1.529,
+   "fit_rms_ms": 0.08,
+   "gain": 2.4185,
+   "level_db": -0.24,
+   "leak_db": -64.8,
+   "fb": 0.046,
+   "d_min": 20.946,
+   "d_max": 22.771
+  }
+ },
+ "CELESTE1": {
+  "mu": {
+   "delay_ms": 11.107,
+   "lfo_hz": 0.52,
+   "depth_ms": 6.287,
+   "fit_rms_ms": 3.084,
+   "gain": 1.1893,
+   "level_db": -5.05,
+   "leak_db": -53.3,
+   "fb": 0.382,
+   "d_min": 0.0,
+   "d_max": 21.871
+  },
+  "sc": {
+   "delay_ms": 21.959,
+   "lfo_hz": 0.37,
+   "depth_ms": 1.513,
+   "fit_rms_ms": 0.072,
+   "gain": 2.4038,
+   "level_db": -0.24,
+   "leak_db": -73.3,
+   "fb": 0.031,
+   "d_min": 21.047,
+   "d_max": 22.892
+  }
+ },
+ "CELESTE2": {
+  "mu": {
+   "delay_ms": 10.958,
+   "lfo_hz": 1.18,
+   "depth_ms": 4.227,
+   "fit_rms_ms": 0.66,
+   "gain": 1.375,
+   "level_db": -3.8,
+   "leak_db": -53.3,
+   "fb": 0.405,
+   "d_min": 8.386,
+   "d_max": 13.851
+  },
+  "sc": {
+   "delay_ms": 21.989,
+   "lfo_hz": 0.37,
+   "depth_ms": 1.548,
+   "fit_rms_ms": 0.077,
+   "gain": 2.3678,
+   "level_db": -0.25,
+   "leak_db": -70.2,
+   "fb": 0.028,
+   "d_min": 21.098,
+   "d_max": 22.92
+  }
+ },
+ "CELESTE3": {
+  "mu": {
+   "delay_ms": 13.407,
+   "lfo_hz": 1.14,
+   "depth_ms": 4.787,
+   "fit_rms_ms": 3.217,
+   "gain": 1.1412,
+   "level_db": -5.26,
+   "leak_db": -53.3,
+   "fb": 0.448,
+   "d_min": 7.481,
+   "d_max": 22.336
+  },
+  "sc": {
+   "delay_ms": 18.183,
+   "lfo_hz": 0.37,
+   "depth_ms": 5.037,
+   "fit_rms_ms": 0.233,
+   "gain": 2.3851,
+   "level_db": -0.23,
+   "leak_db": -68.8,
+   "fb": 0.303,
+   "d_min": 15.064,
+   "d_max": 21.218
+  }
+ },
+ "CELESTE4": {
+  "mu": {
+   "delay_ms": 0.0,
+   "lfo_hz": 0.05,
+   "depth_ms": 0.0,
+   "fit_rms_ms": 0.0,
+   "gain": 0.0042,
+   "level_db": -53.31,
+   "leak_db": -53.3,
+   "fb": 0.737,
+   "d_min": 0.0,
+   "d_max": 0.0
+  },
+  "sc": {
+   "delay_ms": 22.012,
+   "lfo_hz": 0.36,
+   "depth_ms": 1.522,
+   "fit_rms_ms": 0.077,
+   "gain": 2.3572,
+   "level_db": -0.25,
+   "leak_db": -69.0,
+   "fb": 0.027,
+   "d_min": 21.058,
+   "d_max": 22.991
+  }
+ },
+ "FLANGER1": {
+  "mu": {
+   "delay_ms": 0.0,
+   "lfo_hz": 0.05,
+   "depth_ms": 0.0,
+   "fit_rms_ms": 0.0,
+   "gain": 0.004,
+   "level_db": -53.31,
+   "leak_db": -53.3,
+   "fb": 0.737,
+   "d_min": 0.0,
+   "d_max": 0.0
+  },
+  "sc": {
+   "delay_ms": 36.773,
+   "lfo_hz": 0.13,
+   "depth_ms": 32.652,
+   "fit_rms_ms": 10.626,
+   "gain": 2.4428,
+   "level_db": 5.68,
+   "leak_db": -72.9,
+   "fb": 0.569,
+   "d_min": 0.0,
+   "d_max": 49.556
+  }
+ },
+ "FLANGER2": {
+  "mu": {
+   "delay_ms": 0.0,
+   "lfo_hz": 0.05,
+   "depth_ms": 0.0,
+   "fit_rms_ms": 0.0,
+   "gain": 0.004,
+   "level_db": -53.31,
+   "leak_db": -53.3,
+   "fb": 0.737,
+   "d_min": 0.0,
+   "d_max": 0.0
+  },
+  "sc": {
+   "delay_ms": 36.85,
+   "lfo_hz": 0.25,
+   "depth_ms": 34.736,
+   "fit_rms_ms": 13.258,
+   "gain": 2.7229,
+   "level_db": 8.19,
+   "leak_db": -67.6,
+   "fb": 0.653,
+   "d_min": 0.0,
+   "d_max": 84.562
+  }
+ },
+ "FLANGER3": {
+  "mu": {
+   "delay_ms": 0.0,
+   "lfo_hz": 0.05,
+   "depth_ms": 0.0,
+   "fit_rms_ms": 0.0,
+   "gain": 0.004,
+   "level_db": -53.3,
+   "leak_db": -53.3,
+   "fb": 0.737,
+   "d_min": 0.0,
+   "d_max": 0.0
+  },
+  "sc": {
+   "delay_ms": 35.211,
+   "lfo_hz": 0.19,
+   "depth_ms": 29.071,
+   "fit_rms_ms": 11.62,
+   "gain": 2.5516,
+   "level_db": 6.09,
+   "leak_db": -73.1,
+   "fb": 0.463,
+   "d_min": 0.0,
+   "d_max": 49.778
+  }
+ },
+ "SYMPHONIC": {
+  "mu": {
+   "delay_ms": 11.106,
+   "lfo_hz": 1.0,
+   "depth_ms": 1.129,
+   "fit_rms_ms": 0.731,
+   "gain": 2.3337,
+   "level_db": 0.6,
+   "leak_db": -53.3,
+   "fb": 0.15,
+   "d_min": 9.601,
+   "d_max": 12.489
+  },
+  "sc": {
+   "delay_ms": 21.97,
+   "lfo_hz": 0.37,
+   "depth_ms": 1.515,
+   "fit_rms_ms": 0.067,
+   "gain": 2.3675,
+   "level_db": -0.25,
+   "leak_db": -72.1,
+   "fb": 0.037,
+   "d_min": 21.058,
+   "d_max": 22.882
+  }
+ },
+ "PHASER1": {
+  "mu": {
+   "delay_ms": 8.599,
+   "lfo_hz": 0.34,
+   "depth_ms": 1.749,
+   "fit_rms_ms": 0.22,
+   "gain": 2.186,
+   "level_db": 0.08,
+   "leak_db": -53.3,
+   "fb": 0.54,
+   "d_min": 7.566,
+   "d_max": 10.238
+  },
+  "sc": {
+   "delay_ms": 22.008,
+   "lfo_hz": 0.36,
+   "depth_ms": 1.557,
+   "fit_rms_ms": 0.079,
+   "gain": 2.3644,
+   "level_db": -0.25,
+   "leak_db": -72.1,
+   "fb": 0.028,
+   "d_min": 21.081,
+   "d_max": 22.942
+  }
+ },
+ "ENS DETUNE": {
+  "mu": {
+   "delay_ms": 0.0,
+   "lfo_hz": 0.05,
+   "depth_ms": 0.0,
+   "fit_rms_ms": 0.0,
+   "gain": 0.0041,
+   "level_db": -53.31,
+   "leak_db": -53.3,
+   "fb": 0.737,
+   "d_min": 0.0,
+   "d_max": 0.0
+  },
+  "sc": {
+   "delay_ms": 21.927,
+   "lfo_hz": 0.36,
+   "depth_ms": 1.527,
+   "fit_rms_ms": 0.082,
+   "gain": 2.3476,
+   "level_db": -0.25,
+   "leak_db": -65.1,
+   "fb": 0.039,
+   "d_min": 20.998,
+   "d_max": 22.828
+  }
+ }
+}

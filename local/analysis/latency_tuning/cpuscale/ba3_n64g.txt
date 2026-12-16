@@ -1,0 +1,13 @@
+probes 595, answered 595; latency ms: median 0.0, 90% 0.1, 99% 0.1, max 0.2
+SERV passes 6049: interval ms median 10.0, 90% 10.0, max 10.9
+  probe at    2.60 s:    0.1 ms
+  probe at   44.80 s:    0.1 ms
+  probe at   44.90 s:    0.1 ms
+  probe at   45.00 s:    0.1 ms
+  probe at   46.70 s:    0.1 ms
+  probe at   46.80 s:    0.1 ms
+  probe at   46.90 s:    0.1 ms
+  probe at   47.00 s:    0.1 ms
+  probe at   47.10 s:    0.1 ms
+  probe at   54.90 s:    0.2 ms
+描画 93 s

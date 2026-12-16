@@ -1,0 +1,6 @@
+on the module: local/builds/generic/g0005/R01678145_generic_g0005.bin
+15 pages differ from local/builds/build104/R01678145_custom_b0104.bin: 207000 220000 274000 276000 2a1000 2b5000 2b6000 2d2000 2d3000 2d7000 2d8000 2dc000 2dd000 2de000 2ff000
+85 records, 13682 bytes (word differences), blocks [0, 2, 7, 10, 11, 13, 15]
+staged in 6.9 s; committing
+画面に「Update complete!」が出たら、本体の電源を入れ直してください (自分で再起動した場合は不要)。答えるまで待ちます
+done in 29.0 s: all 256 pages match

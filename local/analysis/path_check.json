@@ -1,0 +1,284 @@
+{
+ "Vib Rate": {
+  "differ": [],
+  "nrpnRange": [
+   0,
+   127
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ },
+ "Vib Depth": {
+  "differ": [],
+  "nrpnRange": [
+   0,
+   127
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ },
+ "Vib Delay": {
+  "differ": [],
+  "nrpnRange": [
+   0,
+   127
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ },
+ "Cutoff": {
+  "differ": [],
+  "nrpnRange": [
+   0,
+   127
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ },
+ "Resonance": {
+  "differ": [],
+  "nrpnRange": [
+   0,
+   127
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ },
+ "Attack": {
+  "differ": [],
+  "nrpnRange": [
+   0,
+   127
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ },
+ "Decay": {
+  "differ": [],
+  "nrpnRange": [
+   0,
+   127
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ },
+ "Release": {
+  "differ": [],
+  "nrpnRange": [
+   0,
+   127
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ },
+ "Drum Pitch": {
+  "differ": [
+   "1: NRPN 0 / SysEx 1",
+   "2: NRPN 0 / SysEx 2",
+   "3: NRPN 0 / SysEx 3",
+   "4: NRPN 0 / SysEx 4",
+   "5: NRPN 1 / SysEx 5",
+   "6: NRPN 2 / SysEx 6",
+   "7: NRPN 3 / SysEx 7",
+   "8: NRPN 4 / SysEx 8",
+   "9: NRPN 5 / SysEx 9",
+   "10: NRPN 6 / SysEx 10",
+   "11: NRPN 7 / SysEx 11",
+   "12: NRPN 8 / SysEx 12",
+   "13: NRPN 9 / SysEx 13",
+   "14: NRPN 10 / SysEx 14",
+   "15: NRPN 11 / SysEx 15",
+   "16: NRPN 12 / SysEx 16",
+   "17: NRPN 13 / SysEx 17",
+   "18: NRPN 14 / SysEx 18",
+   "19: NRPN 15 / SysEx 19",
+   "20: NRPN 16 / SysEx 20",
+   "21: NRPN 17 / SysEx 21",
+   "22: NRPN 18 / SysEx 22",
+   "23: NRPN 19 / SysEx 23",
+   "24: NRPN 20 / SysEx 24",
+   "25: NRPN 21 / SysEx 25",
+   "26: NRPN 22 / SysEx 26",
+   "27: NRPN 23 / SysEx 27",
+   "28: NRPN 24 / SysEx 28",
+   "29: NRPN 25 / SysEx 29",
+   "30: NRPN 26 / SysEx 30",
+   "31: NRPN 27 / SysEx 31",
+   "32: NRPN 28 / SysEx 32",
+   "33: NRPN 29 / SysEx 33",
+   "34: NRPN 30 / SysEx 34",
+   "35: NRPN 31 / SysEx 35",
+   "36: NRPN 32 / SysEx 36",
+   "37: NRPN 33 / SysEx 37",
+   "38: NRPN 34 / SysEx 38",
+   "39: NRPN 35 / SysEx 39",
+   "40: NRPN 36 / SysEx 40",
+   "41: NRPN 37 / SysEx 41",
+   "42: NRPN 38 / SysEx 42",
+   "43: NRPN 39 / SysEx 43",
+   "44: NRPN 40 / SysEx 44",
+   "45: NRPN 41 / SysEx 45",
+   "46: NRPN 42 / SysEx 46",
+   "47: NRPN 43 / SysEx 47",
+   "48: NRPN 44 / SysEx 48",
+   "49: NRPN 45 / SysEx 49",
+   "50: NRPN 46 / SysEx 50",
+   "51: NRPN 47 / SysEx 51",
+   "52: NRPN 48 / SysEx 52",
+   "53: NRPN 49 / SysEx 53",
+   "54: NRPN 50 / SysEx 54",
+   "55: NRPN 51 / SysEx 55",
+   "56: NRPN 52 / SysEx 56",
+   "57: NRPN 53 / SysEx 57",
+   "58: NRPN 54 / SysEx 58",
+   "59: NRPN 55 / SysEx 59",
+   "60: NRPN 56 / SysEx 60",
+   "61: NRPN 57 / SysEx 61",
+   "62: NRPN 58 / SysEx 62",
+   "63: NRPN 59 / SysEx 63",
+   "64: NRPN 60 / SysEx 64",
+   "65: NRPN 61 / SysEx 65",
+   "66: NRPN 62 / SysEx 66",
+   "67: NRPN 63 / SysEx 67",
+   "68: NRPN 64 / SysEx 68",
+   "69: NRPN 65 / SysEx 69",
+   "70: NRPN 66 / SysEx 70",
+   "71: NRPN 67 / SysEx 71",
+   "72: NRPN 68 / SysEx 72",
+   "73: NRPN 69 / SysEx 73",
+   "74: NRPN 70 / SysEx 74",
+   "75: NRPN 71 / SysEx 75",
+   "76: NRPN 72 / SysEx 76",
+   "77: NRPN 73 / SysEx 77",
+   "78: NRPN 74 / SysEx 78",
+   "79: NRPN 75 / SysEx 79",
+   "80: NRPN 76 / SysEx 80",
+   "81: NRPN 77 / SysEx 81",
+   "82: NRPN 78 / SysEx 82",
+   "83: NRPN 79 / SysEx 83",
+   "84: NRPN 80 / SysEx 84",
+   "85: NRPN 81 / SysEx 85",
+   "86: NRPN 82 / SysEx 86",
+   "87: NRPN 83 / SysEx 87",
+   "88: NRPN 84 / SysEx 88",
+   "89: NRPN 85 / SysEx 89",
+   "90: NRPN 86 / SysEx 90",
+   "91: NRPN 87 / SysEx 91",
+   "92: NRPN 88 / SysEx 92",
+   "93: NRPN 89 / SysEx 93",
+   "94: NRPN 90 / SysEx 94",
+   "95: NRPN 91 / SysEx 95",
+   "96: NRPN 92 / SysEx 96",
+   "97: NRPN 93 / SysEx 97",
+   "98: NRPN 94 / SysEx 98",
+   "99: NRPN 95 / SysEx 99",
+   "100: NRPN 96 / SysEx 100",
+   "101: NRPN 97 / SysEx 101",
+   "102: NRPN 98 / SysEx 102",
+   "103: NRPN 99 / SysEx 103",
+   "104: NRPN 100 / SysEx 104",
+   "105: NRPN 101 / SysEx 105",
+   "106: NRPN 102 / SysEx 106",
+   "107: NRPN 103 / SysEx 107",
+   "108: NRPN 104 / SysEx 108",
+   "109: NRPN 105 / SysEx 109",
+   "110: NRPN 106 / SysEx 110",
+   "111: NRPN 107 / SysEx 111",
+   "112: NRPN 108 / SysEx 112",
+   "113: NRPN 109 / SysEx 113",
+   "114: NRPN 110 / SysEx 114",
+   "115: NRPN 111 / SysEx 115",
+   "116: NRPN 112 / SysEx 116",
+   "117: NRPN 113 / SysEx 117",
+   "118: NRPN 114 / SysEx 118",
+   "119: NRPN 115 / SysEx 119",
+   "120: NRPN 116 / SysEx 120",
+   "121: NRPN 117 / SysEx 121",
+   "122: NRPN 118 / SysEx 122",
+   "123: NRPN 119 / SysEx 123",
+   "124: NRPN 120 / SysEx 124",
+   "125: NRPN 121 / SysEx 125",
+   "126: NRPN 122 / SysEx 126",
+   "127: NRPN 123 / SysEx 127"
+  ],
+  "nrpnRange": [
+   0,
+   123
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ },
+ "Drum Level": {
+  "differ": [],
+  "nrpnRange": [
+   0,
+   127
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ },
+ "Drum Pan": {
+  "differ": [],
+  "nrpnRange": [
+   0,
+   127
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ },
+ "Drum Reverb": {
+  "differ": [],
+  "nrpnRange": [
+   0,
+   127
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ },
+ "Drum Chorus": {
+  "differ": [],
+  "nrpnRange": [
+   0,
+   127
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ },
+ "Drum Delay": {
+  "differ": [],
+  "nrpnRange": [
+   0,
+   127
+  ],
+  "sysexRange": [
+   0,
+   127
+  ]
+ }
+}

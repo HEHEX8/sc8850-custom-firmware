@@ -1,0 +1,82 @@
+{
+ "1 24 24": {
+  "left_ms": null,
+  "right_ms": null
+ },
+ "10 24 24": {
+  "left_ms": null,
+  "right_ms": null
+ },
+ "20 24 24": {
+  "left_ms": null,
+  "right_ms": null
+ },
+ "30 24 24": {
+  "left_ms": 1480,
+  "right_ms": 1480
+ },
+ "40 24 24": {
+  "left_ms": null,
+  "right_ms": null
+ },
+ "50 24 24": {
+  "left_ms": null,
+  "right_ms": null
+ },
+ "60 24 24": {
+  "left_ms": 400,
+  "right_ms": 400
+ },
+ "70 24 24": {
+  "left_ms": 790,
+  "right_ms": 790
+ },
+ "80 24 24": {
+  "left_ms": 100,
+  "right_ms": 100
+ },
+ "90 24 24": {
+  "left_ms": 200,
+  "right_ms": 200
+ },
+ "100 24 24": {
+  "left_ms": 400,
+  "right_ms": 400
+ },
+ "105 24 24": {
+  "left_ms": 50,
+  "right_ms": 90
+ },
+ "110 24 24": {
+  "left_ms": 50,
+  "right_ms": 60
+ },
+ "115 24 24": {
+  "left_ms": 1000,
+  "right_ms": 1000
+ },
+ "80 1 24": {
+  "left_ms": 100,
+  "right_ms": 100
+ },
+ "80 12 24": {
+  "left_ms": 50,
+  "right_ms": 100
+ },
+ "80 36 24": {
+  "left_ms": 1880,
+  "right_ms": 1880
+ },
+ "80 60 24": {
+  "left_ms": 100,
+  "right_ms": 100
+ },
+ "80 96 24": {
+  "left_ms": 100,
+  "right_ms": 100
+ },
+ "80 120 24": {
+  "left_ms": 100,
+  "right_ms": 100
+ }
+}

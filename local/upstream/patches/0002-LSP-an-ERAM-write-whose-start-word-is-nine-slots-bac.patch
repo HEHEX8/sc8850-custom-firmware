@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: HEHEX <author@example.invalid>
+Date: Thu, 22 Oct 2026 10:53:41 +0900
+Subject: [PATCH 2/7] LSP: an ERAM write whose start word is nine slots back
+ takes its address from that start word (SC-8850 GTR Multi 3)
+
+---
+ source/ronaldo/custom_chips/lsp/lsp_program.h | 15 ++++++++++++++-
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+
+diff --git a/source/ronaldo/custom_chips/lsp/lsp_program.h b/source/ronaldo/custom_chips/lsp/lsp_program.h
+index cfad6ddd..014c67a2 100644
+--- a/source/ronaldo/custom_chips/lsp/lsp_program.h
++++ b/source/ronaldo/custom_chips/lsp/lsp_program.h
+@@ -266,9 +266,16 @@ namespace lspLib
+ 			if(!a.read && !a.write)
+ 				return a;
+ 
+-			const int start = static_cast<int>(_pc) - (a.write ? 8 : 12);
++			int start = static_cast<int>(_pc) - (a.write ? 8 : 12);
+ 			if(start < 0)
+ 				return a;
++			// A write's address run belongs to its start word (slot 0x10 without a
++			// source, ext-RAM control bits set). That word is eight slots back in
++			// every ROM program but one: the SC-8850's GTR Multi 3 has one
++			// instruction more in between, and on the SC-8850 the run still
++			// follows the start word (the delay has no extra echo 448 ms late).
++			if(a.write && start >= 1 && !isWriteStart(start) && isWriteStart(start - 1))
++				--start;
+ 
+ 			const auto ctrl = [&](const int _i) { return static_cast<uint8_t>((words[start + _i] >> 16) & 0x07); };
+ 			a.secondTap = (ctrl(0) & 0x06) == 0x04;
+@@ -285,6 +292,12 @@ namespace lspLib
+ 			return a;
+ 		}
+ 
++		bool isWriteStart(const int _pc) const
++		{
++			const LSPInstr& o = instr[_pc];
++			return o.op == Op::Special && o.src == Src::None && o.slot == SlotEramWriteLatch && ((words[_pc] >> 16) & 0x07) != 0;
++		}
++
+ 		// A write that moved only ext-RAM control bits at _pc affects the
+ 		// accesses in the twelve slots after it. Live-patch their addresses if
+ 		// nothing else about them changed.

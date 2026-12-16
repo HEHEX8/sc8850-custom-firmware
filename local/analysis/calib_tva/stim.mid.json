@@ -1,0 +1,41 @@
+{
+ "notes": [
+  {
+   "on": 1.5,
+   "off": 2.5,
+   "tone": "Piano1",
+   "vel": 100
+  },
+  {
+   "on": 5.5,
+   "off": 6.5,
+   "tone": "Piano1",
+   "vel": 30
+  },
+  {
+   "on": 10.0,
+   "off": 11.0,
+   "tone": "Strings",
+   "vel": 100
+  },
+  {
+   "on": 14.0,
+   "off": 15.0,
+   "tone": "Strings",
+   "vel": 30
+  },
+  {
+   "on": 18.5,
+   "off": 19.5,
+   "tone": "SineWave",
+   "vel": 100
+  },
+  {
+   "on": 22.5,
+   "off": 23.5,
+   "tone": "SineWave",
+   "vel": 30
+  }
+ ],
+ "end": 26.5
+}

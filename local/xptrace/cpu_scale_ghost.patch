@@ -1,0 +1,547 @@
+第 117 回 (2026-12-15): cpu_scale.patch に、録音用の「影のボイス」(XPTRACE_GHOSTDAMP=1) を足した版。cpu_scale.patch の中身を含む。
+奪い取り (Voice Stealing) の消音待ち (内蔵 ROM 0xf856 → 0xfa40、XP の 0x1e00 の音量が 64 未満になるまで回る、約 4 ms) を待たせない。
+0xfa64 の音量の読み戻しの最中に、そのボイスを XP の模型の中の影のボイスに写して減衰の続きを同じ送り先で鳴らし切り、
+本物の枠は 0 にする (ファームは「もう静か」と見てすぐ次の音を書く)。影は合図 (IRQ) を出さない。対になったフィルターのボイスは写さない。
+実機にはない処理。XPTRACE_GHOSTDEBUG=FILE で、音量の読み戻しの PC の数と影の数を FILE に書く。
+結果は SC8850_Analysis/local/analysis/latency_tuning/README.md の「影のボイス」。
+第 117 回の追記 (2026-12-15): CPUSCALE でも、LSP (0x5c0000) への読み書きが続いている間は実機の時間で進める (Cpu::set_realtime_range / realtime_access)。
+EFX の種類を切り替えたとき、LSP へのプログラムの書き込みが実機より速く終わると、古いプログラムの状態が残って雑音とこだまが出るため。XPTRACE_LSPFAST=1 で以前の動き。
+
+diff --git a/source/cpu/common/core.hpp b/source/cpu/common/core.hpp
+index 70f931b8..6d66500d 100644
+--- a/source/cpu/common/core.hpp
++++ b/source/cpu/common/core.hpp
+@@ -52,8 +52,21 @@ class SliceCore : public CodeSink, public Clock {
+   // Elapsed states.  Live while a slice is running (e.g. read by a device
+   // during an MMIO access): resolves to the start of the current instruction.
+   u64 total_states() const {
+-    return in_slice_ ? total_states_ + u64(s64(slice_len_) - s64(true_budget())) : total_states_;
++    if (EMU_LIKELY(scale_ == 1))
++      return in_slice_ ? total_states_ + u64(s64(slice_len_) - s64(true_budget())) : total_states_;
++    // local (録音用の速い CPU): 予算は 1/scale_ ステート単位。時計には端数 frac_ を足して割った分だけ進む
++    return in_slice_ ? total_states_ + u64(s64(frac_) + s64(slice_len_) - s64(true_budget())) / u64(scale_)
++                     : total_states_;
+   }
++  // local (録音用の速い CPU、XPTRACE_CPUSCALE): 命令とバスの待ちにかかる時間を 1/scale にする。
++  // 時計 (周辺回路・タイマー・音源のサンプル) は実機どおりに進むので、ファームの処理だけが速く終わる。
++  // 実機では不可能な速さなので、録音専用。1 で今までと同じ
++  // local: 起動からの経過を予算の単位 (1/scale_ ステート) で返す (実時間で待つ範囲の計算用)
++  s64 elapsed_units() const {
++    return s64(total_states_) * scale_ + frac_ + (in_slice_ ? s64(slice_len_) - s64(true_budget()) : 0);
++  }
++  void set_time_scale(s32 scale) { scale_ = scale < 1 ? 1 : scale; frac_ = 0; }
++  s32 time_scale() const { return scale_; }
+   u64 now() const override { return total_states(); }
+   // At an instruction boundary: the bus was used by another master for
+   // `states`; the CPU waited.
+@@ -73,8 +86,9 @@ class SliceCore : public CodeSink, public Clock {
+   void cut_slice(u64 at) {
+     if (!in_slice_) return;
+     const s64 left = true_budget();
+-    const s64 now = s64(total_states_) + (s64(slice_len_) - left);
+-    s64 remaining = s64(at) - now;
++    // local: scale_ 倍の単位 (1 なら今までと同じ式)
++    const s64 now = s64(total_states_) * scale_ + frac_ + (s64(slice_len_) - left);
++    s64 remaining = s64(at) * scale_ - now;
+     if (remaining < 0) remaining = 0;
+     if (remaining >= left) return;
+     const s32 delta = s32(left - remaining);
+@@ -95,15 +109,28 @@ class SliceCore : public CodeSink, public Clock {
+     }
+   }
+   void set_budget(s32 states) { budget_ = states - (pending_ ? kForce : 0); }
++  // local: 使った予算 (1/scale_ ステート単位) を時計に足し、進んだステート数を返す
++  u64 fold_used(s64 used) {
++    if (EMU_LIKELY(scale_ == 1)) {
++      total_states_ += u64(used);
++      return u64(used);
++    }
++    const s64 sub = frac_ + used;
++    const u64 adv = u64(sub / scale_);
++    frac_ = s32(sub % scale_);
++    total_states_ += adv;
++    return adv;
++  }
+   s32 true_budget() const { return budget_ + (pending_ ? kForce : 0); }
+   // Close the slice: fold the states used into the running total.
+   u64 end_slice() {
+     const s64 used = s64(slice_len_) - s64(true_budget());
+     in_slice_ = false;
+-    total_states_ += u64(used);
+-    return u64(used);
++    return fold_used(used);
+   }
++  // slice はステート数。予算は scale_ 倍の単位で持つ (呼ぶ側が kMaxSlice / scale_ 以下に抑える)
+   void begin_slice(s32 slice) {
++    slice *= scale_;
+     set_budget(slice);
+     slice_len_ = slice;
+     in_slice_ = true;
+@@ -121,6 +148,8 @@ class SliceCore : public CodeSink, public Clock {
+   bool in_slice_ = false;
+   bool cut_ = false;
+   u64 total_states_ = 0;
++  s32 scale_ = 1;  // local: 1 ステートあたりの予算の単位数
++  s32 frac_ = 0;   // local: まだ時計に足していない端数 (0 <= frac_ < scale_)
+ };
+ 
+ }  // namespace emu
+diff --git a/source/cpu/sh2/cpu.cpp b/source/cpu/sh2/cpu.cpp
+index f5671feb..850b2795 100644
+--- a/source/cpu/sh2/cpu.cpp
++++ b/source/cpu/sh2/cpu.cpp
+@@ -129,7 +129,7 @@ u64 Cpu::run_slice(s32 slice) {
+   begin_slice(slice);
+   if (sleeping_) {
+     if (pending_ & wake_mask()) service_pending();
+-    else budget_ -= slice;
++    else budget_ -= slice_len_;  // local: scale_ 倍した長さ
+   } else {
+     const Cell* ip = cells_for(regs_.pc);
+     // A slice ends at the first instruction boundary at or after its target
+@@ -159,16 +159,14 @@ u64 Cpu::poll() {
+   if (sleeping_ && !(pending_ & wake_mask())) return 0;
+   set_budget(0);
+   service_pending();
+-  const u64 used = u64(-s64(true_budget()));
+-  total_states_ += used;
+-  return used;
++  return fold_used(-s64(true_budget()));  // local: 割り込みの受け付けも scale_ 倍の単位
+ }
+ 
+ u64 Cpu::run(u64 states) {
+   irq_taken_ = false;
+   u64 used = 0;
+   while (used < states) {
+-    const s32 slice = s32(std::min<u64>(states - used, u64(kMaxSlice)));
++    const s32 slice = s32(std::min<u64>(states - used, u64(kMaxSlice / scale_)));  // local: scale_ 倍しても溢れない長さ
+     if (sleeping_ && !(pending_ & wake_mask())) {
+       total_states_ += u64(slice);
+       used += u64(slice);
+diff --git a/source/cpu/sh2/cpu.hpp b/source/cpu/sh2/cpu.hpp
+index c89c5329..f1f2314c 100644
+--- a/source/cpu/sh2/cpu.hpp
++++ b/source/cpu/sh2/cpu.hpp
+@@ -105,6 +105,24 @@ class Cpu final : public emu::SliceCore {
+   void request_nmi() { raise(kPendNmi); }
+   void request_dma_address_error() { raise(kPendDmaAddrErr); }
+   bool irq_accepted() const { return irq_taken_; }
++  // local (録音用の影のボイス): 今実行している命令の PC (MMIO の最中に読む)
++  // local (録音用の速い CPU、2026-12-15): この範囲 [lo, hi) の読み書きだけは、CPUSCALE でも実機と同じ時間をかける。
++  // LSP へのプログラムの書き込みが実機より速く終わると、古いプログラムの状態が新しいプログラムに残って雑音が出るため (latency_tuning/README.md)
++  void set_realtime_range(u32 lo, u32 hi) { rt_lo_ = lo; rt_span_ = hi > lo ? hi - lo : 0; }
++  // 範囲への読み書きが続いている間 (前の読み書きから kRtGap ステート以内) は、その間に使った予算を scale_ 倍に数え直す。
++  // LSP へのプログラムの書き込みの塊が、命令の時間も含めて実機と同じ時間で進む
++  void realtime_access() {
++    static constexpr s64 kRtGap = 4000;
++    const s64 now = elapsed_units();
++    const s64 d = now - rt_last_;
++    if (d > 0 && d < kRtGap * scale_) {
++      const s64 extra = d * (scale_ - 1);
++      budget_ -= s32(extra);
++      rt_last_ = now + extra;
++    } else
++      rt_last_ = now;
++  }
++  u32 current_pc() const { return g_curCell ? pc_of(static_cast<const Cell*>(g_curCell)) : regs_.pc; }
+   void set_irq_ack_sink(IrqAckSink* s) { irq_ack_ = s; }
+ 
+   Regs& regs() { return regs_; }
+@@ -150,6 +168,7 @@ class Cpu final : public emu::SliceCore {
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return 0xFF;
+     const u8 at = bus_.attr_off(off);
+     budget_ -= s32(bus_.penalty(at, 0)) + contend() + dram_page(at, a);
++    if (EMU_UNLIKELY(a - rt_lo_ < rt_span_)) realtime_access();  // local: 実時間で待つ範囲
+     return (at & Bus::kRdSlow) ? bus_.slow_read8(a, off) : bus_.mem()[off];
+   }
+   u32 read16(u32 a) {
+@@ -160,6 +179,7 @@ class Cpu final : public emu::SliceCore {
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return 0xFFFF;
+     const u8 at = bus_.attr_off(off);
+     budget_ -= s32(bus_.penalty(at, 1)) + contend() + dram_page(at, a);
++    if (EMU_UNLIKELY(a - rt_lo_ < rt_span_)) realtime_access();  // local: 実時間で待つ範囲
+     return (at & Bus::kRdSlow) ? bus_.slow_read16(a, off) : Bus::get16(bus_.mem() + off);
+   }
+   u32 read32(u32 a) {
+@@ -170,6 +190,7 @@ class Cpu final : public emu::SliceCore {
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return 0xFFFFFFFFu;
+     const u8 at = bus_.attr_off(off);
+     budget_ -= s32(bus_.penalty(at, 2)) + contend() + dram_page(at, a);
++    if (EMU_UNLIKELY(a - rt_lo_ < rt_span_)) realtime_access();  // local: 実時間で待つ範囲
+     return (at & Bus::kRdSlow) ? bus_.slow_read32(a, off) : Bus::get32(bus_.mem() + off);
+   }
+   void write8(u32 a, u32 v) {
+@@ -179,6 +200,7 @@ class Cpu final : public emu::SliceCore {
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return;
+     const u8 at = bus_.attr_off(off);
+     budget_ -= s32(bus_.penalty(at, 0)) + contend() + dram_page(at, a);
++    if (EMU_UNLIKELY(a - rt_lo_ < rt_span_)) realtime_access();  // local: 実時間で待つ範囲
+     if (EMU_UNLIKELY(at & Bus::kWrSlow)) bus_.slow_write8(a, off, u8(v)); else bus_.mem()[off] = u8(v);
+   }
+   void write16(u32 a, u32 v) {
+@@ -189,6 +211,7 @@ class Cpu final : public emu::SliceCore {
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return;
+     const u8 at = bus_.attr_off(off);
+     budget_ -= s32(bus_.penalty(at, 1)) + contend() + dram_page(at, a) + ((at & Bus::kClassMask) == Bus::kClsCs2 ? g_cs2WriteExtra16 : 0);
++    if (EMU_UNLIKELY(a - rt_lo_ < rt_span_)) realtime_access();  // local: 実時間で待つ範囲
+     if (EMU_UNLIKELY(at & Bus::kWrSlow)) bus_.slow_write16(a, off, u16(v)); else Bus::put16(bus_.mem() + off, u16(v));
+   }
+   void write32(u32 a, u32 v) {
+@@ -199,6 +222,7 @@ class Cpu final : public emu::SliceCore {
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return;
+     const u8 at = bus_.attr_off(off);
+     budget_ -= s32(bus_.penalty(at, 2)) + contend() + dram_page(at, a) + ((at & Bus::kClassMask) == Bus::kClsCs2 ? g_cs2WriteExtra32 : 0);
++    if (EMU_UNLIKELY(a - rt_lo_ < rt_span_)) realtime_access();  // local: 実時間で待つ範囲
+     if (EMU_UNLIKELY(at & Bus::kWrSlow)) bus_.slow_write32(a, off, v); else Bus::put32(bus_.mem() + off, v);
+   }
+   // local (calibrated timing): a data access holds up the instruction fetch for one state every other time (the
+@@ -246,6 +270,8 @@ class Cpu final : public emu::SliceCore {
+     page_pc_ = CellPages::page_base(pc);
+     return page_cells_ + CellPages::index_in_page(pc);
+   }
++  u32 rt_lo_ = 0, rt_span_ = 0;  // local: 実時間で待つ範囲 (set_realtime_range)
++  s64 rt_last_ = 0;  // local: 範囲への前の読み書きの時刻 (予算の単位)
+   u32 pc_of(const Cell* c) const { return page_pc_ + u32(c - page_cells_) * 2; }
+   // Branch target: odd addresses raise an address error; a target in the
+   // second word of an external fetch line pays for that line.
+diff --git a/source/ronaldo/88emu/88lib/boards/sc8850.cpp b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+index 6299ef0a..a33bc88c 100644
+--- a/source/ronaldo/88emu/88lib/boards/sc8850.cpp
++++ b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+@@ -3,6 +3,7 @@
+ 
+ #include <algorithm>
+ #include <cstdio>
++#include <map>
+ #include <cstdlib>
+ #include <cstring>
+ 
+@@ -76,6 +77,13 @@ namespace emu88Lib
+ 		// local analysis (round 77, #37): the XPs' IRAM3 parameters settle exactly on their targets (hardware readback);
+ 		// XPTRACE_OLDRAMP=1 keeps the model's stop a few units short.
+ 		xpLib::dspOps::g_rampLandsOnTarget = std::getenv("XPTRACE_OLDRAMP") == nullptr;
++		// local (録音用、2026-12-14): XPTRACE_CPUSCALE=N で SH の命令とバスの待ちを 1/N の時間に (時計・タイマー・XP は実機どおり)。
++		// 発音の遅れを詰めるための実機では不可能な速さ。描画は約 N 倍遅くなる
++		if(const char* v = std::getenv("XPTRACE_CPUSCALE")) m_machine.cpu().set_time_scale(std::atoi(v));
++		// local (2026-12-15): CPUSCALE でも LSP (0x5c0000) の読み書きは実機の時間で。EFX の種類を切り替えたときの雑音を防ぐ。
++		// XPTRACE_LSPFAST=1 で以前の動き (LSP も 1/N) に戻す
++		if(std::getenv("XPTRACE_CPUSCALE") && !std::getenv("XPTRACE_LSPFAST"))
++			m_machine.cpu().set_realtime_range(0x005c0000u, 0x005c0010u);
+ 		if(m_cpuRom.size() != CpuRomSize)
+ 		{
+ 			std::fprintf(stderr, "Sc8850: CPU ROM must be %u bytes, got %zu\n", CpuRomSize, m_cpuRom.size());
+@@ -144,6 +152,32 @@ namespace emu88Lib
+ 		// The schematic and the installed vector table agree: XP0INT and XP1INT
+ 		// go directly to SH7016 IRQ0 and IRQ1. IRQ2 is reserved for the gate
+ 		// array's multiplexed event output.
++		// local (録音用、2026-12-15): XPTRACE_GHOSTDAMP=1 で、奪い取りの消音待ち (内蔵 ROM 0xf856 → 0xfa40) を待たせない。
++		// 0xfa64 の音量の読み戻しの最中に、そのボイスを XP の模型の影のボイスに写して減衰の続きを鳴らし切り、本物の枠は 0 を返す
++		if(const char* g = std::getenv("XPTRACE_GHOSTDAMP"); g && *g && std::strcmp(g, "0") != 0)
++			for(auto& xp : m_xp)
++				xp.setGhostQuery([this] { return m_machine.cpu().current_pc() == 0xfa64; });
++		if(std::getenv("XPTRACE_GHOSTDEBUG"))
++			for(auto& xp : m_xp)
++				xp.setGhostDebug([this](const uint16_t _a)
++				{
++					static std::map<uint32_t, uint64_t> s_count;
++					static uint64_t s_n = 0;
++					++s_count[(m_machine.cpu().current_pc() << 1) | (_a & 2 ? 1 : 0)];
++					if((++s_n & 0xff) == 0)
++					{
++						FILE* f = std::fopen(std::getenv("XPTRACE_GHOSTDEBUG"), "w");
++						for(const auto& [k, n] : s_count) std::fprintf(f, "ampread pc %06x half %u: %llu\n", k >> 1, k & 1, static_cast<unsigned long long>(n));
++						for(size_t i = 0; i < m_xp.size(); ++i)
++						{
++							const auto& g = m_xp[i].ghostStats();
++							std::fprintf(f, "XP%zu 影 %llu 最大 %zu 対 %llu 満杯 %llu 置けず %llu 順に足したフレーム %llu\n", i, static_cast<unsigned long long>(g.created), g.peak,
++										 static_cast<unsigned long long>(g.skippedPaired), static_cast<unsigned long long>(g.skippedFull),
++										 static_cast<unsigned long long>(g.unplacedSends), static_cast<unsigned long long>(g.framesNotHoisted));
++						}
++						std::fclose(f);
++					}
++				});
+ 		m_xp[0].setInterruptCallback([this](const bool _level) { m_machine.intc().set_irq_pin(0, _level); });
+ 		m_xp[1].setInterruptCallback([this](const bool _level) { m_machine.intc().set_irq_pin(1, _level); });
+ 		m_gateArray.setIrqCallback([this](const bool _level)
+@@ -172,6 +206,15 @@ namespace emu88Lib
+ 			m_usb.writeBusy = UsbWriteBusy;
+ 			m_usb.readBusy = UsbReadBusy;
+ 			m_usb.readPacketBusy = UsbReadPacketBusy;
++			// local (録音用、2026-12-14): XPTRACE_CPUSCALE=N ならサブ MCU の受け渡しの待ち (動いている間の分) も 1/N に。
++			// 起動の挨拶とローダーの速さは実機のまま
++			if(const char* v = std::getenv("XPTRACE_CPUSCALE"))
++			{
++				const uint32_t n = std::max(1, std::atoi(v));
++				m_usb.writeBusy = std::max<uint32_t>(1, UsbWriteBusy / n);
++				m_usb.readBusy = std::max<uint32_t>(1, UsbReadBusy / n);
++				m_usb.readPacketBusy = std::max<uint32_t>(1, UsbReadPacketBusy / n);
++			}
+ 			// local analysis (2026-10-21): GP0 を M37640 の RESET として扱い (開発機はダイオード)、解いてから挨拶まで UsbBootDelayMs 待たせる
+ 			// (実機の Build 0091 の DIAG: 0x27607a に入ってから E0 まで 1560 ms)。XPTRACE_USBBOOTDELAY=秒 で変える (0 = 前の、すぐ挨拶する形)
+ 			m_usb.bootDelay = static_cast<uint64_t>(UsbBootDelayMs) * CpuClockHz / 1000;
+@@ -193,6 +236,21 @@ namespace emu88Lib
+ 
+ 	Sc8850::~Sc8850()
+ 	{
++		// local: 影のボイスの数 (XPTRACE_GHOSTDAMP のとき)
++		if(const char* g = std::getenv("XPTRACE_GHOSTDAMP"); g && *g && std::strcmp(g, "0") != 0)
++		{
++			// 呼び出し元が標準エラーを捨てる道具 (smf_to_xptrace など) のため、XPTRACE_GHOSTDEBUG があればそのファイルに足す
++			const char* dbg = std::getenv("XPTRACE_GHOSTDEBUG");
++			FILE* out = dbg ? std::fopen(dbg, "a") : stderr;
++			for(size_t i = 0; i < m_xp.size(); ++i)
++			{
++				const auto& s = m_xp[i].ghostStats();
++				std::fprintf(out, "ghostdamp XP%zu: 影 %llu 本 (同時に最大 %zu)、対で見送り %llu、満杯で見送り %llu、順に足す道に置けなかった送り %llu\n", i,
++							 static_cast<unsigned long long>(s.created), s.peak, static_cast<unsigned long long>(s.skippedPaired),
++							 static_cast<unsigned long long>(s.skippedFull), static_cast<unsigned long long>(s.unplacedSends));
++			}
++			if(out != stderr) std::fclose(out);
++		}
+ 		if(m_lcdDmaEvent) m_machine.sched().cancel(m_lcdDmaEvent);
+ 		for(auto& e : m_gateTimerEvent)
+ 			if(e) m_machine.sched().cancel(e);
+diff --git a/source/ronaldo/custom_chips/xp/xp.cpp b/source/ronaldo/custom_chips/xp/xp.cpp
+index 562f08b1..b5bbb095 100644
+--- a/source/ronaldo/custom_chips/xp/xp.cpp
++++ b/source/ronaldo/custom_chips/xp/xp.cpp
+@@ -19,6 +19,7 @@ namespace xpLib
+ 	{
+ 		const bool interruptWasAsserted = m_interruptLine;
+ 		m_state = State{};
++		m_ghosts.clear();	// local: 影のボイス
+ 		m_hostWriteBytes.fill(0);
+ 		m_hostReadWord = 0;
+ 		m_hostReadAddress = 0xffff;
+@@ -103,6 +104,9 @@ namespace xpLib
+ 			}
+ 		}
+ 
++		if (!m_ghosts.empty())
++			stepGhosts();
++
+ 		const auto dspRunning = (m_state.dspControl & 4) != 0;
+ 		if (dspRunning && (m_state.sampleClock & 1) != 0)
+ 			m_state.dsp.stepIram3Ramps(m_state.iram3RampRates, Dsp::iram3PartitionCount(m_state.serialAudioConfig[1]),
+@@ -131,7 +135,8 @@ namespace xpLib
+ 	{
+ 		prepareSample();
+ 		auto request = dspStepRequest();
+-		m_state.dsp.hoistDeposits(request, m_mixerSummary);
++		if (!m_state.dsp.hoistDeposits(request, m_mixerSummary) && !m_ghosts.empty())
++			++m_ghostStats.framesNotHoisted;	// local: 影の音を順に足す道で足したフレーム
+ 		m_state.dsp.step(request);
+ 		finishSample();
+ 	}
+@@ -142,8 +147,10 @@ namespace xpLib
+ 		_b.prepareSample();
+ 		auto aRequest = _a.dspStepRequest();
+ 		auto bRequest = _b.dspStepRequest();
+-		_a.m_state.dsp.hoistDeposits(aRequest, _a.m_mixerSummary, true);
+-		_b.m_state.dsp.hoistDeposits(bRequest, _b.m_mixerSummary, true);
++		if (!_a.m_state.dsp.hoistDeposits(aRequest, _a.m_mixerSummary, true) && !_a.m_ghosts.empty())
++			++_a.m_ghostStats.framesNotHoisted;	// local
++		if (!_b.m_state.dsp.hoistDeposits(bRequest, _b.m_mixerSummary, true) && !_b.m_ghosts.empty())
++			++_b.m_ghostStats.framesNotHoisted;	// local
+ 		Dsp::stepLinked(_a.m_state.dsp, aRequest, _b.m_state.dsp, bRequest);
+ 		_a.finishSample();
+ 		_b.finishSample();
+@@ -527,7 +534,111 @@ namespace xpLib
+ 		}
+ 		for (size_t voiceIndex = _voiceCount; voiceIndex < frame.size(); ++voiceIndex)
+ 			frame[voiceIndex] = {};
++		if (!m_ghosts.empty())
++			mixGhosts(frame);
++
++	}
++
++	// ---------------------------------------------------------------------------------------------------------
++	// local (録音用、実機にはない): 影のボイス
++
++	bool XP::tryGhostVoice(const size_t _voiceIndex)
++	{
++		auto& voice = m_state.voices[_voiceIndex];
++		if (!voice.resetState_3900.released || (voice.ampCurrent_1e00 >> 6) == 0)
++			return false;	// もう静か: ファームはそのまま進む
++
++		const auto voiceCount = std::min<size_t>((m_state.highestVoice & 0x3f) + 1, nMaxVoices);
++		const auto pairOwner = [&](const size_t _i)
++		{
++			const auto& o = m_state.voices[_i];
++			const auto structure = static_cast<unsigned>((o.filterConfig_2000 & FilterConfig::structureMask) >> 12);
++			return (_i & 1) == 0 && _i + 1 < voiceCount && (o.filterConfig_2000 & FilterConfig::pairRole) != 0 &&
++				structure >= 1 && structure <= 9;
++		};
++		if (pairOwner(_voiceIndex) || ((_voiceIndex & 1) != 0 && pairOwner(_voiceIndex - 1)))
++		{
++			++m_ghostStats.skippedPaired;
++			return false;
++		}
++		static constexpr size_t maxGhosts = 256;
++		if (m_ghosts.size() >= maxGhosts)
++		{
++			++m_ghostStats.skippedFull;
++			return false;
++		}
++
++		Ghost g;
++		g.voice = voice;
++		g.index = _voiceIndex;
++		// 影はファームに合図を出さない (ループの目印・消音・ランプの終わり)
++		g.voice.waveControl_0000 &= ~WaveControl::irqEnable;
++		for (auto* ramp : {&g.voice.tvfQRamp_1600, &g.voice.pitchRamp_1700, &g.voice.tvfFRamp_1800,
++						   &g.voice.ampModRamp_1900, &g.voice.ampRamp_1a00})
++			*ramp &= ~rampEventArm;
++		m_ghosts.push_back(g);
++		++m_ghostStats.created;
++		m_ghostStats.peak = std::max(m_ghostStats.peak, m_ghosts.size());
++
++		// 本物の枠はこの場で無音に: 音の続きは影が鳴らす (前のフレームの出力も影が持っていく)
++		voice.ampCurrent_1e00 = 0;
++		voice.combinedAmp_2300 = 0;
++		voice.tvaGain_2700 = 0;
++		voice.filterOutput_2a00 = 0;
++		return true;
++	}
++
++	void XP::mixGhosts(MixerFrame& _frame)
++	{
++		for (const auto& g : m_ghosts)
++		{
++			const auto output = signExtend(g.voice.filterOutput_2a00, 24);
++			if (output == 0)
++				continue;
++			for (size_t sendIndex = 0; sendIndex < g.voice.mixer_3a00.size(); ++sendIndex)
++			{
++				const auto send = g.voice.mixer_3a00[sendIndex];
++				const auto destination = static_cast<size_t>(send & mixerDestinationMask);
++				const auto level = static_cast<uint32_t>(send >> mixerLevelShift);
++				const auto contribution = (static_cast<int64_t>(output) * level) / (int64_t{1} << mixerProductShift);
++				m_mixerSummary.add(destination, contribution);
++				// DSP が足し込みを順に行う道 (まとめて足せないとき) のために、元の枠の同じ送り先に足す
++				auto& entry = _frame[g.index][sendIndex];
++				if (entry.destination == destination)
++					entry.contribution += contribution;
++				else
++					++m_ghostStats.unplacedSends;
++			}
++		}
++	}
+ 
++	void XP::stepGhosts()
++	{
++		for (auto& g : m_ghosts)
++		{
++			auto& v = g.voice;
++			const auto phase = v.runtimeCache.runtimePhase;
++			if (phase == VoiceRuntimePhaseCache::starting || phase == VoiceRuntimePhaseCache::running)
++				stepTvaGain(v);
++			const auto result = stepVoiceSource(g.index, v);
++			if (result.filterDue)
++				v.filterOutput_2a00 = static_cast<uint32_t>(applyTva(
++					v, stepVoiceFilter(v, result.sample,
++									   static_cast<unsigned>((v.filterConfig_2000 & FilterConfig::modeMask) >> 10)))) &
++					filterMask;
++			++g.frames;
++			// ファームが待つのと同じ所 (音量のエンベロープが 64 未満) まで鳴らし、TVA のゲインがなじむ分 (64 フレーム) を足して消す
++			if ((v.ampCurrent_1e00 >> 6) == 0)
++				++g.quietFrames;
++		}
++		m_ghosts.erase(std::remove_if(m_ghosts.begin(), m_ghosts.end(),
++									  [](const Ghost& _g)
++									  {
++										  const auto phase = _g.voice.runtimeCache.runtimePhase;
++										  return _g.quietFrames > 64 || _g.frames > 32000 * 4 ||
++											  phase == VoiceRuntimePhaseCache::parked;
++									  }),
++						m_ghosts.end());
+ 	}
+ 
+ 	bool XP::acceptVoiceEvent(const size_t _voiceIndex, const uint8_t _reason)
+diff --git a/source/ronaldo/custom_chips/xp/xp.h b/source/ronaldo/custom_chips/xp/xp.h
+index de646cd8..859e6a1b 100644
+--- a/source/ronaldo/custom_chips/xp/xp.h
++++ b/source/ronaldo/custom_chips/xp/xp.h
+@@ -7,6 +7,7 @@
+ #include <cstdint>
+ #include <functional>
+ #include <utility>
++#include <vector>
+ 
+ namespace xpLib
+ {
+@@ -258,6 +259,13 @@ namespace xpLib
+ 		// lockstep so same-frame serial words are observable by the peer.
+ 		static void stepLinked(XP& _a, XP& _b);
+ 		void setInterruptCallback(std::function<void(bool)> _callback) { m_interruptCallback = std::move(_callback); }
++		// local (録音用、実機にはない): 消音待ちの音量の読み戻し (0x1e00 の枠の後半の語) のときに _query が真を返すと、
++		// そのボイスを「影のボイス」に写して減衰の続きをそこで鳴らし切り、本物の枠はすぐ 0 にする。ファームは待たずに次の音を書ける。
++		// 対になったフィルターの 2 ボイスは写さない (今までどおり待つ)
++		void setGhostQuery(std::function<bool()> _query) { m_ghostQuery = std::move(_query); }
++		void setGhostDebug(std::function<void(uint16_t)> _f) { m_ghostDebug = std::move(_f); }
++		struct GhostStats { uint64_t created = 0, skippedPaired = 0, skippedFull = 0, unplacedSends = 0, framesNotHoisted = 0; size_t peak = 0; };
++		const GhostStats& ghostStats() const { return m_ghostStats; }
+ 		const std::function<void(bool)>& interruptCallback() const { return m_interruptCallback; }
+ 
+ 		bool interruptState() const { return m_state.interrupt; }
+@@ -337,6 +345,21 @@ namespace xpLib
+ 		void refillVoiceCell(size_t _voiceIndex, VoiceState& _voice);
+ 		void refillVoicePair(size_t _voiceIndex, VoiceState& _voice);
+ 		uint16_t readWaveRom(uint16_t _address);
++		// local: 影のボイス
++		struct Ghost
++		{
++			VoiceState voice;
++			size_t index = 0;		// 元の枠の番号 (ランプの位相と DSP の足し込みの枠に使う)
++			uint32_t frames = 0;
++			uint32_t quietFrames = 0;
++		};
++		bool tryGhostVoice(size_t _voiceIndex);
++		void mixGhosts(MixerFrame& _frame);
++		void stepGhosts();
++		std::vector<Ghost> m_ghosts;
++		std::function<bool()> m_ghostQuery;
++		std::function<void(uint16_t)> m_ghostDebug;
++		GhostStats m_ghostStats;
+ 
+ 		State m_state{};
+ 		MixerFrame m_frame{};
+diff --git a/source/ronaldo/custom_chips/xp/xp_host.cpp b/source/ronaldo/custom_chips/xp/xp_host.cpp
+index 911295cd..f7cf6d8b 100644
+--- a/source/ronaldo/custom_chips/xp/xp_host.cpp
++++ b/source/ronaldo/custom_chips/xp/xp_host.cpp
+@@ -201,6 +201,14 @@ namespace xpLib
+ 		if (_address >= Address::voiceMixerWindow_39f8 && _address < Address::voiceMixerWindowEnd_3a00)
+ 			return hostReadInternal(translateVoiceMixerWindowAddress(_address));
+ 
++		// local (調べ用、XPTRACE_GHOSTDEBUG): 音量の読み戻しの PC を数える
++		if (m_ghostDebug && _address >= Address::ampCurrent_1e00 && _address < Address::ampCurrent_1e00 + nMaxVoices * voiceWideStride)
++			m_ghostDebug(_address);
++		// local (録音用の影のボイス): 消音待ちの読み戻しなら、読む前に影に写して本物の枠を 0 にする
++		if (m_ghostQuery && (_address & 2) != 0 && _address >= Address::ampCurrent_1e00 &&
++			_address < Address::ampCurrent_1e00 + nMaxVoices * voiceWideStride && m_ghostQuery())
++			tryGhostVoice(static_cast<size_t>(_address - Address::ampCurrent_1e00) / voiceWideStride);
++
+ 		if (const auto reg = findVoiceWideRegister(_address); reg.value != nullptr)
+ 			return readWide(reg, _address);
+ 
+diff --git a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/background.png b/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/background.png
+deleted file mode 100644
+index 38d71535..00000000
+Binary files a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/background.png and /dev/null differ
+diff --git a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/browser.png b/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/browser.png
+deleted file mode 100644
+index e63ddc5a..00000000
+Binary files a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/browser.png and /dev/null differ
+diff --git a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/knob_page0.png b/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/knob_page0.png
+deleted file mode 100644
+index 157b9709..00000000
+Binary files a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/knob_page0.png and /dev/null differ
+diff --git a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/knob_page1.png b/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/knob_page1.png
+deleted file mode 100644
+index 2bf0ef67..00000000
+Binary files a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/knob_page1.png and /dev/null differ
+diff --git a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/main.png b/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/main.png
+deleted file mode 100644
+index e2b360fe..00000000
+Binary files a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/main.png and /dev/null differ

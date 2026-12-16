@@ -1,0 +1,2 @@
+0111 06 Distortion    RESIDUAL nonzero 0.844 mean +4.5/+3.8 rms 21.9  never silent
+1103 59 OD1 / OD2     ok       nonzero 0.000 mean +0.0/+0.0 rms 0.0  silent from 2.4 s

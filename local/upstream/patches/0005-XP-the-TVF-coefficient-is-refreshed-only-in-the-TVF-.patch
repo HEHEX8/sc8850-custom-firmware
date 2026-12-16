@@ -1,0 +1,59 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: HEHEX <author@example.invalid>
+Date: Thu, 22 Oct 2026 11:08:38 +0900
+Subject: [PATCH 5/7] XP: the TVF coefficient is refreshed only in the TVF-F
+ slot, one service after its ramp moves
+
+---
+ source/ronaldo/custom_chips/xp/xp.cpp       |  5 +++--
+ source/ronaldo/custom_chips/xp/xp_voice.cpp | 10 ++++------
+ 2 files changed, 7 insertions(+), 8 deletions(-)
+
+diff --git a/source/ronaldo/custom_chips/xp/xp.cpp b/source/ronaldo/custom_chips/xp/xp.cpp
+index 5f0e39c7..518805cb 100644
+--- a/source/ronaldo/custom_chips/xp/xp.cpp
++++ b/source/ronaldo/custom_chips/xp/xp.cpp
+@@ -235,8 +235,9 @@ namespace xpLib
+ 				{
+ 					const auto pending = destinationPending(_voice.tvfFDestination_1300);
+ 					const auto target = _voice.tvfFDestination_1300 & ~rampAcknowledge;
+-					if (pending || _voice.tvfFCurrent_1c00 != target)
+-						_voice.tvfFCoefficient_2200 = (decodePitch(_voice.tvfFCurrent_1c00) << 2) & rampScratchMask;
++					// Every TVF-F slot publishes the coefficient of the value before its step (there is no refresh at
++					// counter 6), so a ramp's final value also reaches the filter one service after the ramp ends.
++					_voice.tvfFCoefficient_2200 = (decodePitch(_voice.tvfFCurrent_1c00) << 2) & rampScratchMask;
+ 					const auto linear = (_voice.tvfFRamp_1800 & rampCurveMask) == 0x04000;
+ 					if (pending)
+ 					{
+diff --git a/source/ronaldo/custom_chips/xp/xp_voice.cpp b/source/ronaldo/custom_chips/xp/xp_voice.cpp
+index 2ed5d660..2fa48e5d 100644
+--- a/source/ronaldo/custom_chips/xp/xp_voice.cpp
++++ b/source/ronaldo/custom_chips/xp/xp_voice.cpp
+@@ -132,11 +132,9 @@ namespace xpLib
+ 		_voice.playbackStateConfig_1000 = playbackRunning | (_voice.playbackStateConfig_1000 & 0x18) | playbackCounter;
+ 		if ((_voice.waveControl_0000 & (WaveControl::waveEngineHalt | WaveControl::producerBlocked)) != 0)
+ 		{
++			// Counter 6 is the pitch slot; the TVF coefficient is refreshed in its own slot (counter 4).
+ 			if (playbackCounter == 6)
+-			{
+ 				_voice.pitchIncrement_0d00 = decodePitch(_voice.pitchCurrent_1b00);
+-				_voice.tvfFCoefficient_2200 = (decodePitch(_voice.tvfFCurrent_1c00) << 2) & rampScratchMask;
+-			}
+ 			stepVoiceRamps(_voiceIndex, _voice);
+ 			return {};
+ 		}
+@@ -173,11 +171,11 @@ namespace xpLib
+ 			for (uint32_t cell = 0; cell < cellCount; ++cell)
+ 				refillVoiceCell(_voiceIndex, _voice);
+ 		}
++		// The TVF coefficient is refreshed only in the TVF-F slot (counter 4, from the value before that slot's step),
++		// so like the pitch increment it trails its ramp by one service cycle: SC-8850 recordings of fast filter openings
++		// follow each coefficient step 8 frames after the ramp moves, not 2.
+ 		if (playbackCounter == 6)
+-		{
+ 			_voice.pitchIncrement_0d00 = decodePitch(_voice.pitchCurrent_1b00);
+-			_voice.tvfFCoefficient_2200 = (decodePitch(_voice.tvfFCurrent_1c00) << 2) & rampScratchMask;
+-		}
+ 		stepVoiceRamps(_voiceIndex, _voice);
+ 		return {interpolatedSample, true};
+ 	}

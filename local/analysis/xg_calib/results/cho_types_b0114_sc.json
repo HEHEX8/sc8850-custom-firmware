@@ -1,0 +1,198 @@
+{
+ "CHORUS1": {
+  "sc": {
+   "delay_ms": 28.881,
+   "lfo_hz": 0.24,
+   "depth_ms": 8.013,
+   "fit_rms_ms": 0.346,
+   "gain": 1.6473,
+   "level_db": -2.81,
+   "leak_db": -140.6,
+   "fb": 0.389,
+   "d_min": 23.905,
+   "d_max": 33.72
+  }
+ },
+ "CHORUS2": {
+  "sc": {
+   "delay_ms": 15.286,
+   "lfo_hz": 0.36,
+   "depth_ms": 9.522,
+   "fit_rms_ms": 0.44,
+   "gain": 1.3363,
+   "level_db": -5.23,
+   "leak_db": -66.0,
+   "fb": 0.314,
+   "d_min": 9.643,
+   "d_max": 20.924
+  }
+ },
+ "CHORUS3": {
+  "sc": {
+   "delay_ms": 27.163,
+   "lfo_hz": 0.15,
+   "depth_ms": 5.282,
+   "fit_rms_ms": 0.214,
+   "gain": 1.4693,
+   "level_db": -4.35,
+   "leak_db": -84.8,
+   "fb": 0.316,
+   "d_min": 23.966,
+   "d_max": 30.265
+  }
+ },
+ "CHORUS4": {
+  "sc": {
+   "delay_ms": 23.831,
+   "lfo_hz": 0.37,
+   "depth_ms": 4.843,
+   "fit_rms_ms": 0.209,
+   "gain": 1.7,
+   "level_db": -3.38,
+   "leak_db": -67.0,
+   "fb": 0.177,
+   "d_min": 20.914,
+   "d_max": 26.676
+  }
+ },
+ "CELESTE1": {
+  "sc": {
+   "delay_ms": 9.576,
+   "lfo_hz": 0.49,
+   "depth_ms": 4.802,
+   "fit_rms_ms": 0.204,
+   "gain": 1.3564,
+   "level_db": -4.99,
+   "leak_db": -68.3,
+   "fb": 0.427,
+   "d_min": 6.631,
+   "d_max": 12.471
+  }
+ },
+ "CELESTE2": {
+  "sc": {
+   "delay_ms": 8.339,
+   "lfo_hz": 1.22,
+   "depth_ms": 2.788,
+   "fit_rms_ms": 0.115,
+   "gain": 1.6857,
+   "level_db": -3.38,
+   "leak_db": -65.1,
+   "fb": 0.469,
+   "d_min": 6.665,
+   "d_max": 10.051
+  }
+ },
+ "CELESTE3": {
+  "sc": {
+   "delay_ms": 12.831,
+   "lfo_hz": 0.13,
+   "depth_ms": 8.996,
+   "fit_rms_ms": 0.385,
+   "gain": 1.3462,
+   "level_db": -4.54,
+   "leak_db": -64.9,
+   "fb": 0.45,
+   "d_min": 7.498,
+   "d_max": 18.234
+  }
+ },
+ "CELESTE4": {
+  "sc": {
+   "delay_ms": 9.286,
+   "lfo_hz": 0.36,
+   "depth_ms": 4.624,
+   "fit_rms_ms": 0.214,
+   "gain": 1.4058,
+   "level_db": -5.0,
+   "leak_db": -67.2,
+   "fb": 0.406,
+   "d_min": 6.478,
+   "d_max": 11.985
+  }
+ },
+ "FLANGER1": {
+  "sc": {
+   "delay_ms": 30.215,
+   "lfo_hz": 1.82,
+   "depth_ms": 18.812,
+   "fit_rms_ms": 13.696,
+   "gain": 0.9539,
+   "level_db": -2.02,
+   "leak_db": -78.2,
+   "fb": 0.655,
+   "d_min": 0.0,
+   "d_max": 52.714
+  }
+ },
+ "FLANGER2": {
+  "sc": {
+   "delay_ms": 34.193,
+   "lfo_hz": 1.34,
+   "depth_ms": 22.897,
+   "fit_rms_ms": 11.938,
+   "gain": 0.6811,
+   "level_db": -6.32,
+   "leak_db": -85.8,
+   "fb": 0.476,
+   "d_min": 0.0,
+   "d_max": 50.102
+  }
+ },
+ "FLANGER3": {
+  "sc": {
+   "delay_ms": 36.377,
+   "lfo_hz": 1.89,
+   "depth_ms": 21.613,
+   "fit_rms_ms": 19.802,
+   "gain": 1.1596,
+   "level_db": -1.13,
+   "leak_db": -82.6,
+   "fb": 0.422,
+   "d_min": 0.0,
+   "d_max": 74.682
+  }
+ },
+ "SYMPHONIC": {
+  "sc": {
+   "delay_ms": 10.375,
+   "lfo_hz": 0.98,
+   "depth_ms": 1.253,
+   "fit_rms_ms": 0.076,
+   "gain": 2.6167,
+   "level_db": 0.95,
+   "leak_db": -60.9,
+   "fb": 0.573,
+   "d_min": 9.599,
+   "d_max": 11.135
+  }
+ },
+ "PHASER1": {
+  "sc": {
+   "delay_ms": 8.802,
+   "lfo_hz": 0.37,
+   "depth_ms": 2.034,
+   "fit_rms_ms": 0.093,
+   "gain": 2.4626,
+   "level_db": 0.7,
+   "leak_db": -58.3,
+   "fb": 0.623,
+   "d_min": 7.582,
+   "d_max": 9.989
+  }
+ },
+ "ENS DETUNE": {
+  "sc": {
+   "delay_ms": 21.981,
+   "lfo_hz": 0.36,
+   "depth_ms": 1.519,
+   "fit_rms_ms": 0.077,
+   "gain": 1.6611,
+   "level_db": -3.3,
+   "leak_db": -75.7,
+   "fb": 0.038,
+   "d_min": 21.042,
+   "d_max": 22.905
+  }
+ }
+}

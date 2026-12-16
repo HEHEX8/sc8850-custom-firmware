@@ -1,0 +1,49 @@
+# Heavy or machine-specific data stays out of git: ROM-derived audio, recordings, SoundFonts, builds,
+# the emulator checkout and build, the Python venv. Tracked under local/: the analysis results, the
+# definition tables, the ROM maps, the README files and the xptrace driver sources.
+local/*
+!local/README.md
+!local/definitions/
+!local/analysis/
+!local/xptrace/
+!local/upstream/
+local/xptrace/*.raw
+local/xptrace/*.trace
+!local/rom/
+local/rom/*
+!local/rom/8850map.json
+!local/rom/kits.json
+!local/rom/README.md
+!local/builds/
+local/builds/*
+!local/builds/README.md
+!local/builds/build*/
+local/builds/build*/*
+!local/builds/build*/README.md
+!local/builds/xgdata/
+local/builds/xgdata/*
+!local/builds/xgdata/README.md
+!local/builds/generic/
+local/builds/generic/*
+!local/builds/generic/README.md
+!local/builds/generic/g*/
+local/builds/generic/g*/*
+!local/builds/generic/g*/*.md
+!local/builds/romdump/
+local/builds/romdump/*
+!local/builds/romdump/README.md
+!local/songs/
+local/songs/*
+!local/songs/README.md
+__pycache__/
+*.pyc
+.DS_Store
+tools/dsp/liblspsim.dylib
+local/analysis/panel_tour/work/
+local/analysis/**/work/
+# 作業の一時置き場 (2026-12-16 に中身を退避した)
+work/
+# 録音・中間の配列・組んだ実行ファイルは重いので git に入れない (2026-12-16)
+local/analysis/**/*.wav
+local/analysis/**/*.npy
+local/xptrace/*_bin

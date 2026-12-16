@@ -1,0 +1,12 @@
+probes 70, answered 1; latency ms: median 1.9, 90% 1.9, 99% 1.9, max 1.9
+SERV passes 150: interval ms median 10.0, 90% 10.0, max 12.1
+  probe at   34.50 s:    nan ms
+  probe at   37.50 s:    nan ms
+  probe at   38.50 s:    nan ms
+  probe at   39.50 s:    nan ms
+  probe at   40.50 s:    nan ms
+  probe at   41.50 s:    nan ms
+  probe at   42.50 s:    nan ms
+  probe at   43.50 s:    nan ms
+  probe at   44.50 s:    nan ms
+  probe at   45.50 s:    nan ms

@@ -1,0 +1,1994 @@
+diff --git a/source/axel/osTIrusJucePlugin/skins/TrancyTI/background.png b/source/axel/osTIrusJucePlugin/skins/TrancyTI/background.png
+deleted file mode 100644
+index c0a3f5a..0000000
+Binary files a/source/axel/osTIrusJucePlugin/skins/TrancyTI/background.png and /dev/null differ
+diff --git a/source/axel/osTIrusJucePlugin/skins/TrancyTI/demo/background.png b/source/axel/osTIrusJucePlugin/skins/TrancyTI/demo/background.png
+deleted file mode 100644
+index ec22139..0000000
+Binary files a/source/axel/osTIrusJucePlugin/skins/TrancyTI/demo/background.png and /dev/null differ
+diff --git a/source/axel/osTIrusJucePlugin/skins/TrancyTI/demo/background.psd b/source/axel/osTIrusJucePlugin/skins/TrancyTI/demo/background.psd
+deleted file mode 100644
+index a62e9eb..0000000
+Binary files a/source/axel/osTIrusJucePlugin/skins/TrancyTI/demo/background.psd and /dev/null differ
+diff --git a/source/axel/osTIrusJucePlugin/skins/TrancyTI/demo/background_donators.psd b/source/axel/osTIrusJucePlugin/skins/TrancyTI/demo/background_donators.psd
+deleted file mode 100644
+index 01bf36c..0000000
+Binary files a/source/axel/osTIrusJucePlugin/skins/TrancyTI/demo/background_donators.psd and /dev/null differ
+diff --git a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_big_ring.png b/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_big_ring.png
+deleted file mode 100644
+index 195515f..0000000
+Binary files a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_big_ring.png and /dev/null differ
+diff --git a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_big_ring_page0.png b/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_big_ring_page0.png
+deleted file mode 100644
+index f992292..0000000
+Binary files a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_big_ring_page0.png and /dev/null differ
+diff --git a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_big_ring_page1.png b/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_big_ring_page1.png
+deleted file mode 100644
+index 78edf1a..0000000
+Binary files a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_big_ring_page1.png and /dev/null differ
+diff --git a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_mid.png b/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_mid.png
+deleted file mode 100644
+index 36f2113..0000000
+Binary files a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_mid.png and /dev/null differ
+diff --git a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_mid_page0.png b/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_mid_page0.png
+deleted file mode 100644
+index 6a0e4a8..0000000
+Binary files a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_mid_page0.png and /dev/null differ
+diff --git a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_small_ring.png b/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_small_ring.png
+deleted file mode 100644
+index 7333bcd..0000000
+Binary files a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_small_ring.png and /dev/null differ
+diff --git a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_small_ring_page0.png b/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_small_ring_page0.png
+deleted file mode 100644
+index 0fb644a..0000000
+Binary files a/source/axel/osTIrusJucePlugin/skins/TrancyTI/knob_small_ring_page0.png and /dev/null differ
+diff --git a/source/axel/osTIrusJucePlugin/skins/TrancyTI/panel_1_easy_edit.png b/source/axel/osTIrusJucePlugin/skins/TrancyTI/panel_1_easy_edit.png
+deleted file mode 100644
+index a8328ef..0000000
+Binary files a/source/axel/osTIrusJucePlugin/skins/TrancyTI/panel_1_easy_edit.png and /dev/null differ
+diff --git a/source/axel/osTIrusJucePlugin/skins/TrancyTI/panel_4_filter.png b/source/axel/osTIrusJucePlugin/skins/TrancyTI/panel_4_filter.png
+deleted file mode 100644
+index 984d53d..0000000
+Binary files a/source/axel/osTIrusJucePlugin/skins/TrancyTI/panel_4_filter.png and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/assets2/knobs/knob_1_128.png b/source/axel/osirusJucePlugin/assets2/knobs/knob_1_128.png
+deleted file mode 100644
+index e4fb285..0000000
+Binary files a/source/axel/osirusJucePlugin/assets2/knobs/knob_1_128.png and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/assets2/main_background.png b/source/axel/osirusJucePlugin/assets2/main_background.png
+deleted file mode 100644
+index 8843570..0000000
+Binary files a/source/axel/osirusJucePlugin/assets2/main_background.png and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/assets2/main_background_marker_points.png b/source/axel/osirusJucePlugin/assets2/main_background_marker_points.png
+deleted file mode 100644
+index 1bdc8e4..0000000
+Binary files a/source/axel/osirusJucePlugin/assets2/main_background_marker_points.png and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/skins/Galaxpel/arp_page_midiPorts.png b/source/axel/osirusJucePlugin/skins/Galaxpel/arp_page_midiPorts.png
+deleted file mode 100644
+index f91a315..0000000
+Binary files a/source/axel/osirusJucePlugin/skins/Galaxpel/arp_page_midiPorts.png and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/skins/Galaxpel/arp_page_midiPorts.psd b/source/axel/osirusJucePlugin/skins/Galaxpel/arp_page_midiPorts.psd
+deleted file mode 100644
+index bda4721..0000000
+Binary files a/source/axel/osirusJucePlugin/skins/Galaxpel/arp_page_midiPorts.psd and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/skins/Galaxpel/fx_page_reverbOverlay.psd b/source/axel/osirusJucePlugin/skins/Galaxpel/fx_page_reverbOverlay.psd
+deleted file mode 100644
+index fa50a6e..0000000
+Binary files a/source/axel/osirusJucePlugin/skins/Galaxpel/fx_page_reverbOverlay.psd and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/skins/Galaxpel/knob_2-104x104.png b/source/axel/osirusJucePlugin/skins/Galaxpel/knob_2-104x104.png
+deleted file mode 100644
+index d6a8f55..0000000
+Binary files a/source/axel/osirusJucePlugin/skins/Galaxpel/knob_2-104x104.png and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/skins/Galaxpel/knob_2-104x104_page0.png b/source/axel/osirusJucePlugin/skins/Galaxpel/knob_2-104x104_page0.png
+deleted file mode 100644
+index 1ca11dc..0000000
+Binary files a/source/axel/osirusJucePlugin/skins/Galaxpel/knob_2-104x104_page0.png and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/skins/Galaxpel/main_bg.psd b/source/axel/osirusJucePlugin/skins/Galaxpel/main_bg.psd
+deleted file mode 100644
+index e3f6f3b..0000000
+Binary files a/source/axel/osirusJucePlugin/skins/Galaxpel/main_bg.psd and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/skins/Hoverland/GenPol_140x140_x2.png b/source/axel/osirusJucePlugin/skins/Hoverland/GenPol_140x140_x2.png
+deleted file mode 100644
+index c1890ec..0000000
+Binary files a/source/axel/osirusJucePlugin/skins/Hoverland/GenPol_140x140_x2.png and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/skins/Hoverland/GenRed_140x140_x2.png b/source/axel/osirusJucePlugin/skins/Hoverland/GenRed_140x140_x2.png
+deleted file mode 100644
+index 410d97c..0000000
+Binary files a/source/axel/osirusJucePlugin/skins/Hoverland/GenRed_140x140_x2.png and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/skins/Hoverland/Gen_140x140_x2.png b/source/axel/osirusJucePlugin/skins/Hoverland/Gen_140x140_x2.png
+deleted file mode 100644
+index c904a5b..0000000
+Binary files a/source/axel/osirusJucePlugin/skins/Hoverland/Gen_140x140_x2.png and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/skins/Trancy/knob_1_128.png b/source/axel/osirusJucePlugin/skins/Trancy/knob_1_128.png
+deleted file mode 100644
+index e4fb285..0000000
+Binary files a/source/axel/osirusJucePlugin/skins/Trancy/knob_1_128.png and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/skins/Trancy/knob_1_128_page0.png b/source/axel/osirusJucePlugin/skins/Trancy/knob_1_128_page0.png
+deleted file mode 100644
+index 1594ab7..0000000
+Binary files a/source/axel/osirusJucePlugin/skins/Trancy/knob_1_128_page0.png and /dev/null differ
+diff --git a/source/axel/osirusJucePlugin/skins/Trancy/main_background.png b/source/axel/osirusJucePlugin/skins/Trancy/main_background.png
+deleted file mode 100644
+index 8843570..0000000
+Binary files a/source/axel/osirusJucePlugin/skins/Trancy/main_background.png and /dev/null differ
+diff --git a/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/knob_big.png b/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/knob_big.png
+deleted file mode 100644
+index 17479a5..0000000
+Binary files a/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/knob_big.png and /dev/null differ
+diff --git a/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/knob_big_page0.png b/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/knob_big_page0.png
+deleted file mode 100644
+index 4d10039..0000000
+Binary files a/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/knob_big_page0.png and /dev/null differ
+diff --git a/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/panel_1_main.png b/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/panel_1_main.png
+deleted file mode 100644
+index 51ef94c..0000000
+Binary files a/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/panel_1_main.png and /dev/null differ
+diff --git a/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/panel_2_browser.png b/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/panel_2_browser.png
+deleted file mode 100644
+index 79ebc65..0000000
+Binary files a/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/panel_2_browser.png and /dev/null differ
+diff --git a/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/panel_3_perf.png b/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/panel_3_perf.png
+deleted file mode 100644
+index ec06a18..0000000
+Binary files a/source/claudia/n2x/n2xJucePlugin/skins/n2xTrancy/panel_3_perf.png and /dev/null differ
+diff --git a/source/cpu/common/core.hpp b/source/cpu/common/core.hpp
+index 83ba7fc..8b87b8f 100644
+--- a/source/cpu/common/core.hpp
++++ b/source/cpu/common/core.hpp
+@@ -56,6 +56,8 @@ class SliceCore : public CodeSink, public Clock {
+   // At an instruction boundary: the bus was used by another master for
+   // `states`; the CPU waited.
+   void stall(u64 states) { total_states_ += states; }
++  // local: analysis firmware calls run outside machine time; put the clock back afterwards
++  void rewind_states(u64 t) { total_states_ = t; }
+ 
+   bool pending() const { return pending_ != 0; }
+   // A slice is running: a call arriving now comes from an instruction in flight.
+diff --git a/source/cpu/sh2/bsc.cpp b/source/cpu/sh2/bsc.cpp
+index 7907c70..5b32840 100644
+--- a/source/cpu/sh2/bsc.cpp
++++ b/source/cpu/sh2/bsc.cpp
+@@ -60,6 +60,12 @@ unsigned Bsc::cs_width(unsigned area) const {
+   return ((bcr1_ >> area) & 1) ? 16 : 8;
+ }
+ 
++// local (calibrated timing): the refresh interval in states for the CPU's DRAM page model (cpu.hpp dram_page).
++void Bsc::publish_refresh_period() {
++  const unsigned shift = refresh_clock_shift();
++  bus_.set_refresh_period((rtcsr_ & kRfsh) && shift ? u32(rtcor_ + 1) << shift : 0);
++}
++
+ void Bsc::install_classes() {
+   for (unsigned area = 0; area < 4; ++area) {
+     AccessClass k;
+@@ -75,6 +81,13 @@ void Bsc::install_classes() {
+     // selected width cannot vary within a class; A3SZ is used.
+     if (area == 3 && multiplex_io()) wait += kMuxIoAddressCycles;
+     k.wait = u8(std::min(wait, 255u));
++    if (g_calibratedTiming) {
++      // local (SC-8850 hardware, round 74): the CS assert extension (BCR2 SW) and the idle cycle (BCR2 CW) as one
++      // state each per bus cycle (a long on a 16-bit area pays them twice), the board's external WAIT states
++      // (set_external_wait), and one more state per 4-byte fetch line on a 16-bit area (CS0 code: 7 states a line).
++      k.wait = u8(std::min<unsigned>(k.wait + ((bcr2_ >> area) & 1) + ((bcr2_ >> (4 + area)) & 1) + external_wait_[area], 255u));
++      k.fetch_extra = k.width == 16 ? 1 : 0;
++    }
+     k.external = true;
+     k.cacheable = true;
+     bus_.set_class(Bus::kClsCs0 + area, k);
+@@ -90,6 +103,12 @@ void Bsc::install_classes() {
+     k.base = kOrdinaryBase;
+     const unsigned wait = kDramOverhead + ((dcr_ & kTpc) ? 1 : 0) + ((dcr_ & kRcd) ? 1 : 0) + dram_read_wait();
+     k.wait = u8(std::min(wait, 255u));
++    if (g_calibratedTiming) {
++      // local (SC-8850 hardware, round 74): with DCR.BE the second half of a long access on the 16-bit DRAM is a burst
++      // cycle, one state shorter; code fetched from DRAM costs as from CS0 (7 states a line).
++      k.burst_save = (dcr_ & kBe) ? 1 : 0;
++      k.fetch_extra = k.width == 16 ? 1 : 0;
++    }
+     k.external = true;
+     k.cacheable = true;
+     bus_.set_class(Bus::kClsDram, k);
+@@ -180,7 +199,8 @@ void Bsc::write_reg(u32 reg, u16 v) {
+       install_classes();
+       break;
+     case kBcr2:
+-      bcr2_ = v;  // idle / CS extension settings: stored, not charged (see install_classes)
++      bcr2_ = v;  // idle / CS extension settings: charged only with g_calibratedTiming (see install_classes)
++      install_classes();
+       break;
+     case kWcr1:
+       wcr1_ = v;
+@@ -205,6 +225,7 @@ void Bsc::write_reg(u32 reg, u16 v) {
+       if (refresh_clock_shift() != old_shift && refresh_clock_shift() != 0) tick_ = tick_of(now_);
+       update_requests();
+       reschedule();
++      publish_refresh_period();
+       break;
+     }
+     case kRtcnt:
+@@ -216,6 +237,7 @@ void Bsc::write_reg(u32 reg, u16 v) {
+       sync(clock_.now());
+       rtcor_ = u8(v);
+       reschedule();
++      publish_refresh_period();
+       break;
+     default: break;
+   }
+diff --git a/source/cpu/sh2/bsc.hpp b/source/cpu/sh2/bsc.hpp
+index 9ee8993..0fa69c6 100644
+--- a/source/cpu/sh2/bsc.hpp
++++ b/source/cpu/sh2/bsc.hpp
+@@ -130,6 +130,12 @@ class Bsc final : public Device {
+   u16 read_reg(u32 reg);           // raw 16-bit value, no side effects
+   void write_reg(u32 reg, u16 v);  // full 16-bit write with side effects
+   void install_classes();
++ public:
++  // local (calibrated timing): WAIT-pin states a device on CS0-CS3 adds to every bus cycle (measured on the board).
++  void set_external_wait(unsigned area, unsigned states) { external_wait_[area & 3] = u8(states); install_classes(); }
++ private:
++  u8 external_wait_[4] = {};
++  void publish_refresh_period();
+   u64 tick_of(u64 t) const { return t >> refresh_clock_shift(); }
+   void sync(u64 now);
+   void update_requests();
+diff --git a/source/cpu/sh2/bus.hpp b/source/cpu/sh2/bus.hpp
+index 59a26ef..0b92215 100644
+--- a/source/cpu/sh2/bus.hpp
++++ b/source/cpu/sh2/bus.hpp
+@@ -28,6 +28,18 @@
+ 
+ namespace sh2 {
+ 
++// Analysis hook (local): called with every data read address while set.
++inline void (*g_readTrace)(u32) = nullptr;
++// Analysis hook (local): called with the address of every instruction word decoded into a cell.
++inline void (*g_codeTrace)(u32) = nullptr;
++// Analysis (local): the cell being executed, and the PC of the instruction making the traced read.
++inline const void* g_curCell = nullptr;
++inline u32 g_readPc = 0;
++// Analysis hook (local): data writes (address with width in bits 28-29, value, writing PC).
++inline void (*g_writeTrace)(u32, u32, u32, u32) = nullptr;   // addr|width, value, pc, pr
++inline void (*g_excTrace)(u32, u32) = nullptr;   // local: CPU error exception / reset (vector, pc)
++
++
+ using Device = emu::Device;
+ using CodeSink = emu::CodeSink;
+ 
+@@ -121,6 +133,9 @@ class Bus {
+   bool external(u8 attr) const { return (external_mask_ >> (attr & kClassMask)) & 1; }
+   bool cacheable(u8 attr) const { return (cacheable_mask_ >> (attr & kClassMask)) & 1; }
+   void set_code_sink(CodeSink* s) { sink_ = s; }
++  // local (calibrated timing): states between DRAM refresh requests (0 = refresh off), set by the BSC.
++  u32 refresh_period() const { return refresh_period_; }
++  void set_refresh_period(u32 p) { refresh_period_ = p; }
+ 
+   // Copy an image into memory regardless of the line kind (ROM loading).
+   void load(u32 base, const u8* data, size_t n) {
+@@ -157,6 +172,7 @@ class Bus {
+ 
+   // ---- access -----------------------------------------------------------------
+   u8 read8(u32 a) {
++    if (g_readTrace) g_readTrace(a);
+     u32 off;
+     if (!translate(a, off)) return 0xFF;
+     const u8 at = attr_[off >> kLineShift];
+@@ -164,6 +180,7 @@ class Bus {
+     return mem_[off];
+   }
+   u16 read16(u32 a) {
++    if (g_readTrace) g_readTrace(a | (1u << 28));
+     u32 off;
+     if (!translate(a, off)) return 0xFFFF;
+     const u8 at = attr_[off >> kLineShift];
+@@ -171,6 +188,7 @@ class Bus {
+     return be16(&mem_[off]);
+   }
+   u32 read32(u32 a) {
++    if (g_readTrace) g_readTrace(a | (2u << 28));
+     u32 off;
+     if (!translate(a, off)) return 0xFFFFFFFFu;
+     const u8 at = attr_[off >> kLineShift];
+@@ -288,7 +306,7 @@ class Bus {
+       const u32 cyc = k.cycles(1u << lg);
+       penalty_[i][lg] = u16(cyc > 1 ? cyc - 1 : 0);
+     }
+-    const u32 fill = k.cycles(4);
++    const u32 fill = k.fetch_cycles();
+     fetch_fill_[i] = u16(fill);
+     fetch_static_[i] = u16(fill > 2 ? fill - 2 : 0);
+     const u16 bit = u16(1u << i);
+@@ -305,6 +323,7 @@ class Bus {
+   u16 fetch_fill_[16] = {}, fetch_static_[16] = {};
+   u16 external_mask_ = 0, cacheable_mask_ = 0;
+   CodeSink* sink_ = nullptr;
++  u32 refresh_period_ = 0;
+ };
+ 
+ }  // namespace sh2
+diff --git a/source/cpu/sh2/cpu.cpp b/source/cpu/sh2/cpu.cpp
+index 312c32b..78fc7aa 100644
+--- a/source/cpu/sh2/cpu.cpp
++++ b/source/cpu/sh2/cpu.cpp
+@@ -12,6 +12,7 @@ Cpu::Cpu(Bus& bus, const ChipConfig& cfg)
+ Cpu::~Cpu() { bus_.set_code_sink(nullptr); }
+ 
+ void Cpu::reset() {
++  if (g_excTrace) g_excTrace(0, regs_.pc);
+   regs_ = Regs{};
+   regs_.sr = kIMask;  // I3-I0 = 1111, everything else 0
+   regs_.vbr = 0;
+@@ -91,6 +92,7 @@ size_t Cpu::cache_pages_allocated() const {
+ 
+ void Cpu::enter_exception(u8 vector, u32 push_pc, int new_mask) {
+   ++exc_count_;
++  if (g_excTrace && vector != kVecNmi && vector < 64 && (vector < 64 && (vector <= 10 || vector >= 32))) g_excTrace(vector, push_pc);
+   push32(regs_.sr);
+   push32(push_pc);
+   if (new_mask >= 0) regs_.sr = (regs_.sr & ~kIMask) | (u32(new_mask) << kIShift);
+@@ -154,6 +156,7 @@ u64 Cpu::run_slice(s32 slice) {
+     // A slice ends at the first instruction boundary at or after its target
+     // (budget <= 0), so an event due exactly on a boundary runs there.
+     do {
++      g_curCell = ip;
+       ip = ip->fn(*this, ip);
+     } while (budget_ > 0);
+     regs_.pc = pc_of(ip);
+diff --git a/source/cpu/sh2/cpu.hpp b/source/cpu/sh2/cpu.hpp
+index b692a63..12a2ec7 100644
+--- a/source/cpu/sh2/cpu.hpp
++++ b/source/cpu/sh2/cpu.hpp
+@@ -105,6 +105,7 @@ class Cpu final : public emu::SliceCore {
+   const Regs& regs() const { return regs_; }
+   Bus& bus() { return bus_; }
+   bool sleeping() const { return sleeping_; }
++  void set_sleeping(bool s) { sleeping_ = s; }	// local: analysis firmware calls
+   // The interrupt the INTC currently presents (level 0 = none) and its vector.
+   u8 irq_level() const { return irq_level_; }
+   u8 irq_vector() const { return irq_vector_; }
+@@ -137,56 +138,96 @@ class Cpu final : public emu::SliceCore {
+   // --- data access: alignment check, access penalty, slow path ---------------
+   u32 read8(u32 a) {
+     a &= addr_mask_;
++    if (g_readTrace) { g_readPc = g_curCell ? pc_of(static_cast<const Cell*>(g_curCell)) : 0; g_readTrace(a); }
+     u32 off;
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return 0xFF;
+     const u8 at = bus_.attr_off(off);
+-    budget_ -= s32(bus_.penalty(at, 0));
++    budget_ -= s32(bus_.penalty(at, 0)) + contend() + dram_page(at, a);
+     return (at & Bus::kRdSlow) ? bus_.slow_read8(a, off) : bus_.mem()[off];
+   }
+   u32 read16(u32 a) {
+     a &= addr_mask_;
++    if (g_readTrace) { g_readPc = g_curCell ? pc_of(static_cast<const Cell*>(g_curCell)) : 0; g_readTrace(a | (1u << 28)); }
+     if (EMU_UNLIKELY(a & 1)) { raise(kPendAddrErr); a &= ~1u; }
+     u32 off;
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return 0xFFFF;
+     const u8 at = bus_.attr_off(off);
+-    budget_ -= s32(bus_.penalty(at, 1));
++    budget_ -= s32(bus_.penalty(at, 1)) + contend() + dram_page(at, a);
+     return (at & Bus::kRdSlow) ? bus_.slow_read16(a, off) : Bus::be16(bus_.mem() + off);
+   }
+   u32 read32(u32 a) {
+     a &= addr_mask_;
++    if (g_readTrace) { g_readPc = g_curCell ? pc_of(static_cast<const Cell*>(g_curCell)) : 0; g_readTrace(a | (2u << 28)); }
+     if (EMU_UNLIKELY(a & 3)) { raise(kPendAddrErr); a &= ~3u; }
+     u32 off;
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return 0xFFFFFFFFu;
+     const u8 at = bus_.attr_off(off);
+-    budget_ -= s32(bus_.penalty(at, 2));
++    budget_ -= s32(bus_.penalty(at, 2)) + contend() + dram_page(at, a);
+     return (at & Bus::kRdSlow) ? bus_.slow_read32(a, off) : Bus::be32(bus_.mem() + off);
+   }
+   void write8(u32 a, u32 v) {
+     a &= addr_mask_;
++    if (g_writeTrace) g_writeTrace(a, v, g_curCell ? pc_of(static_cast<const Cell*>(g_curCell)) : 0, regs_.pr);
+     u32 off;
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return;
+     const u8 at = bus_.attr_off(off);
+-    budget_ -= s32(bus_.penalty(at, 0));
++    budget_ -= s32(bus_.penalty(at, 0)) + contend() + dram_page(at, a);
+     if (EMU_UNLIKELY(at & Bus::kWrSlow)) bus_.slow_write8(a, off, u8(v)); else bus_.mem()[off] = u8(v);
+   }
+   void write16(u32 a, u32 v) {
+     a &= addr_mask_;
++    if (g_writeTrace) g_writeTrace(a | (1u << 28), v, g_curCell ? pc_of(static_cast<const Cell*>(g_curCell)) : 0, regs_.pr);
+     if (EMU_UNLIKELY(a & 1)) { raise(kPendAddrErr); a &= ~1u; }
+     u32 off;
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return;
+     const u8 at = bus_.attr_off(off);
+-    budget_ -= s32(bus_.penalty(at, 1));
++    budget_ -= s32(bus_.penalty(at, 1)) + contend() + dram_page(at, a);
+     if (EMU_UNLIKELY(at & Bus::kWrSlow)) bus_.slow_write16(a, off, u16(v)); else Bus::put_be16(bus_.mem() + off, u16(v));
+   }
+   void write32(u32 a, u32 v) {
+     a &= addr_mask_;
++    if (g_writeTrace) g_writeTrace(a | (2u << 28), v, g_curCell ? pc_of(static_cast<const Cell*>(g_curCell)) : 0, regs_.pr);
+     if (EMU_UNLIKELY(a & 3)) { raise(kPendAddrErr); a &= ~3u; }
+     u32 off;
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return;
+     const u8 at = bus_.attr_off(off);
+-    budget_ -= s32(bus_.penalty(at, 2));
++    budget_ -= s32(bus_.penalty(at, 2)) + contend() + dram_page(at, a);
+     if (EMU_UNLIKELY(at & Bus::kWrSlow)) bus_.slow_write32(a, off, v); else Bus::put_be32(bus_.mem() + off, v);
+   }
++  // local (calibrated timing): a data access holds up the instruction fetch for one state every other time (the
++  // hardware's 8-access loops average +0.5 state an access, internal or external).
++  s32 contend() {
++    if (!g_calibratedTiming) return 0;
++    contend_ ^= 1;
++    return s32(contend_);
++  }
++  // local (calibrated timing): the DRAM keeps its row (512 bytes) open between data accesses: an access to another
++  // row than the last data access pays one state, and the first access after a refresh (every refresh_period
++  // states) pays the refresh plus the reopened row (3 states). Hardware, round 74.
++  s32 dram_page(u8 at, u32 a) {
++    if (!g_calibratedTiming || (at & Bus::kClassMask) != Bus::kClsDram) return 0;
++    s32 extra = 0;
++    if (const u32 per = bus_.refresh_period()) {
++      const u64 epoch = total_states() / per;
++      if (epoch != refresh_epoch_) {
++        refresh_epoch_ = epoch;
++        last_row_ = ~0u;
++        extra += 2;
++      }
++    }
++    const u32 row = a >> 9;
++    if (row != last_row_) {
++      last_row_ = row;
++      extra += 1;
++    }
++    return extra;
++  }
++  // local (calibrated timing): a taken branch or exception throws away the line already being prefetched.
++  s32 taken_waste(const Cell* c) const {
++    if (!g_calibratedTiming || !c) return 0;
++    const u8 cls = u8(c->flags & Bus::kClassMask);
++    return bus_.external(cls) ? s32(bus_.fetch_static(cls)) : 0;
++  }
+   void push32(u32 v) { regs_.r[15] -= 4; write32(regs_.r[15], v); }
+   u32 pop32() { const u32 v = read32(regs_.r[15]); regs_.r[15] += 4; return v; }
+ 
+@@ -277,6 +318,9 @@ class Cpu final : public emu::SliceCore {
+   Handler branch_finish_ = nullptr;
+   u32 branch_target_ = 0, branch_sr_ = 0;
+   u8 branch_fetch_ = 0;
++  u8 contend_ = 0;
++  u32 last_row_ = ~0u;
++  u64 refresh_epoch_ = 0;
+ 
+   // instruction cache model (section 7)
+   u8 ccr_ = 0;
+diff --git a/source/cpu/sh2/exec.cpp b/source/cpu/sh2/exec.cpp
+index 6dab141..b164152 100644
+--- a/source/cpu/sh2/exec.cpp
++++ b/source/cpu/sh2/exec.cpp
+@@ -17,8 +17,8 @@ namespace sh2 {
+ 
+ // Whether handlers chain by tail call is a property of the host: common/host.hpp.
+ #if EMU_HAS_MUSTTAIL
+-#define SH2_CHAIN(nx) [[clang::musttail]] return (nx)->fn(cpu, (nx))
+-#define SH2_CHAIN_TO(handler, cell) [[clang::musttail]] return (handler)(cpu, (cell))
++#define SH2_CHAIN(nx) { g_curCell = (nx); [[clang::musttail]] return (nx)->fn(cpu, (nx)); }
++#define SH2_CHAIN_TO(handler, cell) { g_curCell = (cell); [[clang::musttail]] return (handler)(cpu, (cell)); }
+ #else
+ #define SH2_CHAIN(nx) return (nx)
+ #define SH2_CHAIN_TO(handler, cell) return (handler)(cpu, (cell))
+@@ -40,9 +40,12 @@ namespace sh2 {
+     }                                                          \
+   } while (0)
+ // Finish a taken branch / exception: continue at `target`.
+-#define SH2_JUMP(target, states)                               \
++#define SH2_JUMP(target, states) SH2_JUMP_W(target, states, cpu.taken_waste(c))
++// Delayed branches: the slot already used the prefetched line, nothing is thrown away (hardware, round 74).
++#define SH2_JUMP_DELAYED(target, states) SH2_JUMP_W(target, states, 0)
++#define SH2_JUMP_W(target, states, waste)                      \
+   do {                                                         \
+-    cpu.budget_ -= s32(states) + fetch;                        \
++    cpu.budget_ -= s32(states) + fetch + (waste);              \
+     ++cpu.insn_count_;                                         \
+     const Cell* nx_ = (target);                                \
+     if (EMU_UNLIKELY(cpu.budget_ <= 0)) return nx_;            \
+@@ -64,19 +67,19 @@ struct ExecImpl {
+   // slot may overwrite the registers the branch used), the slot chains to the
+   // completion, which charges the branch and continues at the target.
+   template <unsigned kStates>
+-  static const Cell* finish_direct(Cpu& cpu, const Cell*) {
++  static const Cell* finish_direct(Cpu& cpu, const Cell* c) {
+     const u8 fetch = cpu.branch_fetch_;
+-    SH2_JUMP(cpu.branch_cell_, kStates);
++    SH2_JUMP_DELAYED(cpu.branch_cell_, kStates);
+   }
+   template <unsigned kStates>
+-  static const Cell* finish_indirect(Cpu& cpu, const Cell*) {
++  static const Cell* finish_indirect(Cpu& cpu, const Cell* c) {
+     const u8 fetch = cpu.branch_fetch_;
+-    SH2_JUMP(cpu.branch_to(cpu.branch_target_), kStates);
++    SH2_JUMP_DELAYED(cpu.branch_to(cpu.branch_target_), kStates);
+   }
+-  static const Cell* finish_rte(Cpu& cpu, const Cell*) {
++  static const Cell* finish_rte(Cpu& cpu, const Cell* c) {
+     const u8 fetch = cpu.branch_fetch_;
+     cpu.set_sr(cpu.branch_sr_);
+-    SH2_JUMP(cpu.branch_to(cpu.branch_target_), 4);
++    SH2_JUMP_DELAYED(cpu.branch_to(cpu.branch_target_), 4);
+   }
+   // PC-relative target of the branch at `pc` (imm is a cell delta once the
+   // fill resolved the target inside the page).
+@@ -95,6 +98,7 @@ struct ExecImpl {
+     if (c->flags & kFlagDirect) {
+       if (EMU_UNLIKELY(c->flags & kFlagTargetLine)) cpu.fetch_line_at(pc + u32(c->imm) * 2);
+       cpu.branch_cell_ = c + c->imm;
++      cpu.branch_target_ = pc + u32(c->imm) * 2;   // for a PC-relative load in the slot
+       cpu.branch_finish_ = &finish_direct<2>;
+     } else {
+       cpu.branch_target_ = pc + 4 + u32(c->imm);
+@@ -107,6 +111,7 @@ struct ExecImpl {
+       cpu.branch_finish_ = &finish_indirect<1>;
+     } else {
+       cpu.branch_cell_ = c + 2;
++      cpu.branch_target_ = pc + 4;
+       cpu.branch_finish_ = &finish_direct<1>;
+     }
+   }
+@@ -192,9 +197,14 @@ struct ExecImpl {
+     }
+ 
+     // ---- data transfer --------------------------------------------------------
++    // The PC a PC-relative load / MOVA sees: its own address + 4, but in a delay slot the branch
++    // destination + 2 (SH-1/SH-2 programming manual, MOV immediate: "If this instruction is placed
++    // immediately after a delayed branch instruction, the PC must point to an address specified by
++    // (the starting address of the branch destination) + 2").
++    [[maybe_unused]] const u32 pcrel = kSlot ? cpu.branch_target_ + 2 : pc + 4;
+     if constexpr (O == Op::MovI) { r[n] = uimm; SH2_END(1); }
+-    else if constexpr (O == Op::MovwPc) { r[n] = sx16(cpu.read16(pc + 4 + uimm)); SH2_END(1); }
+-    else if constexpr (O == Op::MovlPc) { r[n] = cpu.read32(((pc + 4) & ~3u) + uimm); SH2_END(1); }
++    else if constexpr (O == Op::MovwPc) { r[n] = sx16(cpu.read16(pcrel + uimm)); SH2_END(1); }
++    else if constexpr (O == Op::MovlPc) { r[n] = cpu.read32((pcrel & ~3u) + uimm); SH2_END(1); }
+     else if constexpr (O == Op::MovR) { r[n] = r[m]; SH2_END(1); }
+     else if constexpr (O == Op::MovbS) { cpu.write8(r[n], r[m]); SH2_END(1); }
+     else if constexpr (O == Op::MovwS) { cpu.write16(r[n], r[m]); SH2_END(1); }
+@@ -226,7 +236,7 @@ struct ExecImpl {
+     else if constexpr (O == Op::MovbLG) { r[0] = sx8(cpu.read8(cpu.regs_.gbr + uimm)); SH2_END(1); }
+     else if constexpr (O == Op::MovwLG) { r[0] = sx16(cpu.read16(cpu.regs_.gbr + uimm)); SH2_END(1); }
+     else if constexpr (O == Op::MovlLG) { r[0] = cpu.read32(cpu.regs_.gbr + uimm); SH2_END(1); }
+-    else if constexpr (O == Op::Mova) { r[0] = ((pc + 4) & ~3u) + uimm; SH2_END(1); }
++    else if constexpr (O == Op::Mova) { r[0] = (pcrel & ~3u) + uimm; SH2_END(1); }
+     else if constexpr (O == Op::Movt) { r[n] = sr & kT; SH2_END(1); }
+     else if constexpr (O == Op::SwapB) { const u32 v = r[m]; r[n] = (v & 0xFFFF0000u) | ((v & 0xFF) << 8) | ((v >> 8) & 0xFF); SH2_END(1); }
+     else if constexpr (O == Op::SwapW) { const u32 v = r[m]; r[n] = (v << 16) | (v >> 16); SH2_END(1); }
+@@ -528,7 +538,12 @@ void Cpu::fill_cell(Cell* c, u32 pc) {
+     c->fn = &ExecImpl::fetch_error;
+     return;
+   }
+-  DecodedInsn d = decode(bus_.read16(pc));
++  if (g_codeTrace) g_codeTrace(pc);
++  auto* const rt = g_readTrace;
++  g_readTrace = nullptr;  // an instruction fetch is not a data read
++  const u16 iw = bus_.read16(pc);
++  g_readTrace = rt;
++  DecodedInsn d = decode(iw);
+   if (cfg_.sh1 && is_sh2_only(d.op)) d = DecodedInsn{};  // SH-1: the SH-2 additions are illegal codes
+   c->imm = d.imm;
+   c->n = d.n;
+diff --git a/source/cpu/sh2/types.hpp b/source/cpu/sh2/types.hpp
+index 38cfe33..63530f3 100644
+--- a/source/cpu/sh2/types.hpp
++++ b/source/cpu/sh2/types.hpp
+@@ -17,10 +17,20 @@ using emu::s64;
+ // table of these, indexed by the 4-bit class in every line's attribute byte,
+ // so the bus state controller can retime an area (wait states, bus width) by
+ // editing one entry instead of touching every line.
++// local (SC-8850 analysis): bus timing calibrated against the hardware (round 74, the BENCH command of the custom
++// firmware, SC8850_Analysis tools/firmware/sc8850_bench.py). Off by default; boards that measured it switch it on.
++// When on: AccessClass::extra / burst_save / fetch_extra are filled in by the BSC, every data access alternately pays
++// one state of contention with the instruction fetch, and a taken branch / exception pays the prefetched line it
++// throws away.
++inline bool g_calibratedTiming = false;
++
+ struct AccessClass {
+   u8 width = 32;        // data bus width in bits: 8, 16 or 32
+   u8 base = 1;          // states per bus cycle before wait states (peripheral registers: 2 or 3)
+   u8 wait = 0;          // software/hardware wait states per bus cycle
++  u8 extra = 0;         // calibrated: states added once per access (CS assert extension SW, idle cycle CW)
++  u8 burst_save = 0;    // calibrated: states saved on each bus cycle after the first of one access (DRAM burst, DCR.BE)
++  u8 fetch_extra = 0;   // calibrated: states added to a 4-byte instruction line fetch
+   bool external = false;  // fetched through the external bus (instruction fetch costs bus cycles)
+   bool cacheable = false; // CS / DRAM space: subject to the instruction cache
+ 
+@@ -30,7 +40,13 @@ struct AccessClass {
+   constexpr u32 cycles(unsigned bytes) const {
+     const unsigned per = width / 8;
+     const unsigned n = bytes > per ? bytes / per : 1;
+-    return n * u32(base + wait);
++    return n * u32(base + wait) + extra - (n - 1) * burst_save;
++  }
++  // States to fetch one 4-byte instruction line (no burst).
++  constexpr u32 fetch_cycles() const {
++    const unsigned per = width / 8;
++    const unsigned n = 4 > per ? 4 / per : 1;
++    return n * u32(base + wait) + extra + fetch_extra;
+   }
+ };
+ 
+diff --git a/source/ronaldo/88emu/88emuplayer/assets/cm32l_panel.png b/source/ronaldo/88emu/88emuplayer/assets/cm32l_panel.png
+deleted file mode 100644
+index 6c2bc0a..0000000
+Binary files a/source/ronaldo/88emu/88emuplayer/assets/cm32l_panel.png and /dev/null differ
+diff --git a/source/ronaldo/88emu/88emuplayer/assets/cm32p_panel.png b/source/ronaldo/88emu/88emuplayer/assets/cm32p_panel.png
+deleted file mode 100644
+index f611e86..0000000
+Binary files a/source/ronaldo/88emu/88emuplayer/assets/cm32p_panel.png and /dev/null differ
+diff --git a/source/ronaldo/88emu/88emuplayer/assets/cm64_panel.png b/source/ronaldo/88emu/88emuplayer/assets/cm64_panel.png
+deleted file mode 100644
+index 2e1d7db..0000000
+Binary files a/source/ronaldo/88emu/88emuplayer/assets/cm64_panel.png and /dev/null differ
+diff --git a/source/ronaldo/88emu/88emuplayer/assets/sc55_panel.png b/source/ronaldo/88emu/88emuplayer/assets/sc55_panel.png
+deleted file mode 100644
+index 9f548fa..0000000
+Binary files a/source/ronaldo/88emu/88emuplayer/assets/sc55_panel.png and /dev/null differ
+diff --git a/source/ronaldo/88emu/88emuplayer/assets/sc55mk2_panel.png b/source/ronaldo/88emu/88emuplayer/assets/sc55mk2_panel.png
+deleted file mode 100644
+index d894bc7..0000000
+Binary files a/source/ronaldo/88emu/88emuplayer/assets/sc55mk2_panel.png and /dev/null differ
+diff --git a/source/ronaldo/88emu/88emuplayer/assets/sc55pc_panel.png b/source/ronaldo/88emu/88emuplayer/assets/sc55pc_panel.png
+deleted file mode 100644
+index 7157e31..0000000
+Binary files a/source/ronaldo/88emu/88emuplayer/assets/sc55pc_panel.png and /dev/null differ
+diff --git a/source/ronaldo/88emu/88emuplayer/assets/sc8850_panel.png b/source/ronaldo/88emu/88emuplayer/assets/sc8850_panel.png
+deleted file mode 100644
+index edabd03..0000000
+Binary files a/source/ronaldo/88emu/88emuplayer/assets/sc8850_panel.png and /dev/null differ
+diff --git a/source/ronaldo/88emu/88emuplayer/assets/sc88_panel.png b/source/ronaldo/88emu/88emuplayer/assets/sc88_panel.png
+deleted file mode 100644
+index 257ec51..0000000
+Binary files a/source/ronaldo/88emu/88emuplayer/assets/sc88_panel.png and /dev/null differ
+diff --git a/source/ronaldo/88emu/88emuplayer/assets/sc88exp_panel.png b/source/ronaldo/88emu/88emuplayer/assets/sc88exp_panel.png
+deleted file mode 100644
+index 877cdef..0000000
+Binary files a/source/ronaldo/88emu/88emuplayer/assets/sc88exp_panel.png and /dev/null differ
+diff --git a/source/ronaldo/88emu/88emuplayer/assets/sc88pro_panel.png b/source/ronaldo/88emu/88emuplayer/assets/sc88pro_panel.png
+deleted file mode 100644
+index b64adc0..0000000
+Binary files a/source/ronaldo/88emu/88emuplayer/assets/sc88pro_panel.png and /dev/null differ
+diff --git a/source/ronaldo/88emu/88emuplayer/assets/sc88vl_panel.png b/source/ronaldo/88emu/88emuplayer/assets/sc88vl_panel.png
+deleted file mode 100644
+index 9b4dbd4..0000000
+Binary files a/source/ronaldo/88emu/88emuplayer/assets/sc88vl_panel.png and /dev/null differ
+diff --git a/source/ronaldo/88emu/88lib/boards/sc8850.cpp b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+index 0aa2451..ec03941 100644
+--- a/source/ronaldo/88emu/88lib/boards/sc8850.cpp
++++ b/source/ronaldo/88emu/88lib/boards/sc8850.cpp
+@@ -1,7 +1,9 @@
+ #include "88lib/boards/sc8850.h"
++#include "xp/xp_dsp_ops.h"
+ 
+ #include <algorithm>
+ #include <cstdio>
++#include <cstdlib>
+ #include <cstring>
+ 
+ namespace
+@@ -47,8 +49,11 @@ namespace emu88Lib
+ 		// (10 = voice control at 100 Hz, 11 = ROM Play control at 1 kHz).
+ 		constexpr uint8_t g_gateTimerEnable[2] = {0x1a, 0x1b};
+ 		constexpr uint8_t g_gateTimerSource[2] = {10, 11};
+-		constexpr uint64_t g_gateTimerPeriod[2] = {Sc8850::CpuClockHz / Sc8850::VoiceControlRate,
+-		                                          Sc8850::CpuClockHz / Sc8850::RomPlayControlRate};
++		// local analysis: XPTRACE_VC_HZ overrides the voice-control timer rate (an assumption of 100 Hz)
++		const uint64_t g_gateTimerPeriod[2] = {
++			std::getenv("XPTRACE_VC_HZ") ? static_cast<uint64_t>(Sc8850::CpuClockHz / std::atof(std::getenv("XPTRACE_VC_HZ")))
++			                             : Sc8850::CpuClockHz / Sc8850::VoiceControlRate,
++			Sc8850::CpuClockHz / Sc8850::RomPlayControlRate};
+ 	}
+ 
+ 	Sc8850::Sc8850(std::vector<uint8_t> _cpuRom, std::vector<uint8_t> _programRom,
+@@ -59,6 +64,13 @@ namespace emu88Lib
+ 		, m_dataRom(std::move(_dataRom))
+ 		, m_waveRom(combineWaveRoms(_waveRom0, _waveRom1))
+ 	{
++		// local analysis: the SH7016's bus timing as measured on the hardware (round 74, SC8850_Analysis
++		// tools/firmware/sc8850_bench.py); XPTRACE_OLDTIMING=1 keeps the uncalibrated model. Takes effect when the
++		// firmware programs the BSC at boot.
++		sh2::g_calibratedTiming = std::getenv("XPTRACE_OLDTIMING") == nullptr;
++		// local analysis (round 77, #37): the XPs' IRAM3 parameters settle exactly on their targets (hardware readback);
++		// XPTRACE_OLDRAMP=1 keeps the model's stop a few units short.
++		xpLib::dspOps::g_rampLandsOnTarget = std::getenv("XPTRACE_OLDRAMP") == nullptr;
+ 		if(m_cpuRom.size() != CpuRomSize)
+ 		{
+ 			std::fprintf(stderr, "Sc8850: CPU ROM must be %u bytes, got %zu\n", CpuRomSize, m_cpuRom.size());
+@@ -88,7 +100,9 @@ namespace emu88Lib
+ 		bus.map_ram(0x00800000u, 0x400000, Bus::kClsCs2);
+ 		bus.map_ram(0x00c00000u, 0x100000, Bus::kClsCs3);
+ 		// IC10, LH28F160: the 2 MiB system-program/tone-parameter flash on CS3.
+-		bus.map_rom(0x00d00000u, 0x200000, Bus::kClsCs3);
++		m_dataFlashEnabled = std::getenv("XPTRACE_DATAFLASH") != nullptr;
++		if(m_dataFlashEnabled) bus.map_rom_device(0x00d00000u, 0x200000, &m_dataFlashDevice, Bus::kClsCs3);
++		else bus.map_rom(0x00d00000u, 0x200000, Bus::kClsCs3);
+ 		bus.load(0x00d00000u, m_dataRom.data(), m_dataRom.size());
+ 		bus.mirror(0x00f00000u, 0x100000, 0x00c00000u); // CS3's upper shadow
+ 		bus.map_ram(WorkRamBase, WorkRamSize, Bus::kClsDram);
+@@ -98,6 +112,9 @@ namespace emu88Lib
+ 		bus.map_device(0x00580000u, Bus::kLineSize, &m_usbDevice, Bus::kClsCs1);
+ 		bus.map_device(0x005c0000u, Bus::kLineSize, &m_lspDevice, Bus::kClsCs1);
+ 		bus.map_device(0x006c0000u, Bus::kLineSize, &m_gaDevice, Bus::kClsCs1);
++		// local analysis (round 74): the XPs hold WAIT for one state on every bus cycle (hardware: 6 states a 16-bit
++		// cycle with the BSC's 1 wait + SW + CW; only charged with the calibrated timing).
++		if(sh2::g_calibratedTiming) m_machine.bsc().set_external_wait(2, 1);
+ 		bus.map_device(0x00a00000u, 0x4000, &m_xpDevice0, Bus::kClsCs2);
+ 		bus.map_device(0x00a80000u, 0x4000, &m_xpDevice1, Bus::kClsCs2);
+ 		m_machine.cpu().invalidate_all();
+@@ -110,7 +127,7 @@ namespace emu88Lib
+ 				{
+ 					const size_t physicalOffset = chip * 0x400000;
+ 					xp.mapWaveRom(chip, m_waveRom.data() + physicalOffset, 0x400000,
+-								  xpLib::XP::PhysicalWaveRomWidth::bits16, 2, 0);
++								  xpLib::XP::PhysicalWaveRomWidth::bits16, 0, 0, 0x03);	// local: 3922 low two bits = MiB (hardware)
+ 				}
+ 			}
+ 		}
+@@ -119,9 +136,40 @@ namespace emu88Lib
+ 		// array's multiplexed event output.
+ 		m_xp[0].setInterruptCallback([this](const bool _level) { m_machine.intc().set_irq_pin(0, _level); });
+ 		m_xp[1].setInterruptCallback([this](const bool _level) { m_machine.intc().set_irq_pin(1, _level); });
+-		m_gateArray.setIrqCallback([this](const bool _level) { m_machine.intc().set_irq_pin(2, _level); });
++		m_gateArray.setIrqCallback([this](const bool _level)
++		{
++			m_machine.intc().set_irq_pin(2, _level);
++			// local analysis (XPTRACE_BOOTSCAN): the boot ROM's power-on key scan (0x22c0) polls the IRQ2 line
++			// as PA8 in PADRL with interrupts masked (bit clear = request): mirror the line there
++			if(std::getenv("XPTRACE_BOOTSCAN"))
++				m_machine.ports().set_pins(sh2::Port::A, static_cast<uint16_t>(_level ? 0xfeff : 0xffff));
++		});
+ 		m_usb.receiveInterrupt = [this] { return queueGateIrq(hwLib::Tc160g22af::externalIrqSource(1)); };
+ 		m_usb.transmitInterrupt = [this] { return queueGateIrq(hwLib::Tc160g22af::externalIrqSource(0)); };
++		m_usb.txEdge = std::getenv("XPTRACE_USBTXEDGE") != nullptr;
++		if(sh2::g_calibratedTiming)
++		{
++			// local analysis (round 75): the sub-MCU's mailbox speed measured on the hardware (Build 0034 BENCH / DIAG):
++			// the loader takes a program byte in 71 us (32 KiB in 2.33 s at boot), the running program takes a byte from
++			// the SH in about 7.8 us and hands a received packet's bytes over 13 us apart, 41 us before a packet's first.
++			m_usb.clock = [this] { return m_machine.now(); };
++			m_usb.wake = [this](const uint64_t _at)
++			{
++				if(!m_usbWakeEvent)
++					m_usbWakeEvent = m_machine.sched().schedule(_at, &onUsbWake, this);
++			};
++			m_usb.bootWriteBusy = UsbBootWriteBusy;
++			m_usb.writeBusy = UsbWriteBusy;
++			m_usb.readBusy = UsbReadBusy;
++			m_usb.readPacketBusy = UsbReadPacketBusy;
++			// local analysis (2026-10-21): GP0 を M37640 の RESET として扱い (開発機はダイオード)、解いてから挨拶まで UsbBootDelayMs 待たせる
++			// (実機の Build 0091 の DIAG: 0x27607a に入ってから E0 まで 1560 ms)。XPTRACE_USBBOOTDELAY=秒 で変える (0 = 前の、すぐ挨拶する形)
++			m_usb.bootDelay = static_cast<uint64_t>(UsbBootDelayMs) * CpuClockHz / 1000;
++			if(const char* d = std::getenv("XPTRACE_USBBOOTDELAY"))
++				m_usb.bootDelay = static_cast<uint64_t>(std::atof(d) * CpuClockHz);
++			if(const char* h = std::getenv("XPTRACE_USBBOOTHANG"))		// 2 なら電源投入の次 (reboot の後や GP0 でのやり直し) で 1 回だけ挨拶しない
++				m_usb.bootHangAt = static_cast<uint32_t>(std::atoi(h));
++		}
+ 		m_xpEnabled = {!_waveRom0.empty() || !_waveRom1.empty(), !_waveRom0.empty() || !_waveRom1.empty()};
+ 		// MIDI OUT 2 is SCI0, MIDI OUT 1 is SCI1.
+ 		for(unsigned channel = 0; channel < 2; ++channel)
+@@ -206,6 +254,8 @@ namespace emu88Lib
+ 	{
+ 		if(m_lcdDmaEvent) m_machine.sched().cancel(m_lcdDmaEvent);
+ 		m_lcdDmaEvent = 0;
++		if(m_usbWakeEvent) m_machine.sched().cancel(m_usbWakeEvent);
++		m_usbWakeEvent = 0;
+ 		for(auto& e : m_gateTimerEvent)
+ 		{
+ 			if(e) m_machine.sched().cancel(e);
+@@ -255,6 +305,8 @@ namespace emu88Lib
+ 		m_machine.adc_mid_speed().set_input(0, _transport == MidiTransport::Usb ? 0x03ff : 0);
+ 	}
+ 
++	void Sc8850::setSelv(const uint16_t _adc) { m_machine.adc_mid_speed().set_input(0, _adc); }
++
+ 	void Sc8850::sciMidiIn(const uint8_t _port, const uint8_t _value) { m_machine.sci(_port & 1).receive_byte(_value); }
+ 
+ 	void Sc8850::readMidiOut(std::vector<synthLib::SMidiEvent>& _output) { m_usb.readMidiOut(_output); }
+@@ -333,8 +385,38 @@ namespace emu88Lib
+ 
+ 	void Sc8850::gateArrayWrite(const uint8_t _reg, const uint8_t _val)
+ 	{
++		static const bool s_trace = std::getenv("XPTRACE_GA") != nullptr;   // local analysis
++		if(s_trace && _reg != hwLib::Tc160g22af::RegisterLcdCommand && _reg != hwLib::Tc160g22af::RegisterLcdData)
++			std::fprintf(stderr, "GA %llu %02x %02x\n", static_cast<unsigned long long>(m_machine.now()), _reg, _val);
++		const uint8_t prevVal = m_gateArray.read(_reg);
+ 		m_gateArray.write(_reg, _val);
+ 		if(_reg == 0x12 || _reg == 0x13) m_usb.kickInterrupts();
++		// local analysis: bit 0 of 0x3a is the USB sub-MCU's reset (active low; the boot ROM writes 00 first and the
++		// program releases it with 01 before it sends the sub-MCU's program, 0x275e44 pulses it). A boot that does
++		// not start from power-on (the watchdog reset of the USB flash writer) needs the sub-MCU back in its loader.
++		if(_reg == 0x3a && (prevVal & 1) && !(_val & 1)) m_usb.setResetLine(true);
++		if(_reg == 0x3a && !(prevVal & 1) && (_val & 1)) m_usb.setResetLine(false);
++		// local analysis: enabling the key source (0x10: 0 -> nonzero, boot ROM 0x21f6, before its scan loop) makes the gate array report every
++		// matrix position once, as the boot ROM's power-on scan (0x22c0) expects; a pressed switch reports
++		// bit 7 clear, a released one bit 7 set (the direct inputs the other way round). This is what makes
++		// the power-on key combinations (internal ROM table 0x11a4) work.
++		if(_reg == 0x10 && _val && !prevVal && std::getenv("XPTRACE_BOOTSCAN"))
++		{
++			m_panelEventCursor = 0;
++			for(int i = 0; i < 32; ++i)
++			{
++				const uint8_t packet = panelEvent();
++				if(m_gateIrqPending)
++				{
++					if(m_panelEvents.size() < 64) m_panelEvents.push_back(packet);
++				}
++				else
++				{
++					m_gateArray.write(hwLib::Tc160g22af::RegisterKeyData, packet);
++					queueGateIrq(hwLib::Tc160g22af::IrqSourceKey);
++				}
++			}
++		}
+ 		if(_reg == hwLib::Tc160g22af::RegisterLcdCommand || _reg == hwLib::Tc160g22af::RegisterLcdData)
+ 			m_ledPortWritten = true;
+ 		// Nonzero writes here are a boot-order heuristic, not proven per-source
+@@ -350,6 +432,13 @@ namespace emu88Lib
+ 		                                                      _timer == 0 ? &onGateTimer1 : &onGateTimer2, this);
+ 	}
+ 
++	void Sc8850::onUsbWake(void* _self, uint64_t, uint64_t)
++	{
++		auto* self = static_cast<Sc8850*>(_self);
++		self->m_usbWakeEvent = 0;
++		self->m_usb.kickInterrupts();
++	}
++
+ 	void Sc8850::onGateTimer1(void* _self, const uint64_t _when, uint64_t) { static_cast<Sc8850*>(_self)->gateTimerFired(0, _when); }
+ 	void Sc8850::onGateTimer2(void* _self, const uint64_t _when, uint64_t) { static_cast<Sc8850*>(_self)->gateTimerFired(1, _when); }
+ 
+@@ -487,7 +576,7 @@ namespace emu88Lib
+ 
+ 	void Sc8850::tickUsb()
+ 	{
+-		if(!m_usb.ready()) return;
++		if(!m_usb.ready() || m_usb.txEdge) return;
+ 		// The stock USB task dequeues 32-bit event packets from RTOS queue 5.
+ 		// Its queue table base is stored at 0x105334c; entry 5 is 0x68 bytes
+ 		// wide and uses the read/write indices at +0x10/+0x12. Requesting a
+@@ -642,6 +731,86 @@ namespace emu88Lib
+ 		}
+ 	}
+ 
++	// =====================================================================
++	// Data flash (LH28F160), local analysis (XPTRACE_DATAFLASH=1): the same Sharp
++	// command set as the program flash; identifier B0h / D0h, 32 blocks of 64 KiB.
++	// =====================================================================
++
++	void Sc8850::setDataFlashMode(const FlashMode _mode)
++	{
++		const bool wasArray = m_dataFlashMode == FlashMode::ReadArray;
++		m_dataFlashMode = _mode;
++		const bool isArray = _mode == FlashMode::ReadArray;
++		if(wasArray == isArray) return;
++		Bus& bus = m_machine.bus();
++		if(isArray) bus.map_rom_device(0x00d00000u, 0x200000, &m_dataFlashDevice, Bus::kClsCs3);
++		else bus.map_device(0x00d00000u, 0x200000, &m_dataFlashDevice, Bus::kClsCs3);
++	}
++
++	uint8_t Sc8850::dataFlashRead(const uint32_t _addr) const
++	{
++		const uint32_t offset = (_addr - 0x00d00000u) & (DataRomSize - 1);
++		uint16_t word = 0xffff;
++		switch(m_dataFlashMode)
++		{
++		case FlashMode::ReadArray: return m_dataRom[offset];
++		case FlashMode::ReadId: word = (offset & ~1u) == 0 ? 0x00b0 : ((offset & ~1u) == 2 ? 0x00d0 : 0xffff); break;
++		default: word = m_dataFlashStatus; break;
++		}
++		return static_cast<uint8_t>((offset & 1) ? word : (word >> 8));
++	}
++
++	void Sc8850::dataFlashWrite(const uint32_t _addr, const uint8_t _value)
++	{
++		const uint32_t offset = (_addr - 0x00d00000u) & (DataRomSize - 1);
++		if(!(offset & 1))
++		{
++			m_dataFlashPendingAddress = offset;
++			m_dataFlashPendingHigh = _value;
++			return;
++		}
++		const uint32_t even = offset - 1;
++		const uint8_t high = m_dataFlashPendingAddress == even ? m_dataFlashPendingHigh : 0;
++		m_dataFlashPendingAddress = 0xffffffff;
++		const uint16_t value = static_cast<uint16_t>((uint16_t(high) << 8) | _value);
++		auto store = [&](const uint32_t _o, const uint8_t _v)
++		{
++			m_dataRom[_o] = _v;
++			*m_machine.bus().ptr(0x00d00000u + _o) = _v;
++		};
++		if(m_dataFlashMode == FlashMode::ProgramSetup)
++		{
++			store(even, m_dataRom[even] & static_cast<uint8_t>(value >> 8));
++			store(even + 1, m_dataRom[even + 1] & static_cast<uint8_t>(value));
++			m_dataFlashStatus = 0x0080;
++			setDataFlashMode(FlashMode::ReadStatus);
++			return;
++		}
++		switch(static_cast<uint8_t>(value))
++		{
++		case 0xff: setDataFlashMode(FlashMode::ReadArray); break;
++		case 0x90: setDataFlashMode(FlashMode::ReadId); break;
++		case 0x70: setDataFlashMode(FlashMode::ReadStatus); break;
++		case 0x50: m_dataFlashStatus = 0x0080; setDataFlashMode(FlashMode::ReadStatus); break;
++		case 0x20: setDataFlashMode(FlashMode::EraseSetup); break;
++		case 0x40: setDataFlashMode(FlashMode::ProgramSetup); break;
++		case 0x60: setDataFlashMode(FlashMode::LockSetup); break;
++		case 0xd0:
++			if(m_dataFlashMode == FlashMode::EraseSetup)
++			{
++				const uint32_t block = even & ~0xffffu;
++				for(uint32_t i = 0; i < 0x10000; ++i) store(block + i, 0xff);
++			}
++			m_dataFlashStatus = 0x0080;
++			setDataFlashMode(FlashMode::ReadStatus);
++			break;
++		default:
++			m_dataFlashStatus = 0x00a0;
++			setDataFlashMode(FlashMode::ReadStatus);
++			break;
++		}
++	}
++
+ 	// =====================================================================
+ 	// Frame
+ 	// =====================================================================
+@@ -678,6 +847,13 @@ namespace emu88Lib
+ 			m_lspEnabled && xp0Dsp.serialOutputCount(xpLib::Dsp::SerialBus::c) >= 2
+ 				? m_lsp.process({xp0Sdoc[0], xp0Sdoc[1]})
+ 				: SampleFrame{0, 0};
++		if(xp0Dsp.serialOutputCount(xpLib::Dsp::SerialBus::c) >= 2)
++		{
++			m_lspIo = {xp0Sdoc[0], xp0Sdoc[1], lspOutput.first, lspOutput.second};
++			// local: XPTRACE_LSPIO=<path>: every sample's LSP input and output (4 x s32 LE)
++			static FILE* lspLog = []{ const char* p = std::getenv("XPTRACE_LSPIO"); return p ? std::fopen(p, "wb") : nullptr; }();
++			if(lspLog) std::fwrite(m_lspIo.data(), 4, 4, lspLog);
++		}
+ 		const auto& xp1Serial = xp1Dsp.serialOutput(xpLib::Dsp::SerialBus::a);
+ 		// The 0x40 descriptor used for this SDIB link has the same eight-bit
+ 		// LSP-to-XP alignment as the Pro's SDIA return. The receive nodes hold
+diff --git a/source/ronaldo/88emu/88lib/boards/sc8850.h b/source/ronaldo/88emu/88lib/boards/sc8850.h
+index 1ac9850..4e58ee4 100644
+--- a/source/ronaldo/88emu/88lib/boards/sc8850.h
++++ b/source/ronaldo/88emu/88lib/boards/sc8850.h
+@@ -120,6 +120,10 @@ namespace emu88Lib
+ 		void setButton(uint32_t _switchIndex, bool _pressed);
+ 		void setButtons(uint32_t _bitmap);
+ 		void turnEncoder(int8_t _delta);
++		const Sc8850SubMcu& usbMcu() const { return m_usb; }	// local: analysis access
++		const lspLib::LSPDispatcher& lspChip() const { return m_lsp; }	// local: analysis access
++		std::array<int32_t, 4> lspIo() const { return m_lspIo; }	// local: last LSP input L/R (XP0 SDOC) and output L/R
++		void setSelv(uint16_t _adc);	// local: rear selector voltage on AN0 (0x3ff USB .. 0 MIDI)
+ 		// Front-panel LEDs, active high, in Sc8850Led bit order. The panel ASIC
+ 		// has no LED matrix: the firmware drives the six switch LEDs through
+ 		// the gate array's otherwise unused LCD port, active low - EDIT, DRUM
+@@ -140,6 +144,11 @@ namespace emu88Lib
+ 		void readPhysicalMidiOut(std::vector<uint8_t>& _output);
+ 
+ 		uint64_t cycles() const { return m_machine.now(); }
++		// Analysis access (local)
++		xpLib::XP& xp(size_t _i) { return m_xp[_i]; }
++		// the data flash as the CPU reads it (a copy of m_dataRom on the bus)
++		uint8_t* busPtr(uint32_t _a) { return m_machine.bus().ptr(_a); }
++		sh2::Machine& machine() { return m_machine; }	// local: analysis access (firmware calls)
+ 
+ 	private:
+ 		enum class FlashMode : uint8_t
+@@ -160,6 +169,14 @@ namespace emu88Lib
+ 			void write8(uint32_t _a, uint8_t _v) override { board.programFlashWrite(_a, _v); }
+ 			Sc8850& board;
+ 		};
++		// local analysis: the data (tone/parameter) flash IC10 LH28F160 as a command device (XPTRACE_DATAFLASH=1)
++		struct DataFlashDevice final : emu::Device
++		{
++			explicit DataFlashDevice(Sc8850& _b) : board(_b) {}
++			uint8_t read8(uint32_t _a) override { return board.dataFlashRead(_a); }
++			void write8(uint32_t _a, uint8_t _v) override { board.dataFlashWrite(_a, _v); }
++			Sc8850& board;
++		};
+ 		struct LcdDevice final : emu::Device
+ 		{
+ 			explicit LcdDevice(Sc8850& _b) : board(_b) {}
+@@ -222,11 +239,24 @@ namespace emu88Lib
+ 		void tickUsb();
+ 		bool lcdDmaWanted() const;
+ 		static void onLcdDma(void* _self, uint64_t _when, uint64_t _now);
++		static void onUsbWake(void* _self, uint64_t _when, uint64_t _now);
++		// local analysis (round 75): sub-MCU mailbox busy times in CPU states (28.224 MHz), measured on the hardware
++		// (2026-10-21: ローダーが 1 バイトを受け取る時間は 1979 → 956 (SH の見張りのループと合わせて 35 µs)。第 75 回の 2.33 s は挨拶の待ちを含む全体で、Build 0091 の
++		// DIAG では転送そのものは 32 KiB で 1154 ms = 1 バイト 35 µs。GP0 を解いてから挨拶までは 1560 ms: UsbBootDelayMs)
++		static constexpr uint32_t UsbBootWriteBusy = 956, UsbWriteBusy = 170, UsbReadBusy = 335,
++		                          UsbReadPacketBusy = 1137, UsbBootDelayMs = 1560;
+ 		void lcdDmaTick(uint64_t _when);
+ 
+ 		uint8_t programFlashRead(uint32_t _addr) const;
+ 		void programFlashWrite(uint32_t _addr, uint8_t _value);
+ 		void programFlashWriteWord(uint32_t _addr, uint16_t _value);
++		uint8_t dataFlashRead(uint32_t _addr) const;
++		void dataFlashWrite(uint32_t _addr, uint8_t _value);
++		void setDataFlashMode(FlashMode _mode);
++	public:
++		const std::vector<uint8_t>& dataRom() const { return m_dataRom; }	// local: analysis access
++		const std::vector<uint8_t>& programRom() const { return m_programRom; }	// local: analysis access
++	private:
+ 		void setFlashMode(FlashMode _mode);
+ 		void invalidateProgramFlash(uint32_t _offset, uint32_t _size);
+ 		void storeProgramByte(uint32_t _offset, uint8_t _value);
+@@ -254,6 +284,7 @@ namespace emu88Lib
+ 		std::array<int32_t, 2> m_xp0SdibInput{};
+ 		std::array<int32_t, 8> m_xp1SdiaInput{};
+ 		Lsp m_lsp;
++		std::array<int32_t, 4> m_lspIo{};
+ 		hwLib::SED1335 m_lcd{LcdWidth, LcdHeight, LcdVramSize};
+ 		hwLib::Tc160g22af m_gateArray;
+ 		bool m_gateIrqPending = false;
+@@ -261,6 +292,7 @@ namespace emu88Lib
+ 		uint16_t m_gateQueuedSources = 0;
+ 		emu::Scheduler::EventId m_gateTimerEvent[2] = {0, 0};
+ 		emu::Scheduler::EventId m_lcdDmaEvent = 0;
++		emu::Scheduler::EventId m_usbWakeEvent = 0;
+ 
+ 		bool m_valid = false;
+ 		bool m_lspEnabled = true;
+@@ -276,5 +308,11 @@ namespace emu88Lib
+ 		uint16_t m_programFlashStatus = 0x0080;
+ 		uint32_t m_programFlashPendingAddress = 0xffffffff;
+ 		uint8_t m_programFlashPendingHigh = 0xff;
++		DataFlashDevice m_dataFlashDevice{*this};
++		bool m_dataFlashEnabled = false;
++		FlashMode m_dataFlashMode = FlashMode::ReadArray;
++		uint16_t m_dataFlashStatus = 0x0080;
++		uint32_t m_dataFlashPendingAddress = 0xffffffff;
++		uint8_t m_dataFlashPendingHigh = 0xff;
+ 	};
+ } // namespace emu88Lib
+diff --git a/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.cpp b/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.cpp
+index fb15db3..fed9e0a 100644
+--- a/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.cpp
++++ b/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.cpp
+@@ -9,9 +9,12 @@ namespace emu88Lib
+ 
+ 	void Sc8850SubMcu::reset()
+ 	{
++		m_writeBusyUntil = 0;
++		m_readReadyAt = 0;
+ 		m_bootState = BootState::VersionHigh;
+ 		m_toHost.clear();
+ 		m_pendingPackets.clear();
++		m_txEdgePending = false;
+ 		m_uploadedProgram.clear();
+ 		m_uploadedProgram.reserve(ProgramSize);
+ 		m_midiOut.clear();
+@@ -25,7 +28,15 @@ namespace emu88Lib
+ 		m_enumerationDelay = 0;
+ 		m_ready = false;
+ 		m_cables.fill({});
++		m_greetAt = 0;
++		// 起動の遅れの模型では、電源投入のあと GP0 が 1 になるまでリセットのまま (起動 ROM が 0 を書き、プログラムの 0x2761a4 が 1 にする)
++		m_heldInReset = bootDelay != 0;
++		if(!m_heldInReset)
++			enqueueGreeting();
++	}
+ 
++	void Sc8850SubMcu::enqueueGreeting()
++	{
+ 		// Resident monitor version, then the monitor's sync byte. The SH only
+ 		// records the version; its update decision follows the FB/FC/FE exchange.
+ 		enqueueBoot(0xe0, 0x00);
+@@ -33,6 +44,36 @@ namespace emu88Lib
+ 		enqueueBoot(0x00, 0xfb);
+ 	}
+ 
++	void Sc8850SubMcu::setResetLine(const bool _low)
++	{
++		if(_low)
++		{
++			reset();
++			if(bootDelay)
++				m_heldInReset = true;
++			return;
++		}
++		if(m_heldInReset)
++		{
++			m_heldInReset = false;
++			if(++releases == bootHangAt)
++			{
++				m_heldInReset = true;		// 挨拶しないまま (次に GP0 を下げて上げるまで)
++				return;
++			}
++			m_greetAt = now() + bootDelay;
++		}
++	}
++
++	void Sc8850SubMcu::pollGreeting()
++	{
++		if(m_greetAt && now() >= m_greetAt)
++		{
++			m_greetAt = 0;
++			enqueueGreeting();
++		}
++	}
++
+ 	void Sc8850SubMcu::enqueueBoot(const uint8_t _tag, const uint8_t _value)
+ 	{
+ 		m_toHost.push_back({_tag, _value, false});
+@@ -45,29 +86,34 @@ namespace emu88Lib
+ 
+ 	uint8_t Sc8850SubMcu::hostRead(const uint32_t _address)
+ 	{
++		pollGreeting();
+ 		const bool receiveChannel = _address >= 0x00580000;
+ 		const bool statusPort = (_address & 1) != 0;
+ 		if(!receiveChannel)
+ 		{
+-			// Channel zero is SH -> UIPC. The HLE consumes writes immediately,
+-			// therefore IBF is never observed set by the SH.
+-			return statusPort ? 0x00 : 0xff;
++			// Channel zero is SH -> UIPC. The HLE consumes writes immediately; with the measured timing IBF (bit 1)
++			// stays set while the MCU would still be taking the last byte.
++			if(statusPort)
++				return (clock && now() < m_writeBusyUntil) ? 0x02 : 0x00;
++			return 0xff;
+ 		}
+ 
+ 		if(statusPort)
+ 		{
+-			if(m_toHost.empty())
++			if(m_toHost.empty() || readPending())
+ 				return 0x00;
+ 			const auto& value = m_toHost.front();
+ 			return static_cast<uint8_t>(value.tag | (value.packetStart ? 0x04 : 0x00) | 0x01);
+ 		}
+ 
+-		if(m_toHost.empty())
++		if(m_toHost.empty() || readPending())
+ 			return 0xff;
+ 
+ 		m_receiveRequestOutstanding = false;
+ 		const MailboxByte value = m_toHost.front();
+ 		m_toHost.pop_front();
++		if(clock && readBusy)
++			m_readReadyAt = now() + ((!m_toHost.empty() && m_toHost.front().packetStart && readPacketBusy) ? readPacketBusy : readBusy);
+ 		if(m_bootState == BootState::FinalReply && value.value == 0xff)
+ 			enterRuntime();
+ 
+@@ -77,8 +123,10 @@ namespace emu88Lib
+ 
+ 	void Sc8850SubMcu::hostWrite(const uint32_t _address, const uint8_t _value)
+ 	{
+-		if(_address >= 0x00580000)
++		if(_address >= 0x00580000 || m_heldInReset || m_greetAt)
+ 			return;
++		if(clock)
++			m_writeBusyUntil = now() + (m_bootState == BootState::Runtime ? writeBusy : bootWriteBusy);
+ 
+ 		switch(m_bootState)
+ 		{
+@@ -122,6 +170,11 @@ namespace emu88Lib
+ 			break;
+ 		}
+ 		m_transmitRequestOutstanding = false;
++		if(txEdge && clock)
++		{
++			m_txEdgePending = true;
++			if(wake) wake(m_writeBusyUntil);
++		}
+ 
+ 		// PutUsbMidi marks the first byte by writing it through the A0=1
+ 		// alias, then writes the remaining three through A0=0.
+@@ -174,13 +227,26 @@ namespace emu88Lib
+ 	{
+ 		if(m_bootState != BootState::Runtime || !m_ready)
+ 			return;
+-		if(!m_toHost.empty() && !m_receiveRequestOutstanding && receiveInterrupt && receiveInterrupt())
++		if(!m_toHost.empty() && !m_receiveRequestOutstanding && readPending())
++		{
++			if(wake) wake(m_readReadyAt);
++		}
++		else if(!m_toHost.empty() && !m_receiveRequestOutstanding && receiveInterrupt && receiveInterrupt())
+ 			m_receiveRequestOutstanding = true;
+ 		if(m_transmitIrqPending && !m_transmitRequestOutstanding && transmitInterrupt && transmitInterrupt())
+ 		{
+ 			m_transmitIrqPending = false;
+ 			m_transmitRequestOutstanding = true;
+ 		}
++		if(m_txEdgePending)
++		{
++			if(now() < m_writeBusyUntil)
++			{
++				if(wake) wake(m_writeBusyUntil);
++			}
++			else if(transmitInterrupt && transmitInterrupt())
++				m_txEdgePending = false;
++		}
+ 	}
+ 
+ 	void Sc8850SubMcu::requestTransmit()
+diff --git a/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.h b/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.h
+index 90f210a..1c23d29 100644
+--- a/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.h
++++ b/source/ronaldo/88emu/88lib/mcu/sc8850_submcu.h
+@@ -35,6 +35,9 @@ namespace emu88Lib
+ 		explicit Sc8850SubMcu(BootProtocol protocol = BootProtocol::Sc8850);
+ 
+ 		void reset();
++		// local analysis (2026-10-21): GP0 (ゲート・アレイ 0x3a の bit 0) を M37640 の RESET として扱う形 (開発機はダイオードでつながる)。
++		// bootDelay が 0 でなければ、0 のあいだは止まったまま (箱は空)、1 に戻してから bootDelay ステートのあとローダーが挨拶を出す
++		void setResetLine(bool _low);
+ 		uint8_t hostRead(uint32_t _address);
+ 		void hostWrite(uint32_t _address, uint8_t _value);
+ 
+@@ -57,6 +60,21 @@ namespace emu88Lib
+ 		InterruptCallback receiveInterrupt;
+ 		InterruptCallback transmitInterrupt;
+ 
++		// local analysis (round 75): mailbox timing measured on the hardware (0 = the instant behaviour). With a clock,
++		// a byte the SH writes keeps IBF (status bit 1 of 0x540001) set for writeBusy states (bootWriteBusy while the
++		// loader takes the program), and after the SH reads a byte the next one appears readBusy states later (readPacketBusy
++		// when it starts the next USB-MIDI packet: the hardware hands a packet's bytes over quickly, then waits); wake(at)
++		// asks the board to call kickInterrupts() at that time.
++		std::function<uint64_t()> clock;
++		std::function<void(uint64_t)> wake;
++		uint32_t bootWriteBusy = 0, writeBusy = 0, readBusy = 0, readPacketBusy = 0;	// readPacketBusy: before a packet's first byte
++		// local analysis (round 95, XPTRACE_USBTXEDGE): the mailbox interrupt to the SH as an edge when IBF clears after a
++		// write (the MBI's IBF0 output falling), instead of the board asking for data while queue 5's output ring holds any
++		bool txEdge = false;
++		uint64_t bootDelay = 0;
++		uint32_t bootHangAt = 0;		// 形 C の試し: リセットを解くのがこの回目 (1 = 電源投入) のとき挨拶しない (XPTRACE_USBBOOTHANG)
++		uint32_t releases = 0;
++
+ 	private:
+ 		struct MailboxByte
+ 		{
+@@ -117,9 +135,17 @@ namespace emu88Lib
+ 		uint8_t m_configuration = 0;
+ 		bool m_transmitIrqPending = false;
+ 		bool m_receiveRequestOutstanding = false;
++		uint64_t m_writeBusyUntil = 0, m_readReadyAt = 0;
++		uint64_t now() const { return clock ? clock() : 0; }
++		bool readPending() const { return clock && now() < m_readReadyAt; }
+ 		bool m_transmitRequestOutstanding = false;
++		bool m_txEdgePending = false;
+ 		uint32_t m_enumerationDelay = 0;
+ 		bool m_ready = false;
++		bool m_heldInReset = false;
++		uint64_t m_greetAt = 0;			// 0 でなければ、この時刻に挨拶を出す
++		void enqueueGreeting();
++		void pollGreeting();
+ 
+ 		std::array<CableParser, CableCount> m_cables{};
+ 	};
+diff --git a/source/ronaldo/88emu/CMakeLists.txt b/source/ronaldo/88emu/CMakeLists.txt
+index 883288e..d65d93a 100644
+--- a/source/ronaldo/88emu/CMakeLists.txt
++++ b/source/ronaldo/88emu/CMakeLists.txt
+@@ -5,3 +5,9 @@ add_subdirectory(88lib)
+ if(${CMAKE_PROJECT_NAME}_BUILD_JUCEPLUGIN AND USE_Standalone)
+ 	add_subdirectory(88emuplayer)
+ endif()
++
++# local analysis driver
++add_executable(xptrace ${CMAKE_CURRENT_SOURCE_DIR}/../../../../xptrace/xptrace.cpp)
++target_link_libraries(xptrace 88lib)
++add_executable(sh2dis ${CMAKE_CURRENT_SOURCE_DIR}/../../../../xptrace/sh2dis.cpp)
++target_link_libraries(sh2dis 88lib)
+diff --git a/source/ronaldo/custom_chips/lsp/lsp.h b/source/ronaldo/custom_chips/lsp/lsp.h
+index f3e0873..4763d58 100644
+--- a/source/ronaldo/custom_chips/lsp/lsp.h
++++ b/source/ronaldo/custom_chips/lsp/lsp.h
+@@ -6,6 +6,8 @@
+ #include <memory>
+ #include <mutex>
+ #include <thread>
++#include <cstdio>
++#include <cstdlib>
+ #include <utility>
+ #include <vector>
+ 
+@@ -87,6 +89,7 @@ namespace lspLib
+ 
+ 		void hostWrite(const uint16_t _reg, const uint8_t _value)
+ 		{
++			if(std::getenv("XPTRACE_LSPHOST")) std::fprintf(stderr, "LH %x %02x\n", _reg, _value);	// local: log every host write
+ 			switch(_reg)
+ 			{
+ 			case HostDataLo:  m_hostLatch = (m_hostLatch & 0xffff00u) | _value; return;
+@@ -141,7 +144,7 @@ namespace lspLib
+ 		void runProgram()
+ 		{
+ 			pollCompile();
+-			if(m_canJit)
++			if(m_canJit && !g_lspNoJit && !m_program->execEram)	// local: execution-order ERAM addresses need the interpreter
+ 				m_jit->runProgram();
+ 			else
+ 				LSPInterpreter::runProgram(*m_program, *m_runtime);
+@@ -180,6 +183,7 @@ namespace lspLib
+ 		void applyConfig(const uint16_t _config)
+ 		{
+ 			m_config = _config;
++			if(std::getenv("XPTRACE_LSPCFG")) std::fprintf(stderr, "LSPCFG %04x\n", _config);	// local: XPTRACE_LSPCFG=1 logs the host's config writes
+ 			switch(_config)
+ 			{
+ 			case 0x0001:
+@@ -190,6 +194,11 @@ namespace lspLib
+ 			case 0x1021:
+ 				m_running = false;
+ 				break;
++			case 0x1001:	// local, round 86: on the hardware 0x1001 stops the LSP too (the firmware: 0x1001, program words, 0x0001);
++							// XPTRACE_LSP_OLDCFG=1 keeps the old no-op
++				if(!std::getenv("XPTRACE_LSP_OLDCFG"))
++					m_running = false;
++				break;
+ 			default:
+ 				break;
+ 			}
+diff --git a/source/ronaldo/custom_chips/lsp/lsp_common.h b/source/ronaldo/custom_chips/lsp/lsp_common.h
+index 3ead5b8..92262c2 100644
+--- a/source/ronaldo/custom_chips/lsp/lsp_common.h
++++ b/source/ronaldo/custom_chips/lsp/lsp_common.h
+@@ -95,10 +95,13 @@ namespace lspLib
+ 		uint8_t  slot = 0;
+ 		bool     imm50d0 = false;	// slot 0x10 without write control: immediate accumulate
+ 		uint8_t  prevMem = 0;		// previous instruction's memOffs, operand of 50/d0
++		bool     immMuted = false;	// local, round 89: an immediate operand right after a 50/d0 word reads 0 on the hardware
++		uint8_t  latchedImm = 0;	// local, round 89: after a MUL lo with an immediate, the operand is that immediate
+ 
+ 		// Control flow
+ 		Jump     jump = Jump::None;
+ 		uint16_t jumpDest = 0;
++		bool     jumpTwoSlots = false;	// local, round 85: the jump word has no source (0xc0.., non-stock): two delay slots
+ 		bool     isJumpTarget = false;
+ 
+ 		// External RAM access committed by this instruction
+diff --git a/source/ronaldo/custom_chips/lsp/lsp_interpreter.h b/source/ronaldo/custom_chips/lsp/lsp_interpreter.h
+index 6dd643d..9668d9c 100644
+--- a/source/ronaldo/custom_chips/lsp/lsp_interpreter.h
++++ b/source/ronaldo/custom_chips/lsp/lsp_interpreter.h
+@@ -2,8 +2,47 @@
+ 
+ #include "lsp_program.h"
+ 
++#include <cstdio>
++#include <string>
++#include <vector>
++#include <cstdlib>
++
+ namespace lspLib
+ {
++	// Experiment (XPTRACE_LSP_TRUNC set): products are divided toward zero instead of shifted (floor), and
++	// the JIT is not used. Tells whether the floor rounding alone leaves the idle DC / limit cycles.
++	inline const bool g_lspTrunc = std::getenv("XPTRACE_LSP_TRUNC") != nullptr;
++	// XPTRACE_LSP_NOJIT set: the reference interpreter only (checks the JIT against it).
++	// local: delay slots of a taken jump. Round 85 (2026-10-08, hardware LSP readback and Rhodes Multi takes): the stock
++	// conditional jumps (0xc86d / 0xc86e / 0xd06e) have ONE delay slot (the word after the jump word runs, then the
++	// destination); the stock programs give the same output either way (Rhodes Multi's own 0x13a / 0x13e pair is written
++	// for one). A jump word without a source (0xc00f.., no stock program has it) keeps two (jumpTwoSlots): that is what
++	// Build 0005 / 0016 used, and their hardware takes (demo song 01's 57 Hz line, Build 0016's Overdrive oscillation)
++	// need two. XPTRACE_LSP2DELAY=1 gives every jump two. Either way the interpreter runs.
++	inline bool g_lspTwoDelaySlots = std::getenv("XPTRACE_LSP2DELAY") != nullptr;
++	inline const bool g_lspNoJit = true;	// local: the interpreter always (the JITs do not write A from jump words, round 85); XPTRACE_LSP_NOJIT kept for scripts
++	// local: xptrace 'lsptrace' — one line per executed instruction (pass, pc, A, B, ERAM read value) for the next passes
++	inline FILE* g_lspTraceFile = nullptr;
++	inline int g_lspTracePasses = 0;
++	inline int g_lspTracePass = 0;
++	// local, round 86 (hardware: an ERAM word written and read back through a stock read): the external RAM keeps a 16-bit
++	// float, a 14-bit signed mantissa and a 2-bit exponent: the value is floored to steps of 16, 64, 256 or 1024, the
++	// smallest whose mantissa fits -8192 .. 8191 (so 20-bit only below 2^17). XPTRACE_LSP_ERAM20=1: the old 20-bit word.
++	inline const bool g_lspEram20 = std::getenv("XPTRACE_LSP_ERAM20") != nullptr;
++	inline int32_t lspEramStore(const int32_t _v)		// in the ERAM's 20-bit units (value >> 4)
++	{
++		if(g_lspEram20)
++			return _v >> 4;
++		for(int s = 4; s <= 10; s += 2)
++		{
++			const int32_t m = _v >> s;
++			if(m >= -8192 && m <= 8191)
++				return m * (1 << (s - 4));
++		}
++		return (_v < 0 ? -8192 : 8191) * 64;
++	}
++	inline int64_t lspShift(const int64_t _v, const int _s) { return g_lspTrunc ? _v / (int64_t{1} << _s) : _v >> _s; }
++
+ 	// Reference engine. Keeps the accumulator pipeline as the silicon does —
+ 	// three shift stages per accumulator — so it is exact across jumps and is
+ 	// what the JIT is validated against. Everything odd-looking below is
+@@ -19,6 +58,12 @@ namespace lspLib
+ 		{
+ 			_rt.audioIn = _rt.audioInR;
+ 			bool pred = _rt.jumpPending != 0;
++			int32_t delayed = 0;
++
++			// local: the program counters executed in this pass (ring of 16), for execution-order ERAM addresses
++			uint16_t hist[16];
++			uint32_t nHist = 0;
++			const bool execEram = _p.execEram;
+ 
+ 			uint32_t total = 0;
+ 			for(uint32_t pc = 0; pc < ProgramWords && total < ProgramWords; ++pc, ++total)
+@@ -27,8 +72,10 @@ namespace lspLib
+ 
+ 				if(i.eramRead)
+ 				{
+-					const uint32_t addr = (_rt.eramPos + _p.eramAddr[pc]
+-						+ (i.eramSecondTap ? static_cast<uint32_t>(_rt.eramSecondTapOffs) : 0u)) & EramMask;
++					bool secondTap = i.eramSecondTap;
++					const uint32_t base = execEram ? _p.eramBaseExec(pc, hist, nHist, secondTap) : _p.eramAddr[pc];
++					const uint32_t addr = (_rt.eramPos + base
++						+ (secondTap ? static_cast<uint32_t>(_rt.eramSecondTapOffs) : 0u)) & EramMask;
+ 					_rt.eramReadValue = static_cast<int32_t>(static_cast<uint32_t>(_rt.eram[addr]) << 4);
+ 				}
+ 
+@@ -56,9 +103,11 @@ namespace lspLib
+ 					{
+ 						if(i.src != Src::None)
+ 							_rt.writeRing(i.memOffs, src);
+-						const int64_t incr = i.immShift
+-							? (static_cast<int64_t>(cc) << i.immShift) >> i.scaler
+-							: (static_cast<int64_t>(_rt.readRing(i.memOffs)) * cc) >> i.scaler;
++						const int64_t incr = i.immMuted ? 0 : i.latchedImm
++							? lspShift(static_cast<int64_t>(cc) << i.latchedImm, i.scaler)
++							: i.immShift
++							? lspShift(static_cast<int64_t>(cc) << i.immShift, i.scaler)
++							: lspShift(static_cast<int64_t>(_rt.readRing(i.memOffs)) * cc, i.scaler);
+ 						dest = static_cast<int32_t>(i.replace ? incr : live + incr);
+ 						if(i.abs && dest < 0)
+ 							dest = static_cast<int32_t>(0u - static_cast<uint32_t>(dest));
+@@ -70,9 +119,10 @@ namespace lspLib
+ 						opB = i.mulLower ? (opB & 0xffff) >> 9 : opB >> 16;
+ 						if(i.src != Src::None)
+ 							_rt.writeRing(i.memOffs, src);
+-						const int64_t opA = i.immShift ? (1 << i.immShift) : _rt.readRing(i.memOffs);
++						const int64_t opA = i.immMuted ? 0 : i.latchedImm ? (1 << i.latchedImm)
++							: i.immShift ? (1 << i.immShift) : _rt.readRing(i.memOffs);
+ 						int64_t result = i.mulZero ? 0 : opA * opB;
+-						result >>= i.scaler + (i.mulLower ? 7 : 0);
++						result = lspShift(result, i.scaler + (i.mulLower ? 7 : 0));
+ 						if(i.mulNegate)
+ 							result = -result;
+ 						if(!i.replace)
+@@ -125,7 +175,7 @@ namespace lspLib
+ 						}
+ 						if(i.writesAcc)
+ 						{
+-							const int64_t incr = (static_cast<int64_t>(src) * cc) >> i.scaler;
++							const int64_t incr = lspShift(static_cast<int64_t>(src) * cc, i.scaler);
+ 							dest = static_cast<int32_t>(i.replace ? incr : live + incr);
+ 						}
+ 						break;
+@@ -138,11 +188,28 @@ namespace lspLib
+ 				a[3] = a[4]; a[4] = a[5]; a[5] = newB;
+ 
+ 				if(i.eramWrite)
+-					_rt.eram[(_rt.eramPos + _p.eramAddr[pc]) & EramMask] = _rt.eramWriteLatch >> 4;
++				{
++					bool secondTap = false;
++					const uint32_t base = execEram ? _p.eramBaseExec(pc, hist, nHist, secondTap) : _p.eramAddr[pc];
++					_rt.eram[(_rt.eramPos + base) & EramMask] = lspEramStore(_rt.eramWriteLatch);
++				}
++				hist[nHist++ & 15] = static_cast<uint16_t>(pc);
++				if(g_lspTracePasses > 0 && g_lspTraceFile)
++					std::fprintf(g_lspTraceFile, "%d %03x %d %d %d\n", g_lspTracePass, pc + 0x80, a[2], a[5], _rt.eramReadValue);
+ 
+-				if(i.jump != Jump::None && pred)
++				// local: g_lspTwoDelaySlots = a taken jump lands two instructions after the jump word (hypothesis for the
++				// hardware; the stock programs give the same output either way)
++				if(delayed != 0)
++				{
++					pc = static_cast<uint32_t>(delayed - 1);
++					delayed = 0;
++				}
++				else if(i.jump != Jump::None && pred)
+ 				{
+-					pc = static_cast<uint32_t>(i.jumpDest - 1);
++					if(g_lspTwoDelaySlots || i.jumpTwoSlots)
++						delayed = static_cast<int32_t>(i.jumpDest);
++					else
++						pc = static_cast<uint32_t>(i.jumpDest - 1);
+ 					pred = false;
+ 				}
+ 
+@@ -150,7 +217,21 @@ namespace lspLib
+ 					_rt.audioOutR = _rt.audioOut;
+ 			}
+ 
++			// local experiment: XPTRACE_LSP_FIXCELLS="s:y[:k],..." (hex ring offsets, k decimal, default 2) = at the end of every
++			// pass, if R[y] < 0 then R[s] += k (the ideal DC-blocker correction, or a rounding-toward-zero fix for an integrator
++			// with k = 1, to find which cells matter before writing code for them)
++			struct FixCell { uint8_t s, y; int32_t k; };
++			static const auto fixCells = []{ std::vector<FixCell> v; if(const char* e = std::getenv("XPTRACE_LSP_FIXCELLS")) { std::string s(e); size_t p = 0; while(p < s.size()) { const auto q = s.find(',', p); const auto t = s.substr(p, q == std::string::npos ? std::string::npos : q - p); const auto c = t.find(':'); if(c != std::string::npos) { const auto c2 = t.find(':', c + 1); v.push_back({static_cast<uint8_t>(std::stoul(t.substr(0, c), nullptr, 16)), static_cast<uint8_t>(std::stoul(t.substr(c + 1, c2 == std::string::npos ? std::string::npos : c2 - c - 1), nullptr, 16)), c2 == std::string::npos ? 2 : static_cast<int32_t>(std::stol(t.substr(c2 + 1)))}); } if(q == std::string::npos) break; p = q + 1; } } return v; }();
++			for(const auto& f : fixCells)
++				if(_rt.readRing(f.y) < 0)
++					_rt.writeRing(f.s, _rt.readRing(f.s) + f.k);
+ 			_rt.jumpPending = pred;
++			if(g_lspTracePasses > 0 && --g_lspTracePasses == 0 && g_lspTraceFile)
++			{
++				std::fclose(g_lspTraceFile);
++				g_lspTraceFile = nullptr;
++			}
++			++g_lspTracePass;
+ 			_rt.endOfPass();
+ 		}
+ 	};
+diff --git a/source/ronaldo/custom_chips/lsp/lsp_program.h b/source/ronaldo/custom_chips/lsp/lsp_program.h
+index cfad6dd..e3c8415 100644
+--- a/source/ronaldo/custom_chips/lsp/lsp_program.h
++++ b/source/ronaldo/custom_chips/lsp/lsp_program.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#include <cstdlib>
+ 
+ #include "lsp_common.h"
+ 
+@@ -37,6 +38,10 @@ namespace lspLib
+ 		// when execution can revisit a slot.
+ 		bool     hasJump = false;
+ 		bool     hasBackwardJump = false;
++		// local: an ERAM access whose address window (the 12 / 8 instructions before it) contains a jump target.
++		// The silicon builds the address from the control bits of the instructions it actually executed, so
++		// such a program needs the interpreter's execution-order address (eramBaseExec), not eramAddr[].
++		bool     execEram = false;
+ 
+ 		bool hasProgram = false;
+ 
+@@ -51,7 +56,7 @@ namespace lspLib
+ 			std::memset(eramAddr, 0, sizeof(eramAddr));
+ 			for(auto& i : instr)
+ 				i = LSPInstr{};
+-			hasJump = hasBackwardJump = false;
++			hasJump = hasBackwardJump = execEram = false;
+ 			hasProgram = false;
+ 			taintBits = TaintStructural;
+ 		}
+@@ -116,6 +121,23 @@ namespace lspLib
+ 				LSPInstr& o = instr[pc];
+ 				const LSPInstr& prev = instr[pc - 1];
+ 				o.prevMem = prev.memOffs;
++				// local, round 89 (hardware, tools/firmware/sc8850_lspprobe.py set 17): a MAC / MUL immediate (memOffs 1-4)
++				// directly after a low-byte word (special 50/d0) adds 0; one word between, or a ring operand, is unaffected.
++				// No stock program has the pair. XPTRACE_LSP_IMMAFTER50=1 restores the old model.
++				o.immMuted = prev.imm50d0 && o.immShift && (o.op == Op::Mac || o.op == Op::Mul)
++					&& std::getenv("XPTRACE_LSP_IMMAFTER50") == nullptr;
++				// After a MUL lo word (set 18): its operand stays latched for the next word. With an immediate operand
++				// the next MAC / MUL multiplies that immediate instead of its own operand (ring or immediate); with a
++				// ring operand the next word's immediate reads 0. Stock programs: only ring-operand words follow MUL lo
++				// words with a ring operand (unaffected).
++				if(prev.op == Op::Mul && prev.mulLower && (o.op == Op::Mac || o.op == Op::Mul)
++					&& std::getenv("XPTRACE_LSP_IMMAFTER50") == nullptr)
++				{
++					if(prev.immShift)
++						o.latchedImm = prev.immShift;
++					else if(o.immShift)
++						o.immMuted = true;
++				}
+ 
+ 				if(prev.op != Op::Special)
+ 					continue;
+@@ -127,6 +149,7 @@ namespace lspLib
+ 				default: continue;
+ 				}
+ 				o.jumpDest = static_cast<uint16_t>((static_cast<uint8_t>(prev.cc) << 1) - 0x80);
++				o.jumpTwoSlots = prev.src == Src::None;
+ 
+ 				// Programs end in a one-instruction self-loop; treating it as
+ 				// a jump would burn the whole slot budget every sample.
+@@ -152,10 +175,50 @@ namespace lspLib
+ 				eramAddr[pc] = a.base;
+ 			}
+ 
++			execEram = false;
++			for(uint32_t pc = 0; pc < ProgramWords && !execEram; ++pc)
++			{
++				if(!instr[pc].eramRead && !instr[pc].eramWrite)
++					continue;
++				const int start = static_cast<int>(pc) - (instr[pc].eramWrite ? 9 : 12);	// 9: a write's run may start one earlier
++				for(int t = start + 1 > 1 ? start + 1 : 1; t <= static_cast<int>(pc); ++t)
++					if(instr[t].isJumpTarget)
++						execEram = true;
++			}
++
+ 			assignRegs();
+ 			taintBits = 0;
+ 		}
+ 
++		// local: the ERAM base address of an access from the instructions executed before it, newest last in
++		// _hist (program counters, _n of them kept in a 16-entry ring). Same rules as decodeEram(), applied to
++		// the execution order. Falls back to the static address when the pass has not run far enough.
++		uint16_t eramBaseExec(const uint32_t _pc, const uint16_t* _hist, const uint32_t _n, bool& _secondTap) const
++		{
++			const LSPInstr& o = instr[_pc];
++			uint32_t back = o.eramWrite ? 8 : 12;
++			_secondTap = o.eramSecondTap;
++			if(_n < back)
++				return eramAddr[_pc];
++			const auto h = [&](const uint32_t _k) { return _hist[(_n - _k) & 15]; };
++			if(o.eramWrite && !isWriteStart(h(back)) && _n >= back + 1 && isWriteStart(h(back + 1)))
++				++back;
++			const auto ctrl = [&](const uint32_t _i) { return static_cast<uint8_t>((words[h(back - _i)] >> 16) & 0x07); };
++			const bool secondTap = (ctrl(0) & 0x06) == 0x04;
++			uint32_t base = 0;
++			for(uint32_t i = 1; i <= 6; ++i)
++			{
++				uint16_t incr = static_cast<uint16_t>(ctrl(i) << ((i - 1) * 3));
++				if(secondTap)
++					incr = (ctrl(i) == 0x02 && i == 1) ? 1 : 0;
++				if(i < 6 || (ctrl(i) & 1))
++					base += incr;
++			}
++			if(o.eramRead)
++				_secondTap = secondTap;
++			return static_cast<uint16_t>(base);
++		}
++
+ 	private:
+ 		struct EramAccess
+ 		{
+@@ -211,6 +274,11 @@ namespace lspLib
+ 				case SlotJumpIfNegative:
+ 				case SlotJumpIfNonNegative:
+ 				case SlotJumpAlways:
++					// local, round 85 (hardware readback, tools/firmware/sc8850_lspdump.py): a jump word also writes its
++					// accumulator like any special, A = src * cc (its destination byte) with rr bit 5 = replace; the stock
++					// programs never read A after one. XPTRACE_LSP_JUMPNOACC=1 restores the old model.
++					o.writesAcc = std::getenv("XPTRACE_LSP_JUMPNOACC") == nullptr;
++					break;
+ 				case SlotEramWriteLatch:
+ 				case SlotMulCoef1:
+ 				case SlotMulCoef2:
+@@ -266,9 +334,16 @@ namespace lspLib
+ 			if(!a.read && !a.write)
+ 				return a;
+ 
+-			const int start = static_cast<int>(_pc) - (a.write ? 8 : 12);
++			int start = static_cast<int>(_pc) - (a.write ? 8 : 12);
+ 			if(start < 0)
+ 				return a;
++			// local: a write's address run belongs to its start word (slot 0x10 without a
++			// source, ext-RAM control bits set), which is eight slots back in every ROM
++			// program but one: SC-8850 GTR Multi 3 has one instruction more in between.
++			// The hardware takes the run after the start word (verified on the module:
++			// no 448 ms offset on that type's delay).
++			if(a.write && start >= 1 && !isWriteStart(start) && isWriteStart(start - 1))
++				--start;
+ 
+ 			const auto ctrl = [&](const int _i) { return static_cast<uint8_t>((words[start + _i] >> 16) & 0x07); };
+ 			a.secondTap = (ctrl(0) & 0x06) == 0x04;
+@@ -285,6 +360,12 @@ namespace lspLib
+ 			return a;
+ 		}
+ 
++		bool isWriteStart(const int _pc) const
++		{
++			const LSPInstr& o = instr[_pc];
++			return o.op == Op::Special && o.src == Src::None && o.slot == SlotEramWriteLatch && ((words[_pc] >> 16) & 0x07) != 0;
++		}
++
+ 		// A write that moved only ext-RAM control bits at _pc affects the
+ 		// accesses in the twelve slots after it. Live-patch their addresses if
+ 		// nothing else about them changed.
+diff --git a/source/ronaldo/custom_chips/xp/xp.cpp b/source/ronaldo/custom_chips/xp/xp.cpp
+index 039ac1c..7427731 100644
+--- a/source/ronaldo/custom_chips/xp/xp.cpp
++++ b/source/ronaldo/custom_chips/xp/xp.cpp
+@@ -235,8 +235,9 @@ namespace xpLib
+ 				{
+ 					const auto pending = destinationPending(_voice.tvfFDestination_1300);
+ 					const auto target = _voice.tvfFDestination_1300 & ~rampAcknowledge;
+-					if (pending || _voice.tvfFCurrent_1c00 != target)
+-						_voice.tvfFCoefficient_2200 = (decodePitch(_voice.tvfFCurrent_1c00) << 2) & rampScratchMask;
++					// Every TVF-F slot publishes the coefficient of the value before its step (there is no refresh at
++					// counter 6), so a ramp's final value also reaches the filter one service after the ramp ends.
++					_voice.tvfFCoefficient_2200 = (decodePitch(_voice.tvfFCurrent_1c00) << 2) & rampScratchMask;
+ 					const auto linear = (_voice.tvfFRamp_1800 & rampCurveMask) == 0x04000;
+ 					if (pending)
+ 					{
+@@ -471,9 +472,16 @@ namespace xpLib
+ 	{
+ 		// 0x2700 is updated before the frame's TVA multiplication. Smoothing begins in the starting phase; preload
+ 		// and initialization retain the firmware seed. Reset voices use the truncating decay at the start of step().
+-		const auto gain = _voice.tvaGain_2700;
++		// The gain moves 1/8 of the way to the target per frame with the step rounded away from zero, so it settles
++		// on the target exactly from either side. (A +3 rounding bias parks it 3 above a falling target and 4 below a
++		// rising one: release tails then hang at gain 3 until the voice is reset and quiet notes sit off by up to
++		// 1 dB, which SC-8850 I2S captures do not show.)
++		const auto gain = static_cast<uint32_t>(_voice.tvaGain_2700);
+ 		const auto target = (_voice.combinedAmp_2300 & rampScratchMask) >> 4;
+-		_voice.tvaGain_2700 = static_cast<uint16_t>((uint64_t{7} * gain + target + 3) >> 3);
++		if (target > gain)
++			_voice.tvaGain_2700 = static_cast<uint16_t>(gain + ((target - gain + 7) >> 3));
++		else
++			_voice.tvaGain_2700 = static_cast<uint16_t>(gain - ((gain - target + 7) >> 3));
+ 	}
+ 
+ 	void XP::prepareMixer(const size_t _voiceCount)
+diff --git a/source/ronaldo/custom_chips/xp/xp.h b/source/ronaldo/custom_chips/xp/xp.h
+index 280e4d4..de646cd 100644
+--- a/source/ronaldo/custom_chips/xp/xp.h
++++ b/source/ronaldo/custom_chips/xp/xp.h
+@@ -245,6 +245,8 @@ namespace xpLib
+ 
+ 		uint16_t hostRead(uint16_t _address);
+ 		void hostWrite(uint16_t _address, uint16_t _value);
++		// Analysis hook (local): every committed per-voice register write as (bank, voice, value).
++		std::function<void(uint16_t, uint16_t, uint32_t)> traceWrite;
+ 		uint8_t hostRead8(uint16_t _address);
+ 		void hostWrite8(uint16_t _address, uint8_t _value);
+ 		// Hardware power-on reset. ROM mappings and
+@@ -265,7 +267,7 @@ namespace xpLib
+ 		const State& state() const { return m_state; }
+ 		// The caller owns the mapped ROM data and must keep it alive.
+ 		void mapWaveRom(size_t _chipSelect, const uint8_t* _data, size_t _size, PhysicalWaveRomWidth _width,
+-						uint8_t _apertureBankShift = 0, uint8_t _voiceBankShift = 0);
++						uint8_t _apertureBankShift = 0, uint8_t _voiceBankShift = 0, uint8_t _apertureBankMask = 0x0f);
+ 
+ 	private:
+ 		struct WaveRomView
+@@ -273,10 +275,12 @@ namespace xpLib
+ 			const uint8_t* data = nullptr;
+ 			size_t size = 0;
+ 			PhysicalWaveRomWidth width = PhysicalWaveRomWidth::bits8;
+-			// The host aperture and voice descriptor have distinct bank encodings
+-			// on the SC-8850: 3922 uses 0/4/8/C, while voice control uses 0/1/2/3.
++			// local (SC-8850 hardware, 2026-10-18): the 3922 low nibble selects the 1 MiB
++			// bank of a 4 MiB chip by its low two bits (0/1/2/3); bits 2-3 are ignored.
++			// _apertureBankMask keeps the bits the chip decodes before the shift.
+ 			uint8_t apertureBankShift = 0;
+ 			uint8_t voiceBankShift = 0;
++			uint8_t apertureBankMask = 0x0f;		// mapWaveRom の初期化の並びと同じ順に
+ 		};
+ 
+ 		struct WideRegister
+diff --git a/source/ronaldo/custom_chips/xp/xp_dsp.cpp b/source/ronaldo/custom_chips/xp/xp_dsp.cpp
+index 864ac93..20614be 100644
+--- a/source/ronaldo/custom_chips/xp/xp_dsp.cpp
++++ b/source/ronaldo/custom_chips/xp/xp_dsp.cpp
+@@ -1,3 +1,4 @@
++#include <cstdlib>
+ #include "xp_dsp.h"
+ 
+ #include "xp_dsp_jit.h"
+@@ -222,6 +223,13 @@ namespace xpLib
+ 			auto next = current + (direction < 0 ? -delta : delta);
+ 			if ((direction > 0 && next > exactTarget) || (direction < 0 && next < exactTarget))
+ 				next = exactTarget;
++			// local (#37, round 76): the SC-8850's XPs read back with every settled parameter exactly on its target
++			// (0xe100e1 = 14400 for Reverb Time, 13056 = 51/32 for the output gain); this model stops a few units short
++			// when the step rounds to nothing. With g_rampLandsOnTarget (the SC-8850 board, or XP_RAMPEXACT=1) it lands
++			// on the target then.
++			static const bool rampExactEnv = std::getenv("XP_RAMPEXACT") != nullptr;
++			if ((dspOps::g_rampLandsOnTarget || rampExactEnv) && delta == 0)
++				next = exactTarget;
+ 			m_state.iram3[slot] = ((static_cast<uint32_t>(next) & 0xffff) << 10) | low;
+ 		}
+ 	}
+@@ -277,7 +285,8 @@ namespace xpLib
+ 	void Dsp::runJitFrame(const StepRequest& _request)
+ 	{
+ 		// The jumps form has no cycle-based deposit code: its frames must come with the deposits hoisted.
+-		const auto compiled = _request.executeProgram && !(m_flat.jumps && _request.mixerFrame != nullptr);
++		const auto compiled = _request.executeProgram && !(m_flat.jumps && _request.mixerFrame != nullptr) &&
++							  dspOps::xpRoundMode() == 0;
+ 		const auto run = compiled ? jit().acquire(m_generation, m_flat, nullptr) : nullptr;
+ 		if (run == nullptr)
+ 		{
+diff --git a/source/ronaldo/custom_chips/xp/xp_dsp_naive.cpp b/source/ronaldo/custom_chips/xp/xp_dsp_naive.cpp
+index dcc8415..98e36cb 100644
+--- a/source/ronaldo/custom_chips/xp/xp_dsp_naive.cpp
++++ b/source/ronaldo/custom_chips/xp/xp_dsp_naive.cpp
+@@ -169,7 +169,7 @@ namespace xpLib::dspNaive
+ 				}
+ 				static constexpr std::array<unsigned, 4> shifts = {0, 1, 2, 4};
+ 				const auto numerator = (_multiplyInput * factor) << shifts[_cram >> 14];
+-				_nextMultiply = saturate(numerator / 32768, 29);
++				_nextMultiply = saturate(scaleProduct(numerator, 15), 29);
+ 				_nextNegativeFraction = multiplyNegativeFraction(numerator, 15);
+ 				_multiplyIssued = true;
+ 			}
+@@ -350,7 +350,7 @@ namespace xpLib::dspNaive
+ 					coefficientInput = _state.multiplyFeedbackLatch;
+ 			}
+ 			const auto numerator = coefficientInput * cramCoefficient(instruction.cram);
+-			nextMultiply = saturate(numerator / 8192, 29);
++			nextMultiply = saturate(scaleProduct(numerator, 13), 29);
+ 			nextNegativeFraction = multiplyNegativeFraction(numerator, 13);
+ 			multiplyIssued = true;
+ 		}
+diff --git a/source/ronaldo/custom_chips/xp/xp_dsp_ops.h b/source/ronaldo/custom_chips/xp/xp_dsp_ops.h
+index 2c4f948..028da6c 100644
+--- a/source/ronaldo/custom_chips/xp/xp_dsp_ops.h
++++ b/source/ronaldo/custom_chips/xp/xp_dsp_ops.h
+@@ -1,4 +1,6 @@
+ #pragma once
++#include <cstdlib>
++#include <string>
+ 
+ // Arithmetic and state helpers shared by every DSP engine. All of them are inline and take the shared
+ // DspState explicitly, so the naive, IR and (later) generated-code paths cannot drift apart on the
+@@ -55,9 +57,47 @@ namespace xpLib::dspOps
+ 		return signExtend(_cram & 0x3fff, 14) << shifts[_cram >> 14];
+ 	}
+ 
++	// local (#37, round 77): IRAM3 parameter ramps end exactly on their targets (SC-8850 hardware readback); set by
++	// the SC-8850 board, off for the other users of the model.
++	inline bool g_rampLandsOnTarget = false;
++
++	// local (#37, round 76): XP_ROUND=trunc|floor|near|nearup selects how the multiplier's products are scaled back
++	// (/8192 and /32768): toward zero (the model), toward minus infinity, to nearest with ties away from zero, to
++	// nearest with ties up. Anything but trunc runs the naive engine (the JIT keeps truncating).
++	inline int xpRoundMode()
++	{
++		static const int mode = []
++		{
++			const char* e = std::getenv("XP_ROUND");
++			if (!e) return 0;
++			const std::string s(e);
++			return s == "floor" ? 1 : s == "near" ? 2 : s == "nearup" ? 3 : 0;
++		}();
++		return mode;
++	}
++	inline int64_t scaleProduct(const int64_t _p, const unsigned _shift)
++	{
++		const int64_t one = int64_t{1} << _shift, half = one >> 1;
++		switch (xpRoundMode())
++		{
++		case 1: return _p >> _shift;
++		case 2: return _p >= 0 ? (_p + half) >> _shift : -((-_p + half) >> _shift);
++		case 3: return (_p + half) >> _shift;
++		default: return _p / one;
++		}
++	}
++
++	// XP_FLOOR=1 (experiment): the product rounded toward minus infinity (an arithmetic shift) instead of toward zero
++	inline bool xpFloorMultiply()
++	{
++		static const bool on = std::getenv("XP_FLOOR") != nullptr;
++		return on;
++	}
++
+ 	inline int64_t multiplyCram(const int64_t _input, const uint16_t _cram)
+ 	{
+-		return saturate((_input * cramCoefficient(_cram)) / 8192, 29);
++		const int64_t p = _input * cramCoefficient(_cram);
++		return saturate(xpFloorMultiply() ? (p >> 13) : p / 8192, 29);
+ 	}
+ 
+ 	// The multiplier keeps, next to its truncated result, whether it discarded a negative fraction: a
+diff --git a/source/ronaldo/custom_chips/xp/xp_host.cpp b/source/ronaldo/custom_chips/xp/xp_host.cpp
+index 24f152e..911295c 100644
+--- a/source/ronaldo/custom_chips/xp/xp_host.cpp
++++ b/source/ronaldo/custom_chips/xp/xp_host.cpp
+@@ -349,6 +349,9 @@ namespace xpLib
+ 		if (const auto reg = findVoiceWideRegister(_address); reg.value != nullptr)
+ 		{
+ 			writeWide(reg, _address, _value);
++			if (traceWrite && (_address & 2) != 0)
++				traceWrite(static_cast<uint16_t>(_address & 0xff00), static_cast<uint16_t>((_address & 0xff) / voiceWideStride),
++						   *reg.value);
+ 			if ((_address & 0xff02) == (Address::ampRamp_1a00 | 2))
+ 			{
+ 				const auto voiceIndex = static_cast<size_t>(_address & 0x00ff) / voiceWideStride;
+@@ -376,6 +379,8 @@ namespace xpLib
+ 			{
+ 				const auto voice = static_cast<size_t>(_address - Address::tvaGain_2700) / voiceWideStride;
+ 				m_state.voices[voice].tvaGain_2700 = _value;
++				if (traceWrite)
++					traceWrite(Address::tvaGain_2700, static_cast<uint16_t>(voice), (static_cast<uint32_t>(m_state.wideWriteLatch) << 16) | _value);
+ 			}
+ 			return;
+ 		}
+@@ -420,6 +425,8 @@ namespace xpLib
+ 			const auto mixerIndex = offset >> 7;
+ 			const auto voice = (offset & 0x7f) / voiceNarrowStride;
+ 			m_state.voices[voice].mixer_3a00[mixerIndex] = _value;
++			if (traceWrite)
++				traceWrite(static_cast<uint16_t>(Address::mixerA_3a00 + mixerIndex), static_cast<uint16_t>(voice), _value);
+ 			return;
+ 		}
+ 
+@@ -430,6 +437,8 @@ namespace xpLib
+ 		case Address::voiceReset_3900 + 4:
+ 		case Address::voiceReset_3900 + 6:
+ 			writeReleaseMask(static_cast<size_t>(_address - Address::voiceReset_3900) / voiceNarrowStride, _value);
++			if (traceWrite)
++				traceWrite(Address::voiceReset_3900, static_cast<uint16_t>((_address - Address::voiceReset_3900) / voiceNarrowStride), _value);
+ 			return;
+ 		case Address::waveRomConfig_3908:
+ 		case Address::waveRomConfig_3908 + 2:
+@@ -485,7 +494,7 @@ namespace xpLib
+ 	}
+ 
+ 	void XP::mapWaveRom(const size_t _chipSelect, const uint8_t* _data, const size_t _size, PhysicalWaveRomWidth _width,
+-						const uint8_t _apertureBankShift, const uint8_t _voiceBankShift)
++						const uint8_t _apertureBankShift, const uint8_t _voiceBankShift, const uint8_t _apertureBankMask)
+ 	{
+ 		if (_chipSelect >= nWaveChipSelects)
+ 		{
+@@ -497,6 +506,7 @@ namespace xpLib
+ 			_width,
+ 			static_cast<uint8_t>(std::min(_apertureBankShift, uint8_t{3})),
+ 			static_cast<uint8_t>(std::min(_voiceBankShift, uint8_t{3})),
++			static_cast<uint8_t>(_apertureBankMask & 0x0f),
+ 		};
+ 	}
+ 
+@@ -504,7 +514,7 @@ namespace xpLib
+ 	{
+ 		const auto chipSelect = static_cast<size_t>((m_state.waveRomBank >> 4) & 7);
+ 		const auto& rom = m_waveRoms[chipSelect];
+-		const auto highAddress = (static_cast<size_t>(m_state.waveRomBank & 0x0f) >> rom.apertureBankShift) << 20;
++		const auto highAddress = (static_cast<size_t>(m_state.waveRomBank & rom.apertureBankMask) >> rom.apertureBankShift) << 20;
+ 		const auto pageAddress = static_cast<size_t>(m_state.waveRomPage & 0x03ff) << 10;
+ 		const auto windowAddress = static_cast<size_t>(_address - Address::waveRomAperture_3c00);
+ 		const auto romAddress = highAddress | pageAddress | windowAddress;
+diff --git a/source/ronaldo/custom_chips/xp/xp_voice.cpp b/source/ronaldo/custom_chips/xp/xp_voice.cpp
+index 2ed5d66..98f4ba9 100644
+--- a/source/ronaldo/custom_chips/xp/xp_voice.cpp
++++ b/source/ronaldo/custom_chips/xp/xp_voice.cpp
+@@ -132,11 +132,9 @@ namespace xpLib
+ 		_voice.playbackStateConfig_1000 = playbackRunning | (_voice.playbackStateConfig_1000 & 0x18) | playbackCounter;
+ 		if ((_voice.waveControl_0000 & (WaveControl::waveEngineHalt | WaveControl::producerBlocked)) != 0)
+ 		{
++			// Counter 6 is the pitch slot; the TVF coefficient is refreshed in its own slot (see below).
+ 			if (playbackCounter == 6)
+-			{
+ 				_voice.pitchIncrement_0d00 = decodePitch(_voice.pitchCurrent_1b00);
+-				_voice.tvfFCoefficient_2200 = (decodePitch(_voice.tvfFCurrent_1c00) << 2) & rampScratchMask;
+-			}
+ 			stepVoiceRamps(_voiceIndex, _voice);
+ 			return {};
+ 		}
+@@ -173,11 +171,11 @@ namespace xpLib
+ 			for (uint32_t cell = 0; cell < cellCount; ++cell)
+ 				refillVoiceCell(_voiceIndex, _voice);
+ 		}
++		// The TVF coefficient is refreshed only in the TVF-F slot (counter 4, from the value before that slot's step),
++		// so like the pitch increment it trails its ramp by one service cycle: SC-8850 captures of fast filter openings
++		// follow each coefficient step 8 frames after the ramp moves, not 2.
+ 		if (playbackCounter == 6)
+-		{
+ 			_voice.pitchIncrement_0d00 = decodePitch(_voice.pitchCurrent_1b00);
+-			_voice.tvfFCoefficient_2200 = (decodePitch(_voice.tvfFCurrent_1c00) << 2) & rampScratchMask;
+-		}
+ 		stepVoiceRamps(_voiceIndex, _voice);
+ 		return {interpolatedSample, true};
+ 	}
+diff --git a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/background.png b/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/background.png
+deleted file mode 100644
+index 38d7153..0000000
+Binary files a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/background.png and /dev/null differ
+diff --git a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/browser.png b/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/browser.png
+deleted file mode 100644
+index e63ddc5..0000000
+Binary files a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/browser.png and /dev/null differ
+diff --git a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/knob_page0.png b/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/knob_page0.png
+deleted file mode 100644
+index 157b970..0000000
+Binary files a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/knob_page0.png and /dev/null differ
+diff --git a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/knob_page1.png b/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/knob_page1.png
+deleted file mode 100644
+index 2bf0ef6..0000000
+Binary files a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/knob_page1.png and /dev/null differ
+diff --git a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/main.png b/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/main.png
+deleted file mode 100644
+index e2b360f..0000000
+Binary files a/source/ronaldo/je8086/jeJucePlugin/skins/jeTrancy/main.png and /dev/null differ
+diff --git a/source/waldi/microq/mqJucePlugin/skins/mqDefault/mqDefaultBG.png b/source/waldi/microq/mqJucePlugin/skins/mqDefault/mqDefaultBG.png
+deleted file mode 100644
+index ac0e0a1..0000000
+Binary files a/source/waldi/microq/mqJucePlugin/skins/mqDefault/mqDefaultBG.png and /dev/null differ
+diff --git a/source/waldi/xt/xtJucePlugin/skins/xtDefault/alphadial.png b/source/waldi/xt/xtJucePlugin/skins/xtDefault/alphadial.png
+deleted file mode 100644
+index 4ce50c4..0000000
+Binary files a/source/waldi/xt/xtJucePlugin/skins/xtDefault/alphadial.png and /dev/null differ
+diff --git a/source/waldi/xt/xtJucePlugin/skins/xtDefault/xtDefaultBG.png b/source/waldi/xt/xtJucePlugin/skins/xtDefault/xtDefaultBG.png
+deleted file mode 100644
+index 7670f2b..0000000
+Binary files a/source/waldi/xt/xtJucePlugin/skins/xtDefault/xtDefaultBG.png and /dev/null differ
+diff --git a/source/waldi/xt/xtJucePlugin/skins/xtDefault/xt_encoder_ranged.png b/source/waldi/xt/xtJucePlugin/skins/xtDefault/xt_encoder_ranged.png
+deleted file mode 100644
+index 5114155..0000000
+Binary files a/source/waldi/xt/xtJucePlugin/skins/xtDefault/xt_encoder_ranged.png and /dev/null differ
+diff --git a/source/waldi/xt/xtJucePlugin/skins/xtDefault/xt_encoder_ranged_red.png b/source/waldi/xt/xtJucePlugin/skins/xtDefault/xt_encoder_ranged_red.png
+deleted file mode 100644
+index a8165c2..0000000
+Binary files a/source/waldi/xt/xtJucePlugin/skins/xtDefault/xt_encoder_ranged_red.png and /dev/null differ
