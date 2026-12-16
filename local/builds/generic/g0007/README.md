@@ -85,3 +85,9 @@ Build 0147〜0156 の汎用の分: ALL モードの INST MAP をその機種と�
 - 配布物と zip (local/dist/SC8850_G0007.zip) を作り直した (--check はすべて一致、Python 版・Mac 版は試したものと同じバイト)。説明書は流れに合わせて です・ます で書き直した。
   仕様書 (Claude Docs) の「書き込みと戻し方」に流れの一文を足した
 - 試していないもの: exe の実行 (組めることだけ)、流れの USB の更新の道を実機で (分かれ道は fake_probe.py で確かめた)。DIN の書き込みは前の試しで確かめ済みとし、流れの中では通さない (純正に戻すと手間がかかるため、ユーザー 2026-12-16)
+
+## 公開 (2026-12-16)
+- 公開の倉庫 https://github.com/HEHEX8/sc8850-custom-firmware に、`tools/common/make_public.py` の写しを 1 つのコミットで載せた
+  (ROM 由来の表・録音・市販曲の抜き出し・ビルドの像を除き、ホームのパスとメールアドレスを伏せる。コミットの名前は GitHub の伏せたメール)
+- リリース g0007 に SC8850_G0007.zip (343,776 バイト、SHA-256 7529df18…5f53) を上げた。説明は local/dist/g0007/release_notes.md
+- 写しを更新するときは、`make_public.py` で作り直したものを公開の倉庫の作業場 (~/Claude/sc8850-custom-firmware) に写してコミットする
