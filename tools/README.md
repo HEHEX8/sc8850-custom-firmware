@@ -183,7 +183,7 @@ ROM の場所などマシン固有の設定は tools/common/paths.py (`local/pat
 | `sc8850_xgvar.py` | XG の Variation を MU1000 に合わせる (第 112 回)。まず Delay 系 (DELAY L,C,R / DELAY L,R / ECHO / CROSS DELAY)。 |
 | `sc8850_xgvol.py` | XG モードの CC7 (Volume) に音色ごとの倍率を掛ける (第 112 回、データ ROM の写しで直しきれなかった XG の音色の大きさ)。 |
 | `sh2asm.py` | A small SH-2 text assembler (mnemonics, literal pools / `.pool`, branch range checks) for new firmware stubs (sc8850_bitmapfx.py uses it). Refuses a PC-relative load (`mov.w` / `mov.l #`, `mova`) in a delay slot: the SH-2 takes that PC from the branch destination + 2, not from the slot's own address (round 68, the Build 0024-0026 freeze). |
-| `sh2dis.py` | SH-2 disassembler for the program ROM (the whole SH-2 set, table-driven; PC-relative literals resolved, branch targets shown): `sh2dis.py IMAGE 0x271088 [COUNT]`. Round 90 (the LSP loader / EFX switch steps). `--cpu sh3` / `sh3dsp` と `--base` で SH-3 / SH3-DSP も読む (SD-90 の本体用。SD-90 の解析は ~/Claude/SD90_Analysis へ移した (2026-10-17))。 |
+| `sh2dis.py` | SH-2 disassembler for the program ROM (the whole SH-2 set, table-driven; PC-relative literals resolved, branch targets shown): `sh2dis.py IMAGE 0x271088 [COUNT]`. Round 90 (the LSP loader / EFX switch steps). `--cpu sh3` / `sh3dsp` と `--base` で SH-3 / SH3-DSP も読む (SD-90 の本体用)。 |
 
 ## bughunt/ — 不具合探し: エラー検出、ファズ、全値掃引、設定の順番・初期化の検査
 

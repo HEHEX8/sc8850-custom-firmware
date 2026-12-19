@@ -3,7 +3,7 @@
 純正のサブ MCU は口 2 番 (クラス FF / 00 / FF) の代替 0 に bulk の送り 0x01・受け 0x81 を持ち、中身は標準の USB-MIDI と同じ
 4 バイトの包み {ケーブル << 4 | CIN, 3 バイト} (Linux の snd-usb-audio は QUIRK_MIDI_FIXED_ENDPOINT で扱う。ケーブル 0-3 = Part A-D、
 4 / 5 = MIDI 1 / 2、tools/custom/sc8850_usbmidi.py)。macOS ではこの口にドライバーがつかないので、libusb (Homebrew) で直接開ける。
-SD-90 の ~/Documents/Claude/SD90_Analysis/tools/sd90_usbsend.py と同じ作り。改造版 (クラス準拠の顔) には口 2 番がないので使えない。
+SD-90 の sd90_usbsend.py と同じ作り。改造版 (クラス準拠の顔) には口 2 番がないので使えない。
 
     local/venv/bin/python tools/hwtest/sc8850_vendorusb.py info
     local/venv/bin/python tools/hwtest/sc8850_vendorusb.py send [--cable 0] "f0 7e 10 06 01 f7" "wait:500" "90 3c 64" ... [listen:1.0]
