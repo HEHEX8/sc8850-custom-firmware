@@ -8,7 +8,6 @@ ROM の場所などマシン固有の設定は tools/common/paths.py (`local/pat
 
 | 道具 | 説明 |
 |---|---|
-| `make_public.py` | 公開用の写しを作る (2026-12-16)。 |
 | `paths.py` | Machine-specific locations for the tools, in one place. |
 | `sc8850_panel_tour.py` | Opens every panel screen / SHIFT combo / power-on combo / hidden screen and saves LCD strips (docs/パネル操作.md). |
 | `sc8850_stimulus.py` | One stimulus for the hardware and the emulator (round 89: comparisons must use identical conditions). |
@@ -223,9 +222,6 @@ ROM の場所などマシン固有の設定は tools/common/paths.py (`local/pat
 | `make_xg_var_probe.py` | XG のヴァリエーションの 98 種 (MU2000 の一覧) を 1 つずつ INSERTION 接続でパート 1 に挿し、前と後に同じフレーズを鳴らす SMF (xgvar_1〜3) を作る。`--measure` で録音を種類ごとに測る (近さ、音量差、明るさ、余韻、左右、揺れ)。 |
 | `midistream.swift` | CoreMIDI の接続を張ったまま、標準入力の 1 行ごとに送り、受けた SysEx を 1 行ずつ書く (local/bin/midistream に)。長いやり取り (ROM の吸い出し) 用。 |
 | `sc8850_debug_entry.py` | Test data for the real SC-8850: SMFs that reach the hidden DEBUG MAIN screen through firmware |
-| `sc8850_demo64.py` | A 64-part demo song (4 ports x 16 channels, SMF port meta) for the USB Part A-D route. |
-| `sc8850_drag64.py` | あえてもたる 64 パートのデモ (SC-8850)。WALL64 / HOCKET64 の逆で、128 ボイスを使い切って奪い取り (ボイス・スティール / |
-| `sc8850_hocket64.py` | 64-part demo within the voice limit: melody, bass and chords passed note by note across the parts (hocket). |
 | `sc8850_hwburst.py` | 実機でノート・オンの塊の遅れを音で測る (2026-10-21、発音の遅れのチューンナップ)。 |
 | `sc8850_hwrec.py` | 実機で SMF を鳴らしながら、デジタル出力 ("SC-8850 Capture"、32 kHz、CoreAudio から local/bin/audiorec で) を録る (第 117 回、2026-12-15)。 |
 | `sc8850_hwtest_chofb.py` | Hardware test for bug candidate #20 (changing the GS Delay time silently zeroes the Chorus |
@@ -250,10 +246,8 @@ ROM の場所などマシン固有の設定は tools/common/paths.py (`local/pat
 | `sc8850_hwtest_xgextra.py` | Hardware demo of the XG extras (Build 0028): SC8850_XG_EXTRA.mid, Velocity Limit / Pitch EG / drum per-key Cutoff, Pitch Fine, EG Attack in three segments. |
 | `sc8850_hwtest_xgkeep.py` | Hardware test for the XG-keep modification (tools/custom/sc8850_xgkeep.py) and the mode display (tools/custom/sc8850_modedisp.py): |
 | `sc8850_mapset.py` | ALL の INST MAP (機種の上限) を外から切り替える / 問い合わせる (改造版 Build 0152 から、第 117 回 2026-12-15)。 |
-| `sc8850_pop64.py` | A pop song on all 64 parts (intro / verse / pre / chorus / bridge / last chorus up a tone / outro), choruses filled to just under 128 voices. |
 | `sc8850_vendorusb.py` | 純正の SC-8850 (USB が Roland 独自の Vendor の顔、専用ドライバーが要る) へ、ドライバーなしで USB の MIDI を送る (2026-10-21)。 |
 | `sc8850_voicecheck.py` | Free voices (RAM 0x10004ac) through a song in the emulator: shows whether it forces voice stealing. |
-| `sc8850_wall64.py` | 64-part demo that fills the voices to just under 128 (min 2 free, no stealing): staggered voice-led pads, short release tails, a quiet downbeat. |
 | `smfplay.swift` | Plays SMFs to a CoreMIDI destination (the class-compliant USB ports of Build 0019+): `swiftc -O tools/hwtest/smfplay.swift -o local/bin/smfplay`. |
 | `sysexio.swift` | CoreMIDI tool (build to local/bin/sysexio): sends hex / `rq1:` / `dt1:` messages to a destination such as "Part A" and prints everything the SC-8850 sources send back, Roland DT1 decoded. |
 | `usbhubreset.swift` | SC-8850 の中の USB ハブ (開発機の改造、BSH4U25BK をもとにしたもの、名前 "USB2.0 HUB") を Mac から立ち上げ直させる。 |
