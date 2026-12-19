@@ -55,3 +55,7 @@
 - SERV の 1 巡の純正比 (エミュ、servrate_n、中央 ms): 2 パート 純正 25.6 / G0007 19.3 / G0008 14.9、4 パート 45.8 / 34.9 / 28.0、8 パート 45.8 / 34.9 / 28.0
   (純正は純正のデータ ROM、ほかは gd0001)
 - 説明書 local/dist/g0008/README.md、リリースの説明 local/dist/g0008/release_notes.md、zip は local/dist/SC8850_G0008.zip
+
+## 公開 (2026-12-19)
+- 公開の倉庫 https://github.com/HEHEX8/sc8850-custom-firmware に `make_public.py` の写しを 1 コミット (dab873e) で載せた。離鍵の調べの市販曲 (release_cut の .mid / .txt) は外した
+- リリース g0008 (Latest) に SC8850_G0008.zip (378,577 バイト、SHA-256 4f3b42dd…bd40) を上げた。落として手元と一致。説明は local/dist/g0008/release_notes.md

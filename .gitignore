@@ -29,6 +29,11 @@ local/builds/generic/*
 !local/builds/generic/g*/
 local/builds/generic/g*/*
 !local/builds/generic/g*/*.md
+!local/builds/stockusb/
+local/builds/stockusb/*
+!local/builds/stockusb/s*/
+local/builds/stockusb/s*/*
+!local/builds/stockusb/s*/README.md
 !local/builds/romdump/
 local/builds/romdump/*
 !local/builds/romdump/README.md
