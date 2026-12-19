@@ -38,7 +38,9 @@ def table():
     return bytes(level * CELL // 127 for level in range(128))
 
 
-def stub():
+def stub(fast=False):
+    """fast (2026-12-19、Build 0167、開発版): 33 行を 1 行ずつ比べて書く代わりに、0 の行・塗る行をそれぞれ比べずに書き、ピークの行を最後に 1 つ書く
+    (書き終えた列のバイトは元と同じ。描くのは裏の絵なので、途中の形は見えない)。"""
     a = Asm(STUB)
     a.w += [0x655f, 0x666f]                 # exts.w r5,r5 ; exts.w r6,r6
     a.w += [0xe07f, 0x3507]                 # mov #127,r0 ; cmp/gt r0,r5        level > 127
@@ -60,6 +62,37 @@ def stub():
     a.label('col')
     a.w += [0x6043, 0xc90f, 0x7008]         # r0 = 8 + (part & 15)
     a.lit(3, FB + TOP * 27)
+    if fast:
+        a.w += [0x330c, 0x6133]                 # r3 = row 15 byte ; r1 = r3
+        a.w += [0x6473, 0x74f1, 0x4415]         # r4 = r7 - 15 (0 の行の数) ; cmp/pl r4
+        a.br(0x8b, 'fill')
+        a.w += [0xe000]                         # r0 = 0
+        a.label('z')
+        a.w += [0x2300, 0x4410]                 # mov.b r0,@r3 ; dt r4
+        a.br(0x8f, 'z')                         # bf/s z
+        a.w += [0x731b]                         # (遅延枠) r3 += 27
+        a.label('fill')
+        a.w += [0xe430, 0x3478, 0x4415]         # r4 = 48 - r7 (塗る行の数) ; cmp/pl r4
+        a.br(0x8b, 'peak')
+        a.w += [0xe000 | FILL]
+        a.label('f')
+        a.w += [0x2300, 0x4410]
+        a.br(0x8f, 'f')
+        a.w += [0x731b]
+        a.label('peak')
+        a.w += [0x3273]                         # cmp/ge r7,r2: ピークの行が塗る行の中 (または 48) なら書かない
+        a.br(0x89, 'done')
+        a.w += [0x6023, 0x70f1, 0x6403, 0x4000, 0x304c, 0x6403, 0x4008, 0x4000, 0x304c]   # r0 = (r2 - 15) * 27 (MACH / MACL は使わない)
+        a.w += [0x310c, 0xe000 | FILL, 0x2100]  # mov.b #FILL,@(r1 + r0)
+        a.label('done')
+        a.lit(1, DIRTY)
+        a.w += [0xe001, 0x2101]                 # LCD dirty
+        a.w += [0x000b, 0x0009]                 # rts ; nop
+        a.label('orig')
+        a.w += [0x2fe6, 0x2fd6, 0x2fc6, 0x2fb6, 0x4f22, 0x4f12]
+        a.lit(0, CONTINUE)
+        a.w += [0x402b, 0x0009]
+        return a.finish()
     a.w += [0x330c, 0xe40f, 0xe62f]         # r3 = row 15 byte ; r4 = 15 ; r6 = 47
     a.label('row')
     a.w += [0xe000, 0x3473]                 # r0 = 0 ; cmp/ge r7,r4             row >= first fill row
@@ -81,7 +114,7 @@ def stub():
     return a.finish()
 
 
-def image_patches(img=None):
+def image_patches(img=None, fast=False):
     img = img or open(os.path.join(paths.ROMS, 'sc8850_program.bin'), 'rb').read()
     rd = lambda a, n: img[a - BASE:a - BASE + n]
     assert rd(ENTRY, 12) == ORIG_HEAD, rd(ENTRY, 12).hex()
@@ -89,7 +122,7 @@ def image_patches(img=None):
     # mov.l @(1,PC),r1 (literal at 0x294124) ; jmp @r1 ; nop ; <stub address> ; nop
     hook = b''.join(x.to_bytes(2, 'big') for x in (0xd101, 0x412b, 0x0009)) + STUB.to_bytes(4, 'big') + (0x0009).to_bytes(2, 'big')
     assert len(hook) == 12 and (ENTRY + 6) % 4 == 0
-    code = stub()
+    code = stub(fast)
     assert STUB + len(code) <= TABLE
     return [(STUB - BASE, code), (TABLE - BASE, table()), (ENTRY - BASE, hook)]
 

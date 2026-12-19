@@ -1,0 +1,6 @@
+on the module: no build under local/builds/ matches
+15 pages differ from local/builds/stockusb/s0001/from0173/step2.bin: 2a1000 2a2000 2a3000 2a4000 2a5000 2a6000 2a7000 2a8000 2a9000 2aa000 2ab000 2ac000 2ad000 2ae000 2af000
+285 records, 61440 bytes (whole pages), blocks [10]
+staged in 18.2 s; committing
+書き込んだ。本体が答えるまで待つ (開発版は自分で再起動する。答えなければ recover)
+done in 34.3 s: all 256 pages match

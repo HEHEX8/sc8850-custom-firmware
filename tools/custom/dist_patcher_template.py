@@ -315,7 +315,13 @@ def version_ok(ver, build):
     v, b = ver.strip().upper(), build.strip()
     if v in ('0113', '113') and b in ('0029', '29'):       # 純正
         return True
-    return v == '113A' and b.isdigit() and 1 <= int(b) <= 7      # 汎用版 G0001〜G0007 (DIN で入れ替える)
+    return v == '113A' and b.isdigit() and 1 <= int(b) <= int(NAME[1:])      # 汎用版 G0001〜この版 (DIN で入れ替える。上限は版の名前から、2026-12-19)
+
+
+def version_newer(ver, build):
+    """本体のプログラム ROM が、この道具より新しい汎用版か (書き戻すかを聞く、2026-12-19 ユーザーの指示)"""
+    v, b = ver.strip().upper(), build.strip()
+    return v == '113A' and b.isdigit() and len(b) <= 4 and int(b) > int(NAME[1:])
 
 
 class Cancelled(Exception):
@@ -1440,7 +1446,11 @@ def din_checks():
     ui_info('[F3] + PART [◀] + [DEC] を押したまま本体の電源を入れると、プログラム ROM の版の画面が出ます')
     ver = ui_input('画面の Version (4 桁)')
     bld = ui_input('画面の Build (4 桁)')
-    if not version_ok(ver, bld):
+    if version_newer(ver, bld):                     # 未来の版: 古い版へ書き戻すかを聞く (既定はいいえ)
+        ui_warn(f'この道具 ({NAME}) より新しい版 (Version 113A / Build {int(bld.strip()):04d}) が入っています')
+        if not ui_ask(f'{NAME} に書き戻しますか？', default=False):
+            raise Cancelled()
+    elif not version_ok(ver, bld):
         ui_err('プログラム ROM の版が、純正の Version 0113 / Build 0029 でも汎用版の 113A でもないため、書き込みません')
         raise Cancelled()
     ui_ok('プログラム ROM の版を確かめました')
@@ -1569,12 +1579,16 @@ def wizard(a):
             ui_ok(f'{NAME} が入っています ({label})')
             break
         if ver == 0x113A and build is not None and build > num:
-            ui_warn(f'この道具 ({NAME}) より新しい版が入っています ({label})。何もせずに終わります')
-            return
-        ui_warn(('古い汎用版' if ver == 0x113A else '開発版') + f'が入っています ({label})')
-        if not ui_ask(f'USB で {NAME} に更新しますか？'):
-            raise Cancelled()
-        ui_step(f'{NAME} に更新しています (USB)')
+            ui_warn(f'この道具 ({NAME}) より新しい版が入っています ({label})')   # 書き戻すかを聞く (既定はいいえ、2026-12-19)
+            if not ui_ask(f'USB で {NAME} に書き戻しますか？', default=False):
+                ui_info('何もせずに終わります')
+                return
+            ui_step(f'{NAME} に書き戻しています (USB)')
+        else:
+            ui_warn(('古い汎用版' if ver == 0x113A else '開発版') + f'が入っています ({label})')
+            if not ui_ask(f'USB で {NAME} に更新しますか？'):
+                raise Cancelled()
+            ui_step(f'{NAME} に更新しています (USB)')
         img = img or load_image(here)
         if not prog_write(img, a.port):
             raise SystemExit('書いたあとのハッシュが合いません')

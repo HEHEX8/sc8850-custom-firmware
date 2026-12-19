@@ -1171,13 +1171,28 @@ static int answer_is(const WCHAR *s, const WCHAR *a, const WCHAR *b)
    入れると出る画面の Version 0113 / Build 0029。安全のための確かめなので、シリアル No. の答えにかかわらず、違えば書き込まない */
 static int version_ok(const WCHAR *ver, const WCHAR *build)
 {
-    unsigned i = 0, n = 0, d = 0;
+    unsigned i = 0, n = 0, d = 0, top = 0;
+    const WCHAR *q;
     if (answer_is(ver, L"0113", L"113") && answer_is(build, L"0029", L"29")) return 1;      /* 純正 */
-    if (!answer_is(ver, L"113A", L"113a")) return 0;                                       /* 汎用版 G0001〜G0007 (DIN で入れ替える) */
+    if (!answer_is(ver, L"113A", L"113a")) return 0;                                       /* 汎用版 G0001〜この版 (DIN で入れ替える) */
+    for (q = &PATCH_NAME_W[1]; *q >= L'0' && *q <= L'9'; q++) top = top * 10 + (unsigned)(*q - L'0');   /* 上限は版の名前から (2026-12-19) */
     while (build[i] == L' ' || build[i] == L'\t') i++;
     for (; build[i] >= L'0' && build[i] <= L'9'; i++, d++) n = n * 10 + (unsigned)(build[i] - L'0');
     while (build[i] == L' ' || build[i] == L'\t') i++;
-    return d && d <= 4 && !build[i] && n >= 1 && n <= 7;
+    return d && d <= 4 && !build[i] && n >= 1 && n <= top;
+}
+
+/* 本体のプログラム ROM が、この道具より新しい汎用版か (書き戻すかを聞く、2026-12-19 ユーザーの指示)。新しければその Build、でなければ 0 */
+static unsigned version_newer(const WCHAR *ver, const WCHAR *build)
+{
+    unsigned i = 0, n = 0, d = 0, top = 0;
+    const WCHAR *q;
+    if (!answer_is(ver, L"113A", L"113a")) return 0;
+    for (q = &PATCH_NAME_W[1]; *q >= L'0' && *q <= L'9'; q++) top = top * 10 + (unsigned)(*q - L'0');
+    while (build[i] == L' ' || build[i] == L'\t') i++;
+    for (; build[i] >= L'0' && build[i] <= L'9'; i++, d++) n = n * 10 + (unsigned)(build[i] - L'0');
+    while (build[i] == L' ' || build[i] == L'\t') i++;
+    return (d && d <= 4 && !build[i] && n > top) ? n : 0;
 }
 
 /* ---- DIN で純正の起動 ROM の書き換えモードへ流す ([F2][EDIT][EXIT][MUTE] を押したまま電源、背面スイッチ MIDI、MIDI IN 2) -- */
@@ -1711,7 +1726,10 @@ static void din_checks(void)
     ui_info(L"[F3] + PART [◀] + [DEC] を押したまま本体の電源を入れると、プログラム ROM の版の画面が出ます");
     ui_input(L"画面の Version (4 桁)", v, 16);
     ui_input(L"画面の Build (4 桁)", b, 16);
-    if (!version_ok(v, b)) {
+    if (version_newer(v, b)) {                      /* 未来の版: 古い版へ書き戻すかを聞く (既定はいいえ) */
+        ui_warn(L"この道具 (" PATCH_NAME_W L") より新しい版が入っています");
+        if (!ui_ask(PATCH_NAME_W L" に書き戻しますか？", 0)) finish(L"中止", 4);
+    } else if (!version_ok(v, b)) {
         ui_err(L"プログラム ROM の版が、純正の Version 0113 / Build 0029 でも汎用版の 113A でもないため、書き込みません");
         finish(L"中止", 4);
     }
@@ -1932,16 +1950,21 @@ static void wizard(const WCHAR *want, unsigned erase_wait)
             break;
         }
         if (d.ver == 0x113A && build > num) {
-            ui_mark(L"注意 ", C_YELLOW, L"この道具 (" PATCH_NAME_W L") より新しい版が入っています (Build "), say_hex4((unsigned)d.build), say(L")。何もせずに終わります\r\n");
-            close_wait();
-            ExitProcess(0);
+            ui_mark(L"注意 ", C_YELLOW, L"この道具 (" PATCH_NAME_W L") より新しい版が入っています (Build "), say_hex4((unsigned)d.build), say(L")\r\n");
+            if (!ui_ask(L"USB で " PATCH_NAME_W L" に書き戻しますか？", 0)) {   /* 書き戻すかを聞く (既定はいいえ、2026-12-19) */
+                ui_info(L"何もせずに終わります");
+                close_wait();
+                ExitProcess(0);
+            }
+            ui_step(PATCH_NAME_W L" に書き戻しています (USB)");
+        } else {
+            ui_mark(L"注意 ", C_YELLOW, d.ver == 0x113A ? L"古い汎用版が入っています (Version " : L"開発版が入っています (Version ");
+            say_hex4((unsigned)d.ver);
+            if (d.build >= 0) say(L" / Build "), say_hex4((unsigned)d.build);
+            say(L")\r\n");
+            if (!ui_ask(L"USB で " PATCH_NAME_W L" に更新しますか？", 1)) finish(L"中止", 4);
+            ui_step(PATCH_NAME_W L" に更新しています (USB)");
         }
-        ui_mark(L"注意 ", C_YELLOW, d.ver == 0x113A ? L"古い汎用版が入っています (Version " : L"開発版が入っています (Version ");
-        say_hex4((unsigned)d.ver);
-        if (d.build >= 0) say(L" / Build "), say_hex4((unsigned)d.build);
-        say(L")\r\n");
-        if (!ui_ask(L"USB で " PATCH_NAME_W L" に更新しますか？", 1)) finish(L"中止", 4);
-        ui_step(PATCH_NAME_W L" に更新しています (USB)");
         if (!img) img = build_image(here);
         r = prog_write(img, want);
         if (r == 2) fail(L"書いたあとのハッシュが合いません");

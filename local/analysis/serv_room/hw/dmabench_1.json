@@ -1,0 +1,52 @@
+{
+ "0": {
+  "what": "loop overhead, code in flash",
+  "per_iter": 14.0,
+  "overhead": 25
+ },
+ "1": {
+  "what": "loop overhead, code in DRAM",
+  "per_iter": 14.137,
+  "overhead": 23
+ },
+ "52": {
+  "what": "internal ROM copy 0x780, 0 bytes (call, table jump, return)",
+  "per_iter": 37.0,
+  "overhead": 53
+ },
+ "53": {
+  "what": "internal ROM copy 0x780, 4 bytes DRAM to DRAM",
+  "per_iter": 50.103,
+  "overhead": 47
+ },
+ "54": {
+  "what": "internal ROM copy 0x780, 16 bytes DRAM to DRAM",
+  "per_iter": 83.597,
+  "overhead": 60
+ },
+ "55": {
+  "what": "internal ROM copy 0x780, 64 bytes DRAM to DRAM (as 16)",
+  "per_iter": 217.635,
+  "overhead": 26
+ },
+ "59": {
+  "what": "DMAC ch0 burst copy 16 longs DRAM to DRAM (0x400 apart), wait for TE, code in flash",
+  "per_iter": 347.357,
+  "overhead": 127
+ },
+ "60": {
+  "what": "DMAC ch0 burst copy 62 longs DRAM to DRAM (0x400 apart), wait for TE, code in flash",
+  "per_iter": 905.301,
+  "overhead": 101
+ },
+ "61": {
+  "what": "CPU copy 16 longs DRAM to DRAM (0x400 apart), loop in on-chip RAM",
+  "per_iter": 297.776,
+  "overhead": 26
+ },
+ "62": {
+  "what": "CPU copy 62 longs DRAM to DRAM (0x400 apart), loop in on-chip RAM",
+  "per_iter": 1131.423,
+  "overhead": 41
+ }
+}

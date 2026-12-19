@@ -40,7 +40,7 @@ TWO = {
     'mov': 0x6003, 'add': 0x300c, 'sub': 0x3008, 'and': 0x2009, 'or': 0x200b, 'xor': 0x200a, 'tst': 0x2008,
     'cmp/eq': 0x3000, 'cmp/hs': 0x3002, 'cmp/ge': 0x3003, 'cmp/hi': 0x3006, 'cmp/gt': 0x3007, 'neg': 0x600b,
     'not': 0x6007, 'extu.b': 0x600c, 'extu.w': 0x600d, 'exts.b': 0x600e, 'exts.w': 0x600f, 'mulu.w': 0x200e,
-    'mul.l': 0x0007, 'muls.w': 0x200f,
+    'mul.l': 0x0007, 'muls.w': 0x200f, 'swap.w': 0x6009, 'swap.b': 0x6008, 'xtrct': 0x200d,
 }
 ONE = {
     'shll': 0x4000, 'shlr': 0x4001, 'shal': 0x4020, 'shar': 0x4021, 'shll2': 0x4008, 'shlr2': 0x4009,
@@ -106,6 +106,11 @@ def assemble(org, text):
             # from the slot's address, so the stub of Build 0024 ran in the emulator and froze the module (round 68).
             assert not (mn == 'mova' or (mn in ('mov.w', 'mov.l') and ops and ops[0].startswith('#'))), \
                 f'{mn} {ops}: no PC-relative load in a delay slot (put it before the branch)'
+        if mn == '.align':                      # 2026-12-19: 次の命令を 4 の倍数の番地に (ずれていれば nop を 1 つ。跳び先の取り出しを 1 回で済ませる)
+            assert not in_slot, '.align in a delay slot'
+            if (org + 2 * len(words)) % 4:
+                words.append(0x0009)
+            continue
         in_slot = mn in ('bt/s', 'bf/s', 'bra', 'bsr', 'jmp', 'jsr', 'rts', 'rte')
         if mn == '.pool':                       # only after an unconditional branch / rts and its delay slot
             flush()

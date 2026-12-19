@@ -1,0 +1,6 @@
+on the module: local/builds/build174/R01678145_custom_b0174.bin
+2 pages differ from local/builds/build174/demo/R01678145_custom_b0174.bin: 220000 2ff000
+2 records, 10 bytes (word differences), blocks [2, 15]
+staged in 2.3 s; committing
+書き込んだ。本体が答えるまで待つ (開発版は自分で再起動する。答えなければ recover)
+done in 17.3 s: all 256 pages match

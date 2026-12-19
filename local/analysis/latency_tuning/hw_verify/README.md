@@ -28,6 +28,8 @@
   2. それでもだめなら **ユーザー: 背面スイッチを MIDI に** → `verify.py din 今の版 戻す版` (din/*.json、200 ms おきに DIN から)
      → **ユーザー: 電源を入れ直し、背面スイッチを USB に** → `verify.py where`
   3. DIN の命令にも答えないときは、純正の手順で DIN のアップデーター (local/builds/build版/updater_skipff) を流す
+     書き換えの画面 ([F2][EDIT][EXIT][MUTE] を押したまま電源、背面スイッチは勝手に MIDI 扱い) は **MIDI IN 2 だけ**を聞く → 送り口は
+     `SC-8850 Capture MIDI Out 2`: `rom_din_fast.py program 像 "SC-8850 Capture MIDI Out 2" 60` (Out 1 は IN 1 側で、Password: から進まない。2026-12-19 に間違えた)
 - **CPU 例外で固まる**: 手で電源を入れ直す。前の版に DIN で戻してから原因を調べる
 
 ## 聴き比べ (ユーザー)

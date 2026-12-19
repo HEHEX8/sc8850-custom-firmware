@@ -136,7 +136,9 @@ def size():
 
 
 def stage_messages(recs):
-    msgs = [dt1(BEGIN, b'\x01' if DEVICE == 'data' else b'')] + [dt1(STORE, sept(o, 3) + pack(d)) for o, d in recs] + [dt1(STATUS)]
+    # BEGIN: 書き込む先 (0 プログラム ROM / 1 データ ROM) と全体の記録の数 (2026-12-19 から。0174 より後の開発版は転送中の画面の棒に使う、
+    # それより前の書き込み部は 1 バイト目しか読まない)
+    msgs = [dt1(BEGIN, bytes([1 if DEVICE == 'data' else 0]) + sept(len(recs), 3))] + [dt1(STORE, sept(o, 3) + pack(d)) for o, d in recs] + [dt1(STATUS)]
     total = sum(o + sum(d) for o, d in recs) & 0xffffffff
     return msgs, len(recs), total
 

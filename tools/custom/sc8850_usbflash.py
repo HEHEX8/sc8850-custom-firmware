@@ -692,6 +692,30 @@ BENCH_LOOPS_SRC = {
     # 内蔵 ROM のコピー 0x780 を r4 バイト (4 の倍数、<= 64): r1 + 64 から r1 へ
     'copyn': ' sts.l pr,@-r15\n mov #120,r5\n shll2 r5\n shll2 r5\n mov r1,r2\n add #64,r2\n'
              'l: jsr @r5\n mov r4,r0\n dt r3\n bf l\n lds.l @r15+,pr\n rts\n nop',
+    # 2026-12-18 (Build 0160): DMAC ch0 の自動要求・バースト・ロング単位で r4 ロングを r1 + 0x400 から r1 へ写し、TE を待つ (約 100 万回で諦める)。
+    # ch1 (液晶) は DE を一時 0 にして止め、DMAOR の DME を立てて転送し、最後に DME を 0 (ベンチの状態) に戻して ch1 の CHCR を書き戻す
+    'dmacp': ' mov.l r6,@-r15\n mov.l r7,@-r15\n mov.l r8,@-r15\n mov.l #0xffff86c0,r5\n mov.l #0xffff86dc,r6\n mov.l @r6,r7\n'
+             ' mov #-2,r0\n and r7,r0\n mov.l r0,@r6\n mov.l #0xffff86b0,r2\n mov #1,r0\n mov.w r0,@r2\n'
+             'l: mov #4,r0\n shll8 r0\n add r1,r0\n mov.l r0,@r5\n mov.l r1,@(4,r5)\n mov.l r4,@(8,r5)\n'
+             ' mov #16,r8\n shll16 r8\n mov.l #0x5431,r0\n mov.l r0,@(12,r5)\n'
+             'w: mov.l @(12,r5),r0\n tst #2,r0\n bf d\n dt r8\n bf w\n'
+             'd: mov #0,r0\n mov.l r0,@(12,r5)\n dt r3\n bf l\n'
+             ' mov #0,r0\n mov.w r0,@r2\n mov.l r7,@r6\n mov.l @r15+,r8\n mov.l @r15+,r7\n rts\n mov.l @r15+,r6\n .pool',
+    # 2026-12-18 (Build 0161): r4 ロング (4 の倍数) を r1 + 0x400 から r1 へ、4 つ読んでから 4 つ書く (DRAM の行の切り替えを 4 ロングに 1 回へ)
+    'cp4': ' mov.l r6,@-r15\n mov.l r7,@-r15\n mov.l r8,@-r15\n mov.l r3,@-r15\n'
+           'l: mov #4,r0\n shll8 r0\n add r1,r0\n mov r1,r2\n mov r4,r8\n shlr2 r8\n'
+           'c: mov.l @r0+,r5\n mov.l @r0+,r6\n mov.l @r0+,r7\n mov.l @r0+,r3\n'
+           ' mov.l r5,@r2\n mov.l r6,@(4,r2)\n mov.l r7,@(8,r2)\n mov.l r3,@(12,r2)\n dt r8\n bf/s c\n add #16,r2\n'
+           ' mov.l @r15,r3\n dt r3\n mov.l r3,@r15\n bf l\n'
+           ' add #4,r15\n mov.l @r15+,r8\n mov.l @r15+,r7\n rts\n mov.l @r15+,r6',
+    # 同じく 8 つ読んでから 8 つ書く
+    'cp8': ' mov.l r6,@-r15\n mov.l r7,@-r15\n mov.l r8,@-r15\n mov.l r9,@-r15\n mov.l r10,@-r15\n mov.l r11,@-r15\n mov.l r12,@-r15\n mov.l r13,@-r15\n mov.l r3,@-r15\n'
+           'l: mov #4,r0\n shll8 r0\n add r1,r0\n mov r1,r2\n mov r4,r13\n shlr r13\n shlr2 r13\n'
+           'c: mov.l @r0+,r5\n mov.l @r0+,r6\n mov.l @r0+,r7\n mov.l @r0+,r8\n mov.l @r0+,r9\n mov.l @r0+,r10\n mov.l @r0+,r11\n mov.l @r0+,r12\n'
+           ' mov.l r5,@r2\n mov.l r6,@(4,r2)\n mov.l r7,@(8,r2)\n mov.l r8,@(12,r2)\n mov.l r9,@(16,r2)\n mov.l r10,@(20,r2)\n mov.l r11,@(24,r2)\n mov.l r12,@(28,r2)\n'
+           ' dt r13\n bf/s c\n add #32,r2\n'
+           ' mov.l @r15,r3\n dt r3\n mov.l r3,@r15\n bf l\n'
+           ' add #4,r15\n mov.l @r15+,r13\n mov.l @r15+,r12\n mov.l @r15+,r11\n mov.l @r15+,r10\n mov.l @r15+,r9\n mov.l @r15+,r8\n mov.l @r15+,r7\n rts\n mov.l @r15+,r6',
     # 同じ 64 バイトを、フラッシュ 0x200000 から r1 へ
     'copyf': ' sts.l pr,@-r15\n mov #120,r5\n shll2 r5\n shll2 r5\n'
              'l: mov #32,r2\n shll16 r2\n jsr @r5\n mov #64,r0\n dt r3\n bf l\n lds.l @r15+,pr\n rts\n nop',
@@ -761,6 +785,13 @@ BENCH_TESTS = [
     ('copyf', DRAM_T, 0, 'internal ROM copy 0x780, 64 bytes flash to DRAM'),
     ('rcall', 0x9468, 2, '4 x call internal ROM 0x9468, loop in on-chip RAM'),
     ('rcall', 0x946c, 2, '4 x call internal ROM 0x946c, loop in on-chip RAM'),
+    # 2026-12-18 (Build 0160): ボイスの状態の写しを DMA に任せられるか (DMA は DMAC を止めた状態から自分で DME を立てる)
+    ('dmacp', DRAM_T, 0x3e00, 'DMAC ch0 burst copy 62 longs DRAM to DRAM (0x400 apart), wait for TE, code in flash'),
+    # 2026-12-18 (Build 0161): まとめて読み書きする写し (Build 0160 の dmacp 16 ロングと cpucp 2 つは外した: 結果は local/analysis/serv_room/README.md)
+    ('cp4', DRAM_T, 0x1000, 'copy 16 longs DRAM to DRAM (0x400 apart), 4 reads then 4 writes, code in flash'),
+    ('cp4', DRAM_T, 0x4000, 'copy 64 longs DRAM to DRAM (0x400 apart), 4 reads then 4 writes, code in flash'),
+    ('cp8', DRAM_T, 0x4000, 'copy 64 longs DRAM to DRAM (0x400 apart), 8 reads then 8 writes, code in flash'),
+    ('cp4', DRAM_T, 0x4002, 'copy 64 longs DRAM to DRAM (0x400 apart), 4 reads then 4 writes, code in on-chip RAM'),
 ]
 
 
@@ -1127,7 +1158,7 @@ ram:        mov.l   #RSTACK,r15
             mov.l   #DFLASH,r14
             mov.w   #DWP_BIT,r2
 r_prog:     mov.l   r2,@(24,r1)         ; WP# のビット (wp_on / wp_off が読む)
-            mov     #0,r8
+@@INIT@@            mov     #0,r8
 blk:        mov     r14,r12
             mov     r8,r0
             shll16  r0
@@ -1187,8 +1218,8 @@ try:        bsr     erase
             bt      nextblk
             dt      r13
             bf      try
-nextblk:    add     #1,r8
-            bsr     nblk
+@@FAIL@@nextblk:    add     #1,r8
+@@BAR@@            bsr     nblk
             nop
             cmp/hs  r0,r8
             bt      fin
@@ -1346,8 +1377,190 @@ wp_off:     mov.l   #VARS,r1
             and     r2,r0
             rts
             mov.w   r0,@r1
-            .pool
+@@SUBS@@            .pool
 '''
+
+
+# 書き換えの画面 (2026-12-19、sc8850_flashscreen.py): COMMIT の初めに 3 枚 (書き換え中・完了・失敗) をフラッシュの SCREENS から
+# RAM の SCRBUF へ写し (この時点ではまだフラッシュを読める)、内蔵 ROM の液晶の関数で「書き換え中」を出す。ブロックを 1 つ終える
+# たびに進み具合の棒を VRAM へ直に描く。どれかのブロックが 3 回書いても合わなければ VARS+28 を立て、終わりに「失敗」を出して止まる
+# (Build 系列も再起動しない)。合えば「完了」(Build 系列は約 1 秒見せてから再起動)。内蔵 ROM はフラッシュと別なので消去中も呼べる
+SCREENS = 0x2d6100              # 3 x 1280 バイト = 0x2d6100〜0x2d7000 (notefix 0x2d6000- の後ろ、ringclear の試し 0x2d7000- の前。純正・開発版・汎用版のどれも 0xff)。
+                                # 0x2e0000〜0x2effff はユーザー・メモリー (設定を保存するとファームが消して書く) なので使えない (2026-12-19 に一度置いて、エミュの初期化で消えた)
+SCRBUF = 0x107c000              # RAMCODE の中、書き込み部の後ろ
+SCR_OK, SCR_NG = SCRBUF + 1280, SCRBUF + 2560
+# 転送中・吸い出し中の画面 (2026-12-19、sc8850_xferscreen.py): VARS+32 = 画面の印 (0 なし / 1 転送 / 2 吸い出し)、+36 = 全体の記録の数
+# (BEGIN のデータの 2〜4 バイト目、送り手が付ける)、+40 = 最後に受け取った時刻 (内蔵 ROM のミリ秒)
+XMODE = VARS + 32
+XS_FLUSH = 0x2b4200             # sc8850_xferscreen.ORG (液晶への転送の前のフック。吸い出しの前に直に呼んで画面を出す)
+X_TICK, X_DIRTY = 0xfffff004, 0x105eeec
+LCD_CMD, LCD_DAT = 0x3740, 0x374c   # 内蔵 ROM: SED1335 へ命令 1 バイト / データ 1 バイト (r4)
+BARADDR = 0x1000 + 44 * 20 + 6  # 棒の中身の左上 (VRAM、sc8850_flashscreen の BAR_X0 / BAR_Y0)
+
+SCREEN_INIT = """            bsr     scrinit
+            nop
+"""
+SCREEN_FAIL = """            mov.l   #VARS,r1            ; 3 回とも合わなかった
+            mov     #1,r0
+            mov.l   r0,@(28,r1)
+"""
+SCREEN_BAR = """            bsr     bar
+            nop
+"""
+SCREEN_SUBS = """
+; ---- 画面: 3 枚を RAM へ写し、液晶を初期化して「書き換え中」を出す
+scrinit:    sts.l   pr,@-r15
+            mov.l   #SCREENS,r1
+            mov.l   #SCRBUF,r2
+            mov.w   #960,r3
+si_c:       mov.l   @r1+,r0
+            mov.l   r0,@r2
+            add     #4,r2
+            dt      r3
+            bf      si_c
+            mov.l   #VARS,r1
+            mov     #0,r0
+            mov.l   r0,@(28,r1)
+            mov.l   #BOOT_LCD_INIT,r0
+            jsr     @r0
+            nop
+            mov.l   #BOOT_LCD_TEXT,r0   ; 汎用版の終わりの表示と同じ手順 (文字の面を空ける)
+            jsr     @r0
+            nop
+            mov.l   #SCRBUF,r4
+            bsr     show
+            nop
+            mov     #0,r8               ; 棒は転送の続きの 32 ドットから
+            bsr     bar
+            nop
+            lds.l   @r15+,pr
+            rts
+            nop
+
+; ---- r4 = 1280 バイトの画面を VRAM 0x1000 から送る
+show:       sts.l   pr,@-r15
+            mov.l   r9,@-r15
+            mov.l   r10,@-r15
+            mov.l   r11,@-r15
+            mov.l   r13,@-r15
+            mov     r4,r9
+            mov.l   #LCD_CMD,r10
+            mov.l   #LCD_DAT,r11
+            jsr     @r10                ; CSRW 0x1000
+            mov     #0x46,r4
+            jsr     @r11
+            mov     #0,r4
+            jsr     @r11
+            mov     #0x10,r4
+            jsr     @r10                ; MWRITE
+            mov     #0x42,r4
+            mov.w   #1280,r13
+sh_l:       mov.b   @r9+,r4
+            jsr     @r11
+            extu.b  r4,r4
+            dt      r13
+            bf      sh_l
+            mov.l   @r15+,r13
+            mov.l   @r15+,r11
+            mov.l   @r15+,r10
+            mov.l   @r15+,r9
+            lds.l   @r15+,pr
+            rts
+            nop
+
+; ---- 進み具合の棒: r8 ブロックを終えた → 32 + r8 x 32 / ブロックの数 ドットを塗る (8 行)
+bar:        sts.l   pr,@-r15
+            mov.l   r9,@-r15
+            mov.l   r10,@-r15
+            mov.l   r11,@-r15
+            mov.l   r12,@-r15
+            mov.l   r13,@-r15
+            mov.l   r14,@-r15
+            bsr     nblk
+            nop
+            mov     r8,r9
+            shll    r9                  ; 16 ブロック: 2 ドットずつ (転送の 0〜32 の続きに 32〜64)
+            cmp/eq  #32,r0
+            bf      b_16
+            shlr    r9                  ; 32 ブロック: 1 ドットずつ
+b_16:       add     #32,r9
+            mov.l   #LCD_CMD,r10
+            mov.l   #LCD_DAT,r11
+            mov.w   #BARADDR,r12
+            mov     #8,r13
+b_row:      jsr     @r10                ; CSRW この行の棒の左端
+            mov     #0x46,r4
+            jsr     @r11
+            extu.b  r12,r4
+            mov     r12,r4
+            jsr     @r11
+            shlr8   r4
+            jsr     @r10                ; MWRITE
+            mov     #0x42,r4
+            mov     r9,r14
+b_byte:     mov     #8,r0
+            cmp/ge  r0,r14
+            bf      b_part
+            mov     #-1,r4
+            jsr     @r11
+            extu.b  r4,r4
+            bra     b_byte
+            add     #-8,r14
+b_part:     tst     r14,r14
+            bt      b_next
+            mov     #0,r0               ; 端の 1 バイト: 左から r14 ドット
+b_pl:       shlr    r0
+            or      #0x80,r0
+            dt      r14
+            bf      b_pl
+            jsr     @r11
+            mov     r0,r4
+b_next:     add     #20,r12
+            dt      r13
+            bf      b_row
+            mov.l   @r15+,r14
+            mov.l   @r15+,r13
+            mov.l   @r15+,r12
+            mov.l   @r15+,r11
+            mov.l   @r15+,r10
+            mov.l   @r15+,r9
+            lds.l   @r15+,pr
+            rts
+            nop
+"""
+FINISH_SCREEN_HALT = """            mov.l   #VARS,r1            ; 汎用版の形: 「完了」か「失敗」を出して止まる
+            mov.l   @(28,r1),r0
+            mov.l   #SCR_OK,r4
+            tst     r0,r0
+            bt      f_show
+            mov.l   #SCR_NG,r4
+f_show:     bsr     show
+            nop
+"""
+FINISH_SCREEN_REBOOT_HEAD = """            mov.l   #VARS,r1            ; Build 系列: 失敗なら「失敗」を出して止まる (壊れた像で再起動しない)
+            mov.l   @(28,r1),r0
+            tst     r0,r0
+            bt      f_ok
+            mov.l   #SCR_NG,r4
+            bsr     show
+            nop
+            bra     hang
+            nop
+f_ok:       mov.l   #SCR_OK,r4          ; 「完了」を約 1 秒見せてから再起動
+            bsr     show
+            nop
+            mov.l   #0x800000,r1
+f_w:        dt      r1
+            bf      f_w
+"""
+
+
+def _screen_src(src, screen):
+    """画面の差し込み (screen = False なら印を消すだけ: 2026-12-19 より前の書き込み部とバイト単位で同じ)"""
+    parts = dict(INIT=SCREEN_INIT, FAIL=SCREEN_FAIL, BAR=SCREEN_BAR, SUBS=SCREEN_SUBS)
+    for k, v in parts.items():
+        src = src.replace(f'@@{k}@@', v if screen else '')
+    return src
 
 
 def _src(text, extra=None):
@@ -1397,18 +1610,26 @@ FINISH_REBOOT = """            mov.l   #WDT_TCSR,r1        ; watchdog reset: TCN
             mov.w   r0,@r1
 """
 
+FINISH_SCREEN_REBOOT = FINISH_SCREEN_REBOOT_HEAD + FINISH_REBOOT
+
 # 書き込みの後の表示 (内蔵 ROM の関数: 0x24c4 画面の初期化 (起動と同じ、SED1335 を 8 ドット幅・1 行 20 文字に、ロゴも描く)、0x382e 文字の画面へ、0x2470 r4 桁 / r5 行 / r6 文字列、0x17ec "* Update complete! *")
 BOOT_LCD_INIT, BOOT_LCD_TEXT, BOOT_PRINT, BOOT_COMPLETE = 0x24c4, 0x382e, 0x2470, 0x17ec
 DONE_MSGS = [b'USB Update', b'Turn the power off', b'and on again.']
 
 
-def ram_code(reboot=False):
-    """書き込み部 (DRAM で動く)。reboot なら最後にウォッチドッグで再起動 (Build 系列)、でなければ表示して止まり、表示の文字列を後ろに置く (汎用版)"""
+def ram_code(reboot=False, screen=False):
+    """書き込み部 (DRAM で動く)。reboot なら最後にウォッチドッグで再起動 (Build 系列)、でなければ表示して止まり、表示の文字列を後ろに置く (汎用版)。
+    screen なら書き換えの画面つき (2026-12-19): 文字列は使わず、SCREENS の 3 枚を出す"""
+    if screen:
+        src = _screen_src(RAM_SRC, True).replace('@@FINISH@@', FINISH_SCREEN_REBOOT if reboot else FINISH_SCREEN_HALT)
+        code, _ = SA.assemble(RAMCODE, _src(src))
+        assert RAMCODE + len(code) <= SCRBUF
+        return code + b'\x09\x00' * ((-len(code)) % 4 // 2)
     if reboot:
-        code, _ = SA.assemble(RAMCODE, _src(RAM_SRC.replace('@@FINISH@@', FINISH_REBOOT)))
+        code, _ = SA.assemble(RAMCODE, _src(_screen_src(RAM_SRC, False).replace('@@FINISH@@', FINISH_REBOOT)))
         assert RAMCODE + len(code) <= RAMCODE_END
         return code + b'\x09\x00' * ((-len(code)) % 4 // 2)
-    src = RAM_SRC.replace('@@FINISH@@', FINISH_HALT)
+    src = _screen_src(RAM_SRC, False).replace('@@FINISH@@', FINISH_HALT)
     probe, _ = SA.assemble(RAMCODE, _src(src, dict(MSG0=0x7ffffff0, MSG1=0x7ffffff4, MSG2=0x7ffffff8)))
     at, addrs, tail = RAMCODE + len(probe) + (-len(probe)) % 4, [], b''
     for m in DONE_MSGS:
@@ -1430,14 +1651,97 @@ DIAG_READ = DIAG_PEEK = DIAG_POKE = DIAG_RESET = DIAG_LSP = DIAG_LSPW = None   #
 GENERIC_CMDS = (0, 1, 2, 3, 4)
 
 
-def handler_src(generic=False, romdump=False):
+def handler_src(generic=False, romdump=False, screen=False):
     """振り分けの源。generic なら GENERIC_CMDS 以外の命令の比較と踏み台を消す (知らない命令は今までどおり out へ)。
-    romdump なら命令 16 (ROM の吸い出し、tools/custom/sc8850_romdump.py) を DUMP_CMD へ渡す比較と踏み台を足す"""
+    romdump なら命令 16 (ROM の吸い出し、tools/custom/sc8850_romdump.py) を DUMP_CMD へ渡す比較と踏み台を足す。
+    screen なら転送中・吸い出し中の画面の印を立てる (2026-12-19、sc8850_xferscreen.py)"""
     src = _generic_src() if generic else HANDLER_SRC
     if romdump:
         src, k = re.subn(r'(\n *bra +out\n *nop\n)(c_)', r'\n            cmp/eq  #16,r0\n            bt      c_dump_j\1'
                          r'c_dump_j:   mov.l   #DUMP_CMD,r0\n            jmp     @r0\n            nop\n\2', src, count=1)
         assert k == 1
+    if screen:
+        src = _xscreen_src(src, romdump)
+    return src
+
+
+X_BEGIN = """            mov     #0,r3               ; 転送の画面: 全体の記録の数 (データの 2〜4 バイト目、無ければ 0 = 画面なし)
+            mov     r11,r1
+            sub     r10,r1
+            mov     #4,r2
+            cmp/ge  r2,r1
+            bf      bg_nt
+            mov     r10,r1
+            add     #1,r1
+            mov.b   @r1+,r3
+            shll8   r3
+            shlr    r3
+            mov.b   @r1+,r0
+            or      r0,r3
+            shll8   r3
+            shlr    r3
+            mov.b   @r1+,r0
+            or      r0,r3
+bg_nt:      mov.l   r3,@(36,r8)
+            mov     r3,r0
+            tst     r0,r0
+            movt    r0
+            xor     #1,r0
+            mov.l   r0,@(32,r8)
+            bsr     x_touch
+            nop
+"""
+X_TOUCH = """
+; ---- 画面の時刻と再描画の印 (r0, r1)
+x_touch:    mov.l   #X_TICK,r0
+            mov.l   @r0,r0
+            mov.l   r0,@(40,r8)
+            mov.l   #X_DIRTY,r1
+            mov     #1,r0
+            rts
+            mov.w   r0,@r1
+"""
+X_STATUS = """c_status:   mov.l   @(16,r8),r0         ; 誤りがあれば転送の画面を下ろす
+            tst     r0,r0
+            bt      cs_go
+            mov     #0,r0
+            mov.l   r0,@(32,r8)
+            bsr     x_touch
+            nop
+cs_go:      mov     #2,r5
+"""
+X_DUMP = """c_dump_j:   mov     #2,r0               ; 吸い出しの画面: 印を立て、フックを直に呼んで出す (命令の間はファームの転送が動かない)
+            mov.l   r0,@(32,r8)
+            bsr     x_touch
+            nop
+            mov.l   r4,@-r15
+            mov.l   #XS_FLUSH,r0
+            jsr     @r0
+            nop
+            mov.l   @r15+,r4
+            mov.l   #DUMP_CMD,r0
+"""
+
+
+def _xscreen_src(src, romdump):
+    def sub(old, new):
+        nonlocal src
+        assert src.count(old) == 1, old
+        src = src.replace(old, new)
+    sub("bg_dev:     mov.l   r1,@(20,r8)\n", "bg_dev:     mov.l   r1,@(20,r8)\n" + X_BEGIN)
+    sub("""            mov.l   r0,@(12,r8)
+            bra     out
+            nop
+st_err:""", """            mov.l   r0,@(12,r8)
+            bsr     x_touch
+            nop
+            bra     out
+            nop
+st_err:""")
+    sub("c_status:   mov     #2,r5\n", X_STATUS)
+    sub("\n; ---- HASH\n", X_TOUCH + "\n; ---- HASH\n")
+    if romdump:
+        sub("c_dump_j:   mov.l   #DUMP_CMD,r0\n", X_DUMP)
     return src
 
 
@@ -1452,14 +1756,16 @@ def _generic_src():
     return src
 
 
-def build(generic=False, romdump=False):
-    """(the flash code: handler + the writer's image, the handler's labels)。書き込み部は Build 系列なら再起動、汎用版なら表示して止まる"""
-    ram = ram_code(reboot=not generic)
+def build(generic=False, romdump=False, screen=None):
+    """(the flash code: handler + the writer's image, the handler's labels)。書き込み部は Build 系列なら再起動、汎用版なら表示して止まる。
+    screen (書き換えの画面) は省くと開発版だけ (汎用版への反映は後で、2026-12-19)"""
+    screen = (not generic) if screen is None else screen
+    ram = ram_code(reboot=not generic, screen=screen)
     global DIAG_READ, DIAG_PEEK, DIAG_POKE, DIAG_RESET, DIAG_LSP, DIAG_LSPW
     if DIAG_READ is None and not generic:       # the entries' addresses do not depend on the literal values they load
         dl = diag_code(dict(rbeg=0x7ffffff0, put7=0x7ffffff4, send=0x7ffffff8, get7=0x7ffffffc))[1]
         DIAG_READ, DIAG_PEEK, DIAG_POKE, DIAG_RESET, DIAG_LSP, DIAG_LSPW = dl['dread'], dl['peek'], dl['poke'], dl['reset'], dl['lspdump'], dl['lspwrite']
-    hsrc = handler_src(generic, romdump)
+    hsrc = handler_src(generic, romdump, screen)
     probe, _ = SA.assemble(ORG, _src(hsrc, dict(RAMIMG=0x7ffffff0, RAMLONGS=0x7ffffff4)))
     ramimg = (ORG + len(probe) + 3) & ~3
     code, labels = SA.assemble(ORG, _src(hsrc, dict(RAMIMG=ramimg, RAMLONGS=len(ram) // 4)))
@@ -1469,13 +1775,22 @@ def build(generic=False, romdump=False):
     return code, labels
 
 
-def image_patches(img=None, generic=False, romdump=False):
+def image_patches(img=None, generic=False, romdump=False, screen=None):
+    """screen (書き換えの画面) は省くと開発版だけ (汎用版への反映は後で、2026-12-19)"""
     img = img or open(os.path.join(paths.ROMS, 'sc8850_program.bin'), 'rb').read()
-    code, labels = build(generic, romdump)
+    screen = (not generic) if screen is None else screen
+    code, labels = build(generic, romdump, screen)
     assert labels['entry'] == ENTRY
     assert all(b == 0xff for b in img[ORG - BASE:ORG - BASE + len(code)]), 'usbflash area not free'
+    scr = []
+    if screen:
+        import sc8850_flashscreen as FS
+        data = b''.join(FS.screens(open(os.path.join(paths.ROMS, 'sc8850_program.bin'), 'rb').read()))
+        assert len(data) == 3 * 1280 and SCREENS + len(data) <= 0x2d7000
+        assert all(b == 0xff for b in img[SCREENS - BASE:SCREENS - BASE + len(data)]), 'screen area not free'
+        scr = [(SCREENS - BASE, data)]
     if generic:                 # 汎用版: 書き換えの命令だけ (BENCH / DIAG の領域と起動のリテラルは純正のまま)
-        return [(ORG - BASE, code)]
+        return [(ORG - BASE, code)] + scr
     dcode, dlabels = diag_code(labels)
     assert (dlabels['dread'], dlabels['peek'], dlabels['poke'], dlabels['reset'], dlabels['lspdump'], dlabels['lspwrite']) == (DIAG_READ, DIAG_PEEK, DIAG_POKE, DIAG_RESET, DIAG_LSP, DIAG_LSPW)
     assert DIAG_ORG + len(dcode) <= LIMIT
@@ -1484,16 +1799,28 @@ def image_patches(img=None, generic=False, romdump=False):
           (BOOT_POOL - BASE, dlabels['boot'].to_bytes(4, 'big'))]
     for o, d in out[1:-1]:
         assert all(b == 0xff for b in img[o:o + len(d)]), 'bench / diag area not free'
-    return out
+    return out + scr
+
+
+# 今の源からは同じバイトに組めない、過去の開発版の書き込み部 (0x2dc000〜0x2dd000 の SHA-1): 画面の初版 (Build 0174 / 0175、2026-12-19)
+OLD_WRITERS = {'7997596a315ca3756ed89f8624689d86771a28df', '7997596a315ca3756ed89f8624689d86771a28df'}
 
 
 def present(img):
     """True when the image carries this writer (what the USB update needs on the module): the full one or the generic one."""
-    for generic in (False, True):
-        for romdump in (False, True):
-            code, _ = build(generic, romdump)
+    import hashlib
+    if hashlib.sha1(img[ORG - BASE:ORG - BASE + 0x1000]).hexdigest() in OLD_WRITERS:
+        return True
+    for generic, romdump, screen in [(g, r, c) for g in (False, True) for r in (False, True) for c in (False, True)]:
+        if True:
+            code, _ = build(generic, romdump, screen)
             if img[ORG - BASE:ORG - BASE + len(code)] == code:
                 return True
+            # tcbmove (Build 0173 から) は SCRX の TCB を動かし、ここの FLAGOBJ の定数も新しい番地へ直す (2026-12-19)
+            for moved in (0x107f644,):
+                alt = code.replace(FLAGOBJ.to_bytes(4, 'big'), moved.to_bytes(4, 'big'))
+                if alt != code and img[ORG - BASE:ORG - BASE + len(alt)] == alt:
+                    return True
     return False
 
 

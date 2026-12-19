@@ -1,0 +1,6 @@
+on the module: local/builds/build168/R01678145_custom_b0168.bin
+5 pages differ from local/builds/build169/R01678145_custom_b0169.bin: 220000 293000 2a1000 2d5000 2ff000
+6 records, 334 bytes (word differences), blocks [2, 9, 10, 13, 15]
+staged in 2.6 s; committing
+書き込んだ。本体が答えるまで待つ (開発版は自分で再起動する。答えなければ recover)
+done in 16.2 s: all 256 pages match

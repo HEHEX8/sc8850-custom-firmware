@@ -66,7 +66,7 @@ ms = lambda n: n * period / 28224.0
 print(f'window {t0}-{t1} s, {notes} note-ons, {len(rows)} samples = {ms(len(rows)):.1f} ms')
 for tk, n in per_task.most_common():
     print(f'  {tk:5s} {ms(n):6.1f} ms  ({ms(n)/max(1,notes):.3f} ms/note)')
-for tk in ('ASGN', 'PRON'):
+for tk in os.environ.get('SHOW', 'ASGN,PRON').split(','):   # SHOW=MAIN,EFCT ... で他のタスクも
     print(f'== {tk}: top functions (self ms, ms/note) and callers')
     for fn, n in per_task_func[tk].most_common(22):
         c = ', '.join(f'{k}:{v}' for k, v in callers[(tk, fn)].most_common(3))

@@ -33,6 +33,12 @@ XG_FLAG = 0x1052ca0
 XG_ENTRY = 0x1052cb0            # the XG dispatcher's current address-high table entry (+0 kind: 0 = byte loop, 4 = none)
 ENTRY_NOLOOP = STUB + 0xc0      # a 12-byte entry with kind 4 after the stub (the stub is < 0xc0 bytes)
 PANEL_LO, PANEL_HI = 0x101fc00, 0x1020400
+# 2026-12-18 (第 118 回、ユーザー: 「実機で効く内容に戻って改良を続ける」): ポインター 0x100055c (元 0x20461c = 0x10527b2 を返すだけ) は
+# 振り分けのほかにも 27 か所の定数から呼ばれ、SERV の 1 巡だけで 93 回、差し込みの呼び手の確かめ (約 54 ステート) を払っていた。
+# ポインターは元のままにし、振り分けの関数の定数 0x21d7b8 (= 0x100055c、0x21d64c と 0x21d750 が使う) だけを、差し込みの番地を
+# 入れたフラッシュの 1 ロング PTR_HOLDER に向ける。0x21d750 からの呼び出しは差し込みが戻り先で見分けて元の関数へ渡す (今までと同じ)
+DISPATCH_PTR_LITERAL = 0x21d7b8
+PTR_HOLDER = ENTRY_NOLOOP + 12
 
 
 SRC = '''
@@ -106,7 +112,8 @@ def image_patches():
     return [(KEY_BSR - BASE, bytes([0x00, 0x09])),
             (STUB - BASE, code),
             (ENTRY_NOLOOP - BASE, (4).to_bytes(4, 'big') + b'\x00' * 8),
-            (PTR_LITERAL - BASE, STUB.to_bytes(4, 'big'))]
+            (PTR_HOLDER - BASE, STUB.to_bytes(4, 'big')),
+            (DISPATCH_PTR_LITERAL - BASE, PTR_HOLDER.to_bytes(4, 'big'))]
 
 
 def script_lines():

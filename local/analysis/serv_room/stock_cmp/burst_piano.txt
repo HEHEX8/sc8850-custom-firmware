@@ -1,0 +1,18 @@
+== stock --n 8 --mode free --prog 0
+free n=8: 遅れ ms 中央値 16.61 最大 16.66  1 音あたり 2.076 ms  (各回 16.6 16.6 16.6 16.6 16.6 16.6 16.7 16.7)
+== stock --n 32 --mode free --prog 0
+free n=32: 遅れ ms 中央値 61.03 最大 70.06  1 音あたり 1.907 ms  (各回 59.8 61.0 70.0 61.0 69.9 61.0 70.1 61.0)
+== stock --n 60 --mode free --prog 0
+free n=60: 遅れ ms 中央値 99.22 最大 108.56  1 音あたり 1.654 ms  (各回 108.6 104.7 99.3 90.2 99.2 90.3 99.3 90.4)
+== 158 --n 8 --mode free --prog 0
+free n=8: 遅れ ms 中央値 13.53 最大 13.75  1 音あたり 1.691 ms  (各回 13.4 13.5 13.6 13.5 13.5 13.8 13.6 13.7)
+== 158 --n 32 --mode free --prog 0
+free n=32: 遅れ ms 中央値 48.66 最大 48.66  1 音あたり 1.521 ms  (各回 48.7 nan nan nan nan nan nan nan)
+== 158 --n 60 --mode free --prog 0
+free n=60: 遅れ ms 中央値 88.25 最大 88.25  1 音あたり 1.471 ms  (各回 88.2 nan nan nan nan nan nan nan)
+== 165 --n 8 --mode free --prog 0
+free n=8: 遅れ ms 中央値 13.42 最大 13.44  1 音あたり 1.678 ms  (各回 13.3 13.4 13.4 13.4 13.4 13.4 13.4 13.4)
+== 165 --n 32 --mode free --prog 0
+free n=32: 遅れ ms 中央値 48.19 最大 48.19  1 音あたり 1.506 ms  (各回 48.2 nan nan nan nan nan nan nan)
+== 165 --n 60 --mode free --prog 0
+free n=60: 遅れ ms 中央値 87.44 最大 87.44  1 音あたり 1.457 ms  (各回 87.4 nan nan nan nan nan nan nan)

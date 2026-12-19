@@ -1,0 +1,107 @@
+diff --git a/source/cpu/sh2/cpu.hpp b/source/cpu/sh2/cpu.hpp
+index c89c5329..87079b53 100644
+--- a/source/cpu/sh2/cpu.hpp
++++ b/source/cpu/sh2/cpu.hpp
+@@ -105,6 +105,34 @@ class Cpu final : public emu::SliceCore {
+   void request_nmi() { raise(kPendNmi); }
+   void request_dma_address_error() { raise(kPendDmaAddrErr); }
+   bool irq_accepted() const { return irq_taken_; }
++  // local (calibrated timing, 2026-12-18): DMAC の DRAM の読み書きも CPU と同じ行の模型 (dram_page) を通す。行は DRAM に 1 つなので
++  // CPU と共有。実機の BENCH (DMAC ch0 バースト、0x400 離れた DRAM どうし) で 1 ロング 12.1 ステート: 行の模型なしでは 10.0
++  u32 dma_dram_extra(u32 a) {
++    a &= addr_mask_;
++    u32 off;
++    if (!bus_.translate(a, off)) return 0;
++    return u32(dram_page(bus_.attr_off(off), a));
++  }
++  // 解析用 (xptrace の calltime): 割り込みを受けない (2026-12-18)
++  void set_irq_block(bool b) { irq_block_ = b; reeval_irq(); }
++  // local (録音用の影のボイス): 今実行している命令の PC (MMIO の最中に読む)
++  // local (録音用の速い CPU、2026-12-15): この範囲 [lo, hi) の読み書きだけは、CPUSCALE でも実機と同じ時間をかける。
++  // LSP へのプログラムの書き込みが実機より速く終わると、古いプログラムの状態が新しいプログラムに残って雑音が出るため (latency_tuning/README.md)
++  void set_realtime_range(u32 lo, u32 hi) { rt_lo_ = lo; rt_span_ = hi > lo ? hi - lo : 0; }
++  // 範囲への読み書きが続いている間 (前の読み書きから kRtGap ステート以内) は、その間に使った予算を scale_ 倍に数え直す。
++  // LSP へのプログラムの書き込みの塊が、命令の時間も含めて実機と同じ時間で進む
++  void realtime_access() {
++    static constexpr s64 kRtGap = 4000;
++    const s64 now = elapsed_units();
++    const s64 d = now - rt_last_;
++    if (d > 0 && d < kRtGap * scale_) {
++      const s64 extra = d * (scale_ - 1);
++      budget_ -= s32(extra);
++      rt_last_ = now + extra;
++    } else
++      rt_last_ = now;
++  }
++  u32 current_pc() const { return g_curCell ? pc_of(static_cast<const Cell*>(g_curCell)) : regs_.pc; }
+   void set_irq_ack_sink(IrqAckSink* s) { irq_ack_ = s; }
+ 
+   Regs& regs() { return regs_; }
+@@ -150,6 +178,7 @@ class Cpu final : public emu::SliceCore {
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return 0xFF;
+     const u8 at = bus_.attr_off(off);
+     budget_ -= s32(bus_.penalty(at, 0)) + contend() + dram_page(at, a);
++    if (EMU_UNLIKELY(a - rt_lo_ < rt_span_)) realtime_access();  // local: 実時間で待つ範囲
+     return (at & Bus::kRdSlow) ? bus_.slow_read8(a, off) : bus_.mem()[off];
+   }
+   u32 read16(u32 a) {
+@@ -160,6 +189,7 @@ class Cpu final : public emu::SliceCore {
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return 0xFFFF;
+     const u8 at = bus_.attr_off(off);
+     budget_ -= s32(bus_.penalty(at, 1)) + contend() + dram_page(at, a);
++    if (EMU_UNLIKELY(a - rt_lo_ < rt_span_)) realtime_access();  // local: 実時間で待つ範囲
+     return (at & Bus::kRdSlow) ? bus_.slow_read16(a, off) : Bus::get16(bus_.mem() + off);
+   }
+   u32 read32(u32 a) {
+@@ -170,6 +200,7 @@ class Cpu final : public emu::SliceCore {
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return 0xFFFFFFFFu;
+     const u8 at = bus_.attr_off(off);
+     budget_ -= s32(bus_.penalty(at, 2)) + contend() + dram_page(at, a);
++    if (EMU_UNLIKELY(a - rt_lo_ < rt_span_)) realtime_access();  // local: 実時間で待つ範囲
+     return (at & Bus::kRdSlow) ? bus_.slow_read32(a, off) : Bus::get32(bus_.mem() + off);
+   }
+   void write8(u32 a, u32 v) {
+@@ -179,6 +210,7 @@ class Cpu final : public emu::SliceCore {
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return;
+     const u8 at = bus_.attr_off(off);
+     budget_ -= s32(bus_.penalty(at, 0)) + contend() + dram_page(at, a);
++    if (EMU_UNLIKELY(a - rt_lo_ < rt_span_)) realtime_access();  // local: 実時間で待つ範囲
+     if (EMU_UNLIKELY(at & Bus::kWrSlow)) bus_.slow_write8(a, off, u8(v)); else bus_.mem()[off] = u8(v);
+   }
+   void write16(u32 a, u32 v) {
+@@ -189,6 +221,7 @@ class Cpu final : public emu::SliceCore {
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return;
+     const u8 at = bus_.attr_off(off);
+     budget_ -= s32(bus_.penalty(at, 1)) + contend() + dram_page(at, a) + ((at & Bus::kClassMask) == Bus::kClsCs2 ? g_cs2WriteExtra16 : 0);
++    if (EMU_UNLIKELY(a - rt_lo_ < rt_span_)) realtime_access();  // local: 実時間で待つ範囲
+     if (EMU_UNLIKELY(at & Bus::kWrSlow)) bus_.slow_write16(a, off, u16(v)); else Bus::put16(bus_.mem() + off, u16(v));
+   }
+   void write32(u32 a, u32 v) {
+@@ -199,6 +232,7 @@ class Cpu final : public emu::SliceCore {
+     if (EMU_UNLIKELY(!bus_.translate(a, off))) return;
+     const u8 at = bus_.attr_off(off);
+     budget_ -= s32(bus_.penalty(at, 2)) + contend() + dram_page(at, a) + ((at & Bus::kClassMask) == Bus::kClsCs2 ? g_cs2WriteExtra32 : 0);
++    if (EMU_UNLIKELY(a - rt_lo_ < rt_span_)) realtime_access();  // local: 実時間で待つ範囲
+     if (EMU_UNLIKELY(at & Bus::kWrSlow)) bus_.slow_write32(a, off, v); else Bus::put32(bus_.mem() + off, v);
+   }
+   // local (calibrated timing): a data access holds up the instruction fetch for one state every other time (the
+@@ -246,6 +280,8 @@ class Cpu final : public emu::SliceCore {
+     page_pc_ = CellPages::page_base(pc);
+     return page_cells_ + CellPages::index_in_page(pc);
+   }
++  u32 rt_lo_ = 0, rt_span_ = 0;  // local: 実時間で待つ範囲 (set_realtime_range)
++  s64 rt_last_ = 0;  // local: 範囲への前の読み書きの時刻 (予算の単位)
+   u32 pc_of(const Cell* c) const { return page_pc_ + u32(c - page_cells_) * 2; }
+   // Branch target: odd addresses raise an address error; a target in the
+   // second word of an external fetch line pays for that line.
+@@ -294,8 +330,9 @@ class Cpu final : public emu::SliceCore {
+   }
+ 
+   // --- pending ---------------------------------------------------------------
++  bool irq_block_ = false;
+   void reeval_irq() {
+-    if (irq_level_ && irq_level_ > interrupt_mask()) raise(kPendIrq); else clear_pending(kPendIrq);
++    if (!irq_block_ && irq_level_ && irq_level_ > interrupt_mask()) raise(kPendIrq); else clear_pending(kPendIrq);
+   }
+   u32 wake_mask() const { return standby_ ? kPendNmi : (kPendNmi | kPendIrq | kPendDmaAddrErr); }
+ 

@@ -1,0 +1,15 @@
+diff --git a/source/cpu/sh2/dmac.cpp b/source/cpu/sh2/dmac.cpp
+index 0ea194d5..5f1315af 100644
+--- a/source/cpu/sh2/dmac.cpp
++++ b/source/cpu/sh2/dmac.cpp
+@@ -232,8 +232,8 @@ bool Dmac::transfer_unit(unsigned ch) {
+   // Bus time: two cycles in dual address mode, one in single address mode
+   // (9.3.4), each as long as the BSC makes the accessed area (9.3.5).
+   u32 states = 0;
+-  if (!src_is_dack) states += cost(c.sar, bytes);
+-  if (!dst_is_dack) states += cost(c.dar, bytes);
++  if (!src_is_dack) states += cost(c.sar, bytes) + cpu_.dma_dram_extra(c.sar);   // local: DRAM の行の模型 (cpu.hpp dma_dram_extra)
++  if (!dst_is_dack) states += cost(c.dar, bytes) + cpu_.dma_dram_extra(c.dar);
+   cpu_.stall(states);
+ 
+   // Address update (SM / DM: 00 fixed, 01 increment, 10 decrement, 11

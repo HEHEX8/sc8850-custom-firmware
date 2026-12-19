@@ -47,6 +47,8 @@ COPY8_STUB = 0x2d5220                       # 8 B event copy into the ASGN ring 
 STUBS_END = 0x2d5260
 SPIN = 24                                   # extra status polls before the drain loop goes back to the wait
 FAST_NOTE = None                            # sc8850_notefast.fast_addr() を mods が入れる (開発版のみ)
+EXT_SPIN = None                             # 2026-12-19 (Build 0177、開発版): (状態の番地, 長い待ちの回数)。表示の SysEx を組み立て中 (状態 = 2) は、
+                                            # 待ちが尽きても 1 回だけ長く待つ (パケットの間で眠って起き直すと高い)。+12 は使ったかの印 (パケットの頭で 0)
 
 HANDLER_LITERAL, STOCK_HANDLER = 0x275eec, 0x275f98
 LOOP_LITERAL, STOCK_READ = 0x27647c, 0x275ecc
@@ -132,6 +134,18 @@ def loop_stub(spin=SPIN):
     a.br(0x8b, 'have')                      # bf have
     a.w += [0x4310]                         # dt r3
     a.br(0x8b, 'next')                      # bf next (poll again)
+    if EXT_SPIN:
+        assert 1 <= EXT_SPIN[1] < 128
+        a.lit(4, EXT_SPIN[0])
+        a.w += [0x6042, 0x8802]             # mov.l @r4,r0 ; cmp/eq #2,r0 (表示の SysEx を組み立て中)
+        a.br(0x8b, 'idle0')
+        a.w += [0x5043, 0x2008]             # mov.l @(12,r4),r0 ; tst r0,r0 (まだ長く待っていない)
+        a.br(0x8b, 'idle0')
+        a.w += [0xe001, 0x1403]             # mov #1,r0 ; mov.l r0,@(12,r4)
+        a.w += [0xe300 | EXT_SPIN[1]]       # mov #ext,r3
+        a.bra('next')
+        a.w += [0x0009]
+        a.label('idle0')
     a.bra('idle')
     a.w += [0x0009]
     a.label('have')
@@ -150,6 +164,9 @@ def loop_stub(spin=SPIN):
     a.w += [0xe300 | spin]
     a.label('first')
     a.w += [0x6250, 0x2720, 0xe001, 0x2602]  # mov.b @r5,r2 ; mov.b r2,@r7 ; mov #1,r0 ; mov.l r0,@r6
+    if EXT_SPIN:
+        a.lit(4, EXT_SPIN[0] + 12)
+        a.w += [0xe000, 0x2402]             # mov #0,r0 ; mov.l r0,@r4 (長い待ちの印を戻す)
     a.bra('next')
     a.w += [0xe300 | spin]
     a.label('complete')

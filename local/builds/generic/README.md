@@ -6,7 +6,10 @@ Build 系列 (local/builds/buildNN、版表示 113C) とは別の系列。**専�
 作り方: `local/venv/bin/python tools/custom/sc8850_build_custom.py local/builds/generic/gNNNN --build N --generic --lsp` (`--splash` は付けられない)
 (`--generic` は tools/custom/sc8850_mods.py の `patches(..., generic=True)` と tools/custom/sc8850_usbflash.py の `image_patches(..., generic=True)`)
 
-## 方針 (2026-12-16、ユーザー)
+## 方針 (2026-12-16、ユーザー。2026-12-19 に改めた)
+2026-12-19 (G0008 から): 液晶ビットマップの表示 (専用の SysEx だが、SC-8850 Bitmap などで誰でも送れる) と、開発版の速さの改良・F1 + F4 で液晶を止める・書き換えの画面も入れる。
+抜くのはメーター出力・解析の命令・開発機の配線が前提のものだけ。
+
 専用の SysEx を送らないと働かないものは抜く。ALL モードの仕様変更 (機種の上限と規格の表示の反転) は入れる (外からの切り替え 30 11 は抜く)。
 ROM の吸い出しと USB の書き換えは入れる。起動画面は入れるが、改造 ROM であること・作った人・Claude 入りを示す絵にする (local/firmware/splash/splash_generic.pbm)。
 
@@ -20,7 +23,7 @@ ROM の吸い出しと USB の書き換えは入れる。起動画面は入れ�
 | 起動画面 (純正のロゴの後の画像) | sc8850_splash.py | G0002〜G0006。**G0007 から入れる** (絵は改造 ROM の表示 splash_generic.pbm) |
 | ALL の機種の上限の外からの切り替え (30 11) | sc8850_mapcap.py / usbflash.py | 専用の SysEx。ALL モードの仕様変更そのもの (パネルの ALL + INST MAP、規格の表示の反転) は G0007 から入れる |
 | 起動時のサブ MCU との挨拶の時間切れと立ち上げ直し | sc8850_bootretry.py | 開発機の GP0 → RESET のダイオードが前提 |
-| 液晶ビットマップの差分・即時表示 (20 1n / 21 / 22) | sc8850_bitmapfx.py | G0002 から。動画を送る専用の道具用。30 xx xx を USB 書き換えへ渡す小さな stub (0x2d2000) だけ残す |
+| 液晶ビットマップの差分・即時表示 (20 1n / 21 / 22) | sc8850_bitmapfx.py | G0002 から。動画を送る専用の道具用。**G0008 から入れる** (ユーザー 2026-12-19、0157〜0179 で応答がよくなったため)。G0007 までは30 xx xx を USB 書き換えへ渡す小さな stub (0x2d2000) だけ残す |
 
 フックしていたリテラル 4 つ (0x2748dc、0x274988、0x276338、0x2761f4) は Build 0063 / 純正の値に戻り、0x2d7400〜 と 0x2dd000〜0x2dffff は 0xff のまま。
 

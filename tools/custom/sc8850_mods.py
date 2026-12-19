@@ -39,6 +39,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import toolpath  # noqa: E402,F401
 import sc8850_allmeter as AM  # noqa: E402
 import sc8850_bitmapfx as BX  # noqa: E402
+import sc8850_lcdoff as LCDOFF  # noqa: E402
+import sc8850_xferscreen as XSCREEN  # noqa: E402
+import sc8850_lcdfast as LCDFAST  # noqa: E402
+import sc8850_levelfast as LEVELFAST  # noqa: E402
+import sc8850_meterloop as METERLOOP  # noqa: E402
+import sc8850_blitfast as BLITFAST  # noqa: E402
+import sc8850_ramswap as RAMSWAP  # noqa: E402
+import sc8850_tcbmove as TCBMOVE  # noqa: E402
+import sc8850_servtight as ST  # noqa: E402
 import sc8850_bugfix as BF  # noqa: E402
 import sc8850_hdrskip as HS  # noqa: E402
 import sc8850_dispfast as DF  # noqa: E402
@@ -96,7 +105,11 @@ def patches(img, splash=None, splash_ms=SP.SHOW_MS, generic=False, romdump=False
     遅れの改良 (0094〜0104) は 2026-10-21 に実機で確かめて汎用版にも入れる。起動の時間切れ (sc8850_bootretry.py) は開発機の GP0 → RESET の
     ダイオードが前提なので開発版だけ。
     USB の VID:PID は開発版・汎用版とも Roland の 0582:0003 のまま (sc8850_usbmidi.GENERIC_VID_PID、2026-10-19 に開発版もそろえた)。
-    romdump: ROM 吸い出し版。USB 書き換えの振り分けに命令 16 (sc8850_romdump.py) を足す。"""
+    romdump: ROM 吸い出し版。USB 書き換えの振り分けに命令 16 (sc8850_romdump.py) を足す。
+    2026-12-19 (G0008、ユーザー): 液晶ビットマップの表示 (0157〜0179 の圧縮・反転・USB の近道・直の転送) も汎用版に入れる。
+    あわせて開発版で入れてきた速さの改良 (servtight・lcdfast・levelfast・meterloop・blitfast・tcbmove・比べずに書く棒)・
+    F1 + F4 で液晶を止める・書き換えと吸い出しの画面も汎用版に。開発版だけに残すのは、専用ソフト向け (メーター出力 30 0E / 0F・
+    解析の命令) と開発機の配線が前提のもの (起動の立ち上げ直し・書き換え後の自動の再起動) だけ。"""
     out = list(SU.patches(img))
     su = bytearray(img)                      # SERV's hot code is relocated from the speed-up-patched image
     for a, d in out:
@@ -138,18 +151,22 @@ def patches(img, splash=None, splash_ms=SP.SHOW_MS, generic=False, romdump=False
         out += [(BASE + o, d) for o, d in MCAP.image_patches(bytes(img), romdump, generic)]
     out += [(BASE + o, d) for o, d in AM.image_patches(bytes(img))]
     out += [(BASE + o, d) for o, d in HS.image_patches(bytes(img))]
-    out += [(BASE + o, d) for o, d in PM.image_patches(bytes(img))]
+    out += [(BASE + o, d) for o, d in PM.image_patches(bytes(img), fast=True)]   # 2026-12-19 (Build 0167): 比べずに書く棒 (G0008 から汎用版にも)
     out += [(BASE + o, d) for o, d in PF.image_patches(bytes(img))]
-    out += [(BASE + o, d) for o, d in BX.image_patches(bytes(img), generic)]
+    out += [(BASE + o, d) for o, d in BX.image_patches(bytes(img), False)]   # 液晶ビットマップの表示 (G0008 から汎用版にも)
     out += [(BASE + o, d) for o, d in UM.image_patches(bytes(img), vid=UM.GENERIC_VID_PID[0], pid=UM.GENERIC_VID_PID[1])]  # Roland の番号のまま
     UF.FAST_NOTE = NQ.fast_addr()            # ノート・オン / オフの近道 (2026-10-21、sc8850_notefast.py。実機で確かめて汎用版にも)
+    BX.NOTE_FAST = NQ.fast_addr()
+    if True:                                 # 2026-12-19 (Build 0177、G0008 から汎用版にも): 表示の SysEx の近道 (sc8850_bitmapfx.py の fastd) を先に通し、ほかはノートの近道へ
+        UF.FAST_NOTE = BX.fastd_addr()
+        UF.EXT_SPIN = (BX.FSTATE, 120)
     out += [(BASE + o, d) for o, d in UF.image_patches(bytes(img))]
     nft = [(BASE + o, d) for o, d in SR.nf_table_patches(bytes(su))]   # notefix の表は内蔵 RAM の速い道へ (servram の NOTE_PATH、2026-10-21)
     out += [(BASE + o, d) for o, d in NF.image_patches(bytes(img)) if not any(BASE + o == a for a, _ in nft)] + nft
     out += [(BASE + o, d) for o, d in B2.image_patches(bytes(img))]
     out += [(BASE + o, d) for o, d in B3.image_patches(bytes(img))]   # 確定した不具合の第 3 束 (#21 ほか、2026-12-16)
     out += [(BASE + o, d) for o, d in PQ.image_patches(bytes(img))]
-    out += [(BASE + o, d) for o, d in UFL.image_patches(bytes(img), generic, romdump)]
+    out += [(BASE + o, d) for o, d in UFL.image_patches(bytes(img), generic, romdump, screen=True)]   # 書き換えの画面は G0008 から汎用版にも
     if not generic:                          # 起動時のサブ MCU との挨拶に時間切れと立ち上げ直し (usbflash の DIAG の起動の stub から、2026-10-21)
         import sc8850_usbflash as _UFL
         assert _UFL.BOOT_CALL == BR.ORG
@@ -199,12 +216,83 @@ def patches(img, splash=None, splash_ms=SP.SHOW_MS, generic=False, romdump=False
             out[hit[0]] = (a, d[:BASE + wo - a] + wd + d[BASE + wo - a + 4:])
         else:
             out.append((BASE + wo, wd))
+    if True:                                 # F1 + F4 で液晶を止める (Build 0158、第 118 回。G0008 から汎用版にも): 周期の処理・転送・キーの取り出しの定数の今の呼び先の前に
+        tmp = bytearray(img)                 # (周期の処理はメーターの描画の前、メーターの出力 MO と動画の復号 BX はこの後でさらに前につながる)
+        for a, d in out:
+            tmp[a - BASE:a - BASE + len(d)] = d
+        lo = [(BASE + o, d) for o, d in LCDOFF.image_patches(bytes(tmp))]
+        lits = {a for a, d in lo if len(d) == 4}
+        out = [(a, d) for a, d in out if not (a in lits and len(d) == 4)] + lo
     if not generic and not os.environ.get('MODS_NO_DEV'):
         tmp = bytearray(img)                 # the level / count output chains behind the meter-rate stub on MAIN's tick
         for a, d in out:
             tmp[a - BASE:a - BASE + len(d)] = d
         mo = [(BASE + o, d) for o, d in MO.image_patches(bytes(tmp), romdump)]
         out = [(a, d) for a, d in out if a not in {x for x, _ in mo}] + mo
+    if True:                                 # 21 / 22 の復号は MAIN の周期の処理で (Build 0157、第 118 回): 周期の処理の定数はメーターの stub の前につなぐ (最後に)
+        tmp = bytearray(img)
+        for a, d in out:
+            tmp[a - BASE:a - BASE + len(d)] = d
+        bq = [(BASE + o, d) for o, d in BX.tick_patches(bytes(tmp))]
+        out = [(a, d) for a, d in out if not (a == BX.TICK_LITERAL and len(d) == 4)] + bq
+    if not os.environ.get('MODS_NO_SERVTIGHT'):   # SERV の 1 巡の決まって払う分を詰める (Build 0159、第 118 回。G0008 から汎用版にも): 既存の書き込みの中に収まるものは差し込む
+        tmp = bytearray(img)
+        for a, d in out:
+            tmp[a - BASE:a - BASE + len(d)] = d
+        for o, d in ST.image_patches(bytes(tmp)):
+            na = BASE + o
+            hit = [k for k, (a2, d2) in enumerate(out) if a2 < na + len(d) and na < a2 + len(d2)]
+            if not hit:
+                out.append((na, d))
+                continue
+            assert len(hit) == 1, hex(na)
+            a2, d2 = out[hit[0]]
+            assert a2 <= na and na + len(d) <= a2 + len(d2), hex(na)
+            out[hit[0]] = (a2, d2[:na - a2] + d + d2[na - a2 + len(d):])
+    if not generic and os.environ.get('MODS_RAMSWAP') and not os.environ.get('MODS_SLOT2RAM') and not os.environ.get('MODS_NO_SERVTIGHT'):   # 試し: 内蔵 RAM の割り振りの入れ替え (Build 0171、案 A)。実機で遅れが増えたので既定では入れない (MODS_RAMSWAP=1 で入れる)
+        RAMSWAP.apply(out, su, img)
+    if not generic and os.environ.get('MODS_SLOT2RAM') and SR.P716C:   # 試し (2026-12-19): PRON の p716c を内蔵 RAM から出し、空いた所に SERV の枠のループ (servtight の slot2) を置く
+        _, where = SR.ram_image(bytes(su))
+        ra = where['p716c']
+        room = min(v for v in where.values() if v > ra) - ra
+        out = [(a2, d2) for a2, d2 in out if not (a2 in SR.P716C_ENTRIES and len(d2) == 12)]   # フラッシュの 0x2070c4 / 0x20716c は元のまま (PRON はフラッシュで動く)
+        tmp = bytearray(img)
+        for a2, d2 in out:
+            tmp[a2 - BASE:a2 - BASE + len(d2)] = d2
+        tmp[ST.SLOT2_CALLER - BASE:ST.SLOT2_CALLER - BASE + 4] = ST.SLOT2_FN.to_bytes(4, 'big')   # (build_slot2 は元の呼び先を確かめる)
+        code2, lab2 = ST.build_slot2(bytes(tmp), org=ra)
+        assert len(code2) <= room, (len(code2), room)
+        def splice(addr, data):
+            k = [i for i, (a2, d2) in enumerate(out) if a2 <= addr and addr + len(data) <= a2 + len(d2)]
+            assert len(k) == 1, hex(addr)
+            a2, d2 = out[k[0]]
+            out[k[0]] = (a2, d2[:addr - a2] + data + d2[addr - a2 + len(data):])
+        splice(SR.IMAGE + (ra - SR.RAM_LO), code2 + bytes(room - len(code2)))   # 起動時に写す像の中の p716c の所
+        splice(ST.SLOT2_CALLER, lab2['slot'].to_bytes(4, 'big'))
+    if not os.environ.get('MODS_NO_LCDFAST'):   # (G0008 から汎用版にも)   # 液晶の絵の写しを内蔵 ROM の写しで (Build 0167、開発版だけ)
+        out += [(BASE + o, d) for o, d in LCDFAST.image_patches(bytes(img))]
+    if not os.environ.get('MODS_NO_LEVELFAST'):   # (G0008 から汎用版にも)   # パートのメーターのレベル 0x204e90 を詰めた形に (Build 0168、開発版だけ)
+        out += [(BASE + o, d) for o, d in LEVELFAST.image_patches(bytes(img))]
+    if not os.environ.get('MODS_NO_METERLOOP'):   # (G0008 から汎用版にも)   # 演奏画面のメーターの 1 回分 0x293cd2 を 1 つのループに (Build 0169、開発版だけ): ほかの改造を当てた後の定数を読む
+        tmp = bytearray(img)
+        for a, d in out:
+            tmp[a - BASE:a - BASE + len(d)] = d
+        out += [(BASE + o, d) for o, d in METERLOOP.image_patches(bytes(tmp))]
+    if not os.environ.get('MODS_NO_BLITFAST'):   # (G0008 から汎用版にも)   # 1 ビットの絵を裏の絵へ描く 0x27380c を速く (Build 0170、開発版だけ)
+        tmp = bytearray(img)
+        for a, d in out:
+            tmp[a - BASE:a - BASE + len(d)] = d
+        out += [(BASE + o, d) for o, d in BLITFAST.image_patches(bytes(tmp))]
+    if True:                                 # 転送中・吸い出し中の画面 (2026-12-19、G0008 から汎用版にも): 液晶への転送とアイドルの定数の今の呼び先の前に
+        tmp = bytearray(img)
+        for a, d in out:
+            tmp[a - BASE:a - BASE + len(d)] = d
+        xs = [(BASE + o, d) for o, d in XSCREEN.image_patches(bytes(tmp))]
+        lits = {a for a, d in xs if len(d) == 4}
+        out = [(a, d) for a, d in out if not (a in lits and len(d) == 4)] + xs
+    if (not os.environ.get('MODS_NO_TCBMOVE') and not os.environ.get('MODS_RAMSWAP') and not os.environ.get('MODS_SLOT2RAM')
+            and not os.environ.get('MODS_NO_SERVTIGHT')):   # RTOS の TCB を並べ替えて空けた内蔵 RAM に枠のループ (Build 0172、開発版だけ、最後に当てる)
+        TCBMOVE.apply(out, img)
     spans = sorted((a, a + len(d)) for a, d in out)
     assert all(b[0] >= a[1] for a, b in zip(spans, spans[1:])), 'overlapping patches'
     for a, d in out:

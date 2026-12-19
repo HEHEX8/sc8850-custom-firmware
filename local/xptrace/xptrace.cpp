@@ -888,6 +888,8 @@ int main(int argc, char** argv)
 				r.pr = Ret;
 				r.pc = fn;
 				cpu.set_sleeping(false);
+				if (std::getenv("XPTRACE_CALLNOIRQ"))	// 呼んでいる間は割り込みを受けない (ほかのタスクへの切り替えも起きない、2026-12-18)
+					cpu.set_irq_block(true);
 				const uint64_t s0 = cpu.total_states();
 				for (int i = 0; i < 5000000; ++i)
 				{
@@ -899,6 +901,7 @@ int main(int argc, char** argv)
 					if (cpu.regs().pc == Ret) break;
 				}
 				used = cpu.total_states() - s0;
+				cpu.set_irq_block(false);
 				r0 = cpu.regs().r[0];
 				cpu.rewind_states(t0);
 			}
@@ -915,12 +918,14 @@ int main(int argc, char** argv)
 			std::string a, h;
 			is >> a;
 			uint32_t addr = std::strtoul(a.c_str(), nullptr, 16);
+			const uint32_t a0 = addr;
 			while (is >> h)
 			{
 				if (auto* q = sc.busPtr(addr))
 					*q = static_cast<uint8_t>(std::strtoul(h.c_str(), nullptr, 16));
 				++addr;
 			}
+			sc.machine().cpu().invalidate_range(a0, addr - a0);	// 解読済みの命令を捨てる (実行したことのあるコードの書き換え、2026-12-18)
 		}
 		else if (cmd == "dumpram")
 		{
@@ -937,6 +942,13 @@ int main(int argc, char** argv)
 		}
 		else if (cmd == "snap")
 			is >> snapEvery;
+		else if (cmd == "writerange")	// writerange <lo hex> <hi hex>: XPTRACE_WRITEPC の記録の範囲を途中で替える (2026-12-18、0 0 で止める)
+		{
+			std::string lo, hi;
+			is >> lo >> hi;
+			g_wLo = std::strtoul(lo.c_str(), nullptr, 16);
+			g_wHi = std::strtoul(hi.c_str(), nullptr, 16);
+		}
 		else if (cmd == "writes")
 		{
 			int on;
