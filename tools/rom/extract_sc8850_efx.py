@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Insertion-effect (EFX) types and their parameters from the SC-8850 owner's manual (your
-own copy), as text from `pdftotext -layout`: type number, the two bytes sent to 40 03 00,
-and for each parameter its number, address (40 03 xx) and value range. Only these facts are
-kept; the manual's descriptions are not.
+"""SC-8850 の取扱説明書 (自分で持っている写し) の `pdftotext -layout` の文から、挿入エフェクト (EFX) の種類と
+そのパラメーターを取り出す: 種類の番号、40 03 00 に送る 2 バイト、
+パラメーターごとの番号、番地 (40 03 xx)、値の範囲。残すのはこれらの事実だけで、
+説明書の説明は残さない。
 
     pdftotext -layout SC-8850_UserManual.pdf manual.txt
     local/venv/bin/python tools/rom/extract_sc8850_efx.py manual.txt -o local/definitions/sc8850_efx.json
@@ -22,8 +22,8 @@ def width(s):
 
 
 def columns(page):
-    """The page's text as its left column, then its right column (split where segments start
-    right of the middle, by display width)."""
+    """ページの文を、左の列、次に右の列として返す (区切りの始まりが表示の幅で真ん中より右にある所で
+    分ける)。"""
     left, right = [], []
     for line in page.split('\n'):
         l, r = [], []
@@ -66,7 +66,7 @@ def main():
                                       'range': p.group(4).strip(),
                                       'mark': {'＋': 'controlled by EFX CONTROL', '+': 'controlled by EFX CONTROL',
                                                '＃': 'output', '#': 'output'}.get(p.group(1), None)})
-    # keep one entry per type number (the list section; earlier examples in the text repeat names)
+    # 種類の番号ごとに 1 項目だけ残す (一覧の部分。文の前のほうの例は名前を繰り返す)
     by = {}
     for t in types:
         if t['bytes'] and (t['number'] not in by or len(t['params']) > len(by[t['number']]['params'])):
@@ -81,7 +81,7 @@ def main():
         t['params'] = sorted(ps, key=lambda p: p['address'])
         t['type'] = ''.join(t.pop('bytes'))
     json.dump(out, open(a.output, 'w'), ensure_ascii=False, indent=1)
-    print(f'{len(out)} EFX types, {sum(len(t["params"]) for t in out)} parameters')
+    print(f'EFX の種類 {len(out)} 個、パラメーター {sum(len(t["params"]) for t in out)} 個')
 
 
 if __name__ == '__main__':

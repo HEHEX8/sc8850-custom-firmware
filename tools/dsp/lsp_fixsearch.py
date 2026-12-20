@@ -84,4 +84,4 @@ with __import__('multiprocessing').get_context('fork').Pool(int(os.environ.get('
         if c:
             found.append(c); print('OK  %s %s g=%s f1=%x f2=%x J=%x S=%x dest=%x'%(c[0],c[1],'-' if c[2] is None else '%x'%c[2],*c[3:])); sys.stdout.flush()
             if MAXF and len(found)>=MAXF: pool.terminate(); break
-print(i+1, '通り試して', len(found), '個見つけた、', round(time.time()-t0), '秒')
+print('見つけた数', len(found), '/ 試した数', i+1, '、かかった時間', round(time.time()-t0), '秒')

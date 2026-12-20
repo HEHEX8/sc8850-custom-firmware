@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Extracts every picture in the SC-8850 ROMs as PNG.
+"""SC-8850 の ROM の中の絵をすべて PNG で取り出す。
 
     python3 tools/rom/sc8850_images.py local/rom/unpacked/images
 
-- Program ROM R01678145: the LCD image catalog at 0x4eb98-0x503f0 (779 entries of 8 bytes: width, height,
-  0, 0, bus address) and the images it points to, packed back to back at 0x3fde0-0x4eb97 (rows of
-  ceil(width / 8) bytes, bit 7 = left, 1 = dot on). The catalog index is the image number the firmware uses;
-  the three fonts (8 x 11, 6 x 7, 6 x 8) are runs of it.
-- Internal boot ROM R01783490: the "SOUND Canvas" power-on logo at 0x11b4 (160 x 64, 20 bytes a row,
-  each byte bit-reversed before it goes to the SED1335, so bit 0 = left).
+- プログラム ROM R01678145: 0x4eb98-0x503f0 の液晶の絵の目録 (8 バイトの項目 779 個: 幅、高さ、
+  0、0、バスの番地) と、それが指す絵。絵は 0x3fde0-0x4eb97 に隙間なく詰まっている (行は
+  ceil(幅 / 8) バイト、ビット 7 = 左、1 = 点が付く)。目録の番号は、ファームが使う絵の番号。
+  3 つのフォント (8 x 11、6 x 7、6 x 8) はその連なり。
+- 内蔵の起動 ROM R01783490: 0x11b4 の "SOUND Canvas" の電源投入時のロゴ (160 x 64、1 行 20 バイト、
+  どのバイトも SED1335 へ送る前にビットを逆順にするので、ビット 0 = 左)。
 
-Writes one PNG per image at the LCD's own size (black dots on white), sheets per group scaled up with the
-catalog numbers, and index.json. The ROM stores 118 of the 779 as byte-identical copies at their own addresses
-(mostly instrument icons shared by variations); index.json marks each with same_as = the first one.
+絵ごとに液晶そのものの大きさで PNG を 1 つ書き (白地に黒い点)、まとまりごとに目録の番号つきで拡大した一覧の絵と、
+index.json を書く。ROM は 779 個のうち 118 個を、それぞれの番地にバイト単位で同じ写しとして持つ
+(ほとんどは変化形で共有する楽器のアイコン)。index.json は、どれにも same_as = 最初のもの、の印を付ける。
 """
 import argparse
 import json
@@ -29,7 +29,7 @@ CATALOG = 0x4eb98
 CATALOG_END = 0x503f0
 LOGO = 0x11b4
 
-# runs of the catalog: (first, last, name, first character code for fonts)
+# 目録の連なり: (最初, 最後, 名前, フォントなら最初の文字の符号)
 GROUPS = [
     (0, 95, 'font_8x11', 0x20),
     (96, 96, 'misc', None),
@@ -41,7 +41,7 @@ GROUPS = [
 
 
 def write_png(path, rows, scale=1, on=0, off=255):
-    """rows: list of lists of 0/1 (1 = dot on)."""
+    """rows: 0/1 の並びの並び (1 = 点が付く)。"""
     h, w = len(rows), len(rows[0])
     raw = b''.join(b'\0' + bytes(on if v else off for v in row for _ in range(scale))
                    for row in rows for _ in range(scale))
@@ -65,7 +65,7 @@ def bitmap(data, off, w, h, msb_left=True):
     return rows
 
 
-# 3 x 5 digits for the sheet labels
+# 一覧の絵の名札のための 3 x 5 の数字
 DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001',
           '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111']
 
@@ -82,13 +82,13 @@ def label(n):
 
 
 def sheet(items, cols):
-    """items: (number, rows). Cells sized to the largest image, number above each, grey grid between cells."""
+    """items: (番号, 行)。枠は最も大きな絵に合わせ、それぞれの上に番号、枠の間に灰色の格子。"""
     cw = max(max(len(r[0]) for _, r in items), 4 * len(str(items[-1][0])))
     chh = max(len(r) for _, r in items)
     cellw, cellh = cw + 2, chh + 9
     nrows = (len(items) + cols - 1) // cols
     W, H = cols * cellw + 1, nrows * cellh + 1
-    px = [[0] * W for _ in range(H)]          # 0 = white, 1 = black, 2 = grid
+    px = [[0] * W for _ in range(H)]          # 0 = 白、1 = 黒、2 = 格子
     for x in range(W):
         for y in range(0, H, cellh):
             px[y][x] = 2
@@ -163,7 +163,7 @@ def main():
         cols = {'font_8x11': 16, 'font_6x7': 16, 'font_6x8': 16, 'inst_40x32': 16}.get(name, 12)
         write_sheet(os.path.join(a.out, f'sheet_{name}.png'), sheet(items, cols))
     json.dump(index, open(os.path.join(a.out, 'index.json'), 'w'), indent=1, ensure_ascii=False)
-    print(f'{len(index["images"])} catalog images ({len(first_of)} distinct) + boot logo -> {a.out}')
+    print(f'目録の絵 {len(index["images"])} 個 (うち別のもの {len(first_of)} 個) + 起動のロゴ -> {a.out}')
 
 
 if __name__ == '__main__':

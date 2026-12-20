@@ -1,11 +1,11 @@
-// SC-8850 analysis driver (local): boots the board on 88lib, runs a script from stdin and
-// logs every per-voice register write of both XP tone chips.
+// SC-8850 の解析の駆動役 (手元用): 88lib で基板を起動し、標準入力の台本を走らせ、
+// 2 つの XP の音源チップへの、ボイスごとのレジスターの書き込みをすべて記録する。
 //
 //   xptrace <rom dir> <wave image> <trace out> [<wav out>] < script
 //
-// Script lines:  wait <samples> | midi <hex bytes...> | poke <data flash offset hex> <byte hex>...
-//                | mark <text> | quiet (stop writing audio) | audio (resume)
-// Trace lines:   <sample> <chip> <bank hex> <voice> <value hex>   and   # <sample> mark <text>
+// 台本の行:  wait <サンプル> | midi <16 進のバイト...> | poke <データのフラッシュの位置 16 進> <バイト 16 進>...
+//                | mark <文字> | quiet (音の書き出しを止める) | audio (再開)
+// 記録の行:   <サンプル> <チップ> <バンク 16 進> <ボイス> <値 16 進>   と   # <サンプル> mark <文字>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -23,18 +23,18 @@
 #include <tuple>
 
 static std::map<uint32_t, uint32_t> g_reads;
-static bool g_readTraceAll = true;	// false while only readpc is on
+static bool g_readTraceAll = true;	// readpc だけが入っている間は false
 static std::map<uint32_t, uint32_t> g_code;
 static void codeHook(uint32_t _a) { ++g_code[_a]; }
-// readpc: (address << 32 | reading PC) -> count, for reads of [g_pcLo, g_pcHi)
+// readpc: (番地 << 32 | 読んだ PC) -> 回数、[g_pcLo, g_pcHi) の読み取りについて
 static std::map<uint64_t, uint32_t> g_pairs;
 static uint32_t g_pcLo = 0, g_pcHi = 0;
-// XPTRACE_WRITEPC="lo hi": log every write into [lo, hi) as 'W sample addr width value pc' to stderr
+// XPTRACE_WRITEPC="lo hi": [lo, hi) への書き込みをすべて 'W sample addr width value pc' の形で標準エラーに出す
 static uint32_t g_wLo = 0, g_wHi = 0;
 static uint64_t* g_nowPtr = nullptr;
 static bool g_wAgg = false;
-static int g_wStack = 0;	// XPTRACE_WRITESTACK=n: with each logged write, n stack words (return-address candidates) from R15
-static sh2::Machine* g_wMachine = nullptr;	// XPTRACE_WRITEAGG=1: count (address, pc) instead of logging; dumped by 'writeagg' as 'WA addr pc n'
+static int g_wStack = 0;	// XPTRACE_WRITESTACK=n: 記録する書き込みごとに、R15 からスタックの語を n 個 (戻り先の候補)
+static sh2::Machine* g_wMachine = nullptr;	// XPTRACE_WRITEAGG=1: 記録の代わりに (番地, pc) を数える。'writeagg' で 'WA addr pc n' として書き出す
 static std::map<uint64_t, uint32_t> g_wPairs;
 static void writeHook(uint32_t _w, uint32_t _v, uint32_t _pc, uint32_t _pr)
 {
@@ -68,7 +68,7 @@ static void writeHook(uint32_t _w, uint32_t _v, uint32_t _pc, uint32_t _pr)
 }
 static void readHook(uint32_t _w)
 {
-	// bits 28-29: access width (0 byte, 1 word, 2 long); every byte of the access counts
+	// ビット 28-29: 読み書きの幅 (0 バイト、1 語、2 ロング)。その読み書きのバイトはどれも数える
 	const uint32_t n = 1u << ((_w >> 28) & 3);
 	const uint32_t a0 = _w & 0x0fffffff;
 	if (a0 < g_pcHi && a0 + n > g_pcLo)
@@ -81,18 +81,18 @@ static void readHook(uint32_t _w)
 }
 
 
-// profile: statistical PC sampling of the SH (a scheduler event every g_profPeriod states). Awake samples
-// count (pc, pr, interrupt mask); asleep ones count apart. Busy fraction per 1 ms block for load-over-time.
+// profile: SH の PC を統計的に拾う (g_profPeriod ステートごとにスケジューラーの事象)。起きているサンプルは
+// (pc, pr, 割り込みのマスク) で数え、眠っているものは別に数える。時間に沿った負荷のため、1 ms の区間ごとの忙しさも取る。
 struct Prof
 {
-	bool timeline = false;	// profile 2: every awake sample as 'QT states pc pr r15 imask'
+	bool timeline = false;	// profile 2: 起きているサンプルを毎回 'QT states pc pr r15 imask' で出す
 	FILE* tr = nullptr;
 	sh2::Machine* m = nullptr;
 	uint64_t period = 97;
 	bool on = false;
 	std::map<std::tuple<uint64_t, uint32_t, uint32_t>, uint32_t> hist;	// (pc << 32 | pr, imask, r15) -> n
 	uint64_t awake = 0, asleep = 0;
-	uint32_t idleLo = 0, idleHi = 0;	// stack of the idle task: samples there at mask 0 count as idle
+	uint32_t idleLo = 0, idleHi = 0;	// アイドルのタスクのスタック: マスク 0 でそこにあるサンプルはアイドルと数える
 	std::map<uint64_t, std::pair<uint32_t, uint32_t>> perMs;	// ms -> (busy, total)
 };
 static Prof g_prof;
@@ -135,7 +135,7 @@ int main(int argc, char** argv)
 	const std::string dir = argv[1];
 	auto wave = readFile(argv[2]);
 	std::vector<uint8_t> w0(wave.begin(), wave.begin() + 0x1000000), w1(wave.begin() + 0x1000000, wave.end());
-	// the script; leading 'rompatch <offset hex> <bytes hex...>' lines change the data ROM before boot
+	// 台本。頭の 'rompatch <位置 16 進> <バイト 16 進...>' の行は、起動の前にデータ ROM を書き換える
 	std::vector<std::string> script;
 	for (std::string l; std::getline(std::cin, l);)
 		script.push_back(l);
@@ -154,7 +154,7 @@ int main(int argc, char** argv)
 		while (is >> h)
 			target.at(addr++) = static_cast<uint8_t>(std::strtoul(h.c_str(), nullptr, 16));
 	}
-	// XPTRACE_LSP2DELAY=1: the LSP's taken jumps land two instructions after the jump word (lsp_interpreter.h)
+	// XPTRACE_LSP2DELAY=1: LSP の成立した跳びは、跳びの語の 2 命令後に着く (lsp_interpreter.h)
 	const bool factory = std::getenv("XPTRACE_NO_FACTORY") == nullptr;
 	emu88Lib::Sc8850 sc(readFile(dir + "/sc8850_boot.bin"), std::move(prog), std::move(data), w0, w1, factory);
 	if (!sc.isValid())
@@ -166,7 +166,7 @@ int main(int argc, char** argv)
 	FILE* wav = argc > 4 ? std::fopen(argv[4], "wb") : nullptr;
 	uint64_t now = 0;
 	bool audio = true;
-	// the last 0.2 s of output (frames), for the sampler commands (holdadaptive, waitzero)
+	// 出力の最後の 0.2 秒 (フレーム)。サンプラーの命令 (holdadaptive、waitzero) 用
 	std::deque<std::pair<int32_t, int32_t>> recent;
 	uint64_t snapEvery = 0;
 	auto snapshot = [&]()
@@ -208,8 +208,8 @@ int main(int argc, char** argv)
 			}
 		}
 	};
-	// power-on: the intro and the firmware's own setup, unlogged (XPTRACE_COVER=1: read and code
-	// traces run from reset, as if the script began with readtrace 1 / codetrace 1)
+	// 電源投入: 起動の演出とファーム自身の設定、記録しない (XPTRACE_COVER=1: 読み取りとコードの
+	// 記録をリセットから取る。台本が readtrace 1 / codetrace 1 で始まったのと同じ)
 	if (std::getenv("XPTRACE_COVER"))
 	{
 		sh2::g_readTrace = readHook;
@@ -232,10 +232,10 @@ int main(int argc, char** argv)
 		g_wStack = std::getenv("XPTRACE_WRITESTACK") ? std::atoi(std::getenv("XPTRACE_WRITESTACK")) : 0;
 		g_wMachine = &sc.machine();
 	}
-	// XPTRACE_EXC=1: CPU error exceptions (illegal / slot illegal / address errors / TRAPA) and resets to stderr as 'X <now> vec pc'
+	// XPTRACE_EXC=1: CPU のエラーの例外 (不正命令 / スロットの不正命令 / アドレス・エラー / TRAPA) とリセットを、標準エラーに 'X <now> vec pc' で出す
 	if (std::getenv("XPTRACE_EXC"))
 		sh2::g_excTrace = [](uint32_t _v, uint32_t _pc) { std::fprintf(stderr, "X %llu %u %x\n", g_nowPtr ? static_cast<unsigned long long>(*g_nowPtr) : 0ull, _v, _pc); };
-	// XPTRACE_READPC="lo hi" (hex): readpc from power-on; dump with 'readpc 0 0'
+	// XPTRACE_READPC="lo hi" (16 進): 電源投入から readpc。'readpc 0 0' で書き出す
 	if (const char* rp = std::getenv("XPTRACE_READPC"))
 	{
 		char* e = nullptr;
@@ -247,18 +247,18 @@ int main(int argc, char** argv)
 			sh2::g_readTrace = readHook;
 		}
 	}
-	// XPTRACE_DIN=1: rear selector at MIDI (physical DIN in, SCI 0) instead of USB
+	// XPTRACE_DIN=1: 背面の切り替えを USB でなく MIDI に (本物の DIN の入力、SCI 0)
 	const bool din = std::getenv("XPTRACE_DIN") != nullptr;
 	const uint8_t sciPort = std::getenv("XPTRACE_SCIPORT") ? static_cast<uint8_t>(std::atoi(std::getenv("XPTRACE_SCIPORT"))) : 0;
 	if (din)
 		sc.setMidiTransport(emu88Lib::Sc8850::MidiTransport::Sci);
-	// XPTRACE_SELV=<hex 0..3ff>: rear selector voltage (after XPTRACE_DIN)
+	// XPTRACE_SELV=<16 進 0..3ff>: 背面の切り替えの電圧 (XPTRACE_DIN の後)
 	if (const char* sv = std::getenv("XPTRACE_SELV"))
 		sc.setSelv(static_cast<uint16_t>(std::strtoul(sv, nullptr, 16)));
-	// XPTRACE_BOOTBUTTONS=<hex bitmap of Sc8850Button>: buttons held through power-on (released after 3 s)
+	// XPTRACE_BOOTBUTTONS=<Sc8850Button の 16 進のビット表>: 電源投入の間押し続けるボタン (3 秒後に離す)
 	if (const char* bb = std::getenv("XPTRACE_BOOTBUTTONS"))
 	{
-		// one press every 50 ms (each key packet needs its own gate-array interrupt), held until 3 s
+		// 50 ms ごとに 1 回押す (キーの小包ごとにゲートアレイの割り込みが要る)。3 秒まで押し続ける
 		const uint32_t want = static_cast<uint32_t>(std::strtoul(bb, nullptr, 16));
 		const double t0 = std::getenv("XPTRACE_BOOTDELAY") ? std::atof(std::getenv("XPTRACE_BOOTDELAY")) : 0.0;
 		run(static_cast<uint64_t>(t0 * 32000));
@@ -281,7 +281,7 @@ int main(int argc, char** argv)
 	}
 	else if (const char* bf = std::getenv("XPTRACE_BOOTFRAMES"))
 	{
-		// XPTRACE_BOOTFRAMES=<dir>: the display every 50 ms through the 10 s power-on, as <dir>/boot_NNN.pbm
+		// XPTRACE_BOOTFRAMES=<フォルダー>: 10 秒の電源投入の間、50 ms ごとの画面を <フォルダー>/boot_NNN.pbm に
 		for (uint32_t i = 0; i < 200; ++i)
 		{
 			run(1600);
@@ -328,7 +328,7 @@ int main(int argc, char** argv)
 				b.push_back(static_cast<uint8_t>(std::strtoul(h.c_str(), nullptr, 16)));
 			if (din)
 			{
-				// 31250 baud: one byte per 320 us = ~10 samples
+				// 31250 baud: 1 バイト 320 us = 約 10 サンプル
 				for (const auto c : b)
 				{
 					sc.sciMidiIn(sciPort, c);
@@ -338,7 +338,7 @@ int main(int argc, char** argv)
 			else
 			sc.usbMidiIn(0, b.data(), b.size());
 		}
-		else if (cmd == "midip")	// midip <usb port 0|1> <hex bytes...>: MIDI on USB port A / B
+		else if (cmd == "midip")	// midip <USB のポート 0|1> <16 進のバイト...>: USB のポート A / B へ MIDI
 		{
 			int port;
 			is >> port;
@@ -348,13 +348,13 @@ int main(int argc, char** argv)
 				b.push_back(static_cast<uint8_t>(std::strtoul(h.c_str(), nullptr, 16)));
 			sc.usbMidiIn(static_cast<uint8_t>(port), b.data(), b.size());
 		}
-		else if (cmd == "poke16")	// poke16 <hex addr> <hex value>: a bus write (experiment, e.g. BSC wait states)
+		else if (cmd == "poke16")	// poke16 <番地 16 進> <値 16 進>: バスへの書き込み (試し、例 BSC の待ちの数)
 		{
 			std::string a, v;
 			is >> a >> v;
 			sc.machine().cpu().bus().write16(static_cast<uint32_t>(std::strtoul(a.c_str(), nullptr, 16)), static_cast<uint16_t>(std::strtoul(v.c_str(), nullptr, 16)));
 		}
-		else if (cmd == "peek16")	// peek16 <hex addr>: 'K addr value' to stdout (a bus read, e.g. BSC registers)
+		else if (cmd == "peek16")	// peek16 <番地 16 進>: 標準出力に 'K addr value' (バスの読み取り、例 BSC のレジスター)
 		{
 			std::string a;
 			is >> a;
@@ -411,7 +411,7 @@ int main(int argc, char** argv)
 					std::fprintf(tr, "C %x %u\n", a, n);
 			}
 		}
-		else if (cmd == "profile")	// profile 1|2 [period states [idle stack lo hi]] (2: also every awake sample as 'QT states pc pr r15 imask') | profile 0: dump 'Q pc pr imask n', 'QS awake asleep', 'QM ms awake total'
+		else if (cmd == "profile")	// profile 1|2 [周期のステート [アイドルのスタック lo hi]] (2: 起きているサンプルも毎回 'QT states pc pr r15 imask' で) | profile 0: 'Q pc pr imask n'、'QS awake asleep'、'QM ms awake total' を書き出す
 		{
 			int on;
 			is >> on;
@@ -443,19 +443,19 @@ int main(int argc, char** argv)
 				std::fprintf(tr, "QS %llu %llu\n", static_cast<unsigned long long>(g_prof.awake), static_cast<unsigned long long>(g_prof.asleep));
 			}
 		}
-		else if (cmd == "button")	// button <index (Sc8850Button)> <1 pressed | 0 released>
+		else if (cmd == "button")	// button <番号 (Sc8850Button)> <1 押す | 0 離す>
 		{
 			int b, on;
 			is >> b >> on;
 			sc.setButton(static_cast<uint32_t>(b), on != 0);
 		}
-		else if (cmd == "encoder")	// encoder <delta>
+		else if (cmd == "encoder")	// encoder <回す量>
 		{
 			int dlt;
 			is >> dlt;
 			sc.turnEncoder(static_cast<int8_t>(dlt));
 		}
-		else if (cmd == "lcd")	// lcd <path>: the display as a PBM image
+		else if (cmd == "lcd")	// lcd <パス>: 画面を PBM の絵で
 		{
 			std::string path;
 			is >> path;
@@ -474,7 +474,7 @@ int main(int argc, char** argv)
 				std::fclose(f);
 			}
 		}
-		else if (cmd == "dumplsp")	// dumplsp <path>: the LSP host address space 0x000-0x1ff as 24-bit big-endian words (ring 0x00-0x7f, program 0x80-0x1ff)
+		else if (cmd == "dumplsp")	// dumplsp <パス>: LSP のホストの番地 0x000-0x1ff を 24 ビットのビッグエンディアンの語で (輪 0x00-0x7f、プログラム 0x80-0x1ff)
 		{
 			std::string path;
 			is >> path;
@@ -489,7 +489,7 @@ int main(int argc, char** argv)
 				std::fclose(f);
 			}
 		}
-		else if (cmd == "lspclear")	// lspclear <ring|eram|all>: zero the LSP data ring (host 0x00-0x7f) and / or its ERAM (experiment: idle DC of the EFX)
+		else if (cmd == "lspclear")	// lspclear <ring|eram|all>: LSP のデータの輪 (ホスト 0x00-0x7f) とその ERAM の片方か両方を 0 に (試し: EFX の無音時の DC)
 		{
 			std::string what;
 			is >> what;
@@ -498,19 +498,19 @@ int main(int argc, char** argv)
 			if (what == "eram" || what == "all")
 				const_cast<lspLib::LSPDispatcher&>(sc.lspChip()).clearERAM();
 		}
-		else if (cmd == "lspwrite")	// lspwrite <host addr hex> <word hex>: one LSP host word (ring 0x00-0x7f, program 0x80-0x1ff), as the SH writes it (experiment)
+		else if (cmd == "lspwrite")	// lspwrite <ホストの番地 16 進> <語 16 進>: LSP のホストの語を 1 つ (輪 0x00-0x7f、プログラム 0x80-0x1ff)、SH が書くのと同じ形で (試し)
 		{
 			std::string a, w;
 			is >> a >> w;
 			const_cast<lspLib::LSPDispatcher&>(sc.lspChip()).writeIram(static_cast<uint16_t>(std::stoul(a, nullptr, 16)), static_cast<int32_t>(std::stoul(w, nullptr, 16)));
 		}
-		else if (cmd == "lspset")	// lspset <memOffs hex> <value dec>: one LSP ring cell in instruction view (as lspring shows it), experiment
+		else if (cmd == "lspset")	// lspset <memOffs 16 進> <値 10 進>: LSP の輪のマスを 1 つ、命令から見た形で (lspring の出し方)、試し
 		{
 			std::string m; int v;
 			is >> m >> v;
 			const_cast<lspLib::LSPRuntime&>(sc.lspChip().runtime()).writeRing(static_cast<uint8_t>(std::stoul(m, nullptr, 16)), v);
 		}
-		else if (cmd == "lsptrace")	// lsptrace <path> <passes>: the LSP interpreter writes 'pass pc(host) A B eramRead' per executed instruction (experiment; needs the interpreter, as the default two-delay-slot model)
+		else if (cmd == "lsptrace")	// lsptrace <パス> <巡の数>: LSP の解釈器が、走った命令ごとに 'pass pc(host) A B eramRead' を書く (試し。解釈器が要る、既定の 2 つの遅延スロットの模型として)
 		{
 			std::string path; int n;
 			is >> path >> n;
@@ -518,12 +518,12 @@ int main(int argc, char** argv)
 			lspLib::g_lspTracePasses = n;
 			lspLib::g_lspTracePass = 0;
 		}
-		else if (cmd == "lspio")	// lspio: one line 'L inL inR outL outR' (the LSP's last input words from XP0 SDOC and its output)
+		else if (cmd == "lspio")	// lspio: 1 行 'L inL inR outL outR' (XP0 の SDOC からの LSP の最後の入力の語と、その出力)
 		{
 			const auto io = sc.lspIo();
 			std::printf("L %d %d %d %d\n", io[0], io[1], io[2], io[3]);
 		}
-		else if (cmd == "lspring")	// lspring <path>: the LSP ring in instruction view (memOffs 0x00-0x7f, s32 LE), then accumulators a0-a5
+		else if (cmd == "lspring")	// lspring <パス>: 命令から見た LSP の輪 (memOffs 0x00-0x7f、s32 LE)、その後にアキュムレーター a0-a5
 		{
 			std::string path;
 			is >> path;
@@ -535,7 +535,7 @@ int main(int argc, char** argv)
 				std::fclose(f);
 			}
 		}
-		else if (cmd == "lspstate")	// lspstate <path>: lspring's ring + accumulators, then eramPos, eramSecondTapOffs, multiplCoef1, multiplCoef2, eramWriteLatch, jumpPending, then ERAM (65536 x s32 LE, 20-bit units) - the whole state, for tools/dsp/lsp_sim.py
+		else if (cmd == "lspstate")	// lspstate <パス>: lspring の輪 + アキュムレーター、その後に eramPos、eramSecondTapOffs、multiplCoef1、multiplCoef2、eramWriteLatch、jumpPending、その後に ERAM (65536 x s32 LE、20 ビット単位) - 状態のすべて、tools/dsp/lsp_sim.py 用
 		{
 			std::string path;
 			is >> path;
@@ -550,11 +550,11 @@ int main(int argc, char** argv)
 				std::fclose(f);
 			}
 		}
-		else if (cmd == "reboot")	// reboot: power-cycle the board (flash contents stay); run the boot with 'wait'
+		else if (cmd == "reboot")	// reboot: 基板の電源を入れ直す (フラッシュの中身は残る)。起動は 'wait' で走らせる
 		{
 			sc.reset();
 		}
-		else if (cmd == "dumpflash")	// dumpflash <prog|data> <path>: the flash array as the board holds it
+		else if (cmd == "dumpflash")	// dumpflash <prog|data> <パス>: 基板が持っているままのフラッシュの中身
 		{
 			std::string which, path;
 			is >> which >> path;
@@ -565,7 +565,7 @@ int main(int argc, char** argv)
 				std::fclose(f);
 			}
 		}
-		else if (cmd == "dumpsub")	// dumpsub <path>: the program the SH uploaded to the USB/MIDI sub-MCU
+		else if (cmd == "dumpsub")	// dumpsub <パス>: SH が USB/MIDI のサブ MCU へ送り込んだプログラム
 		{
 			std::string path;
 			is >> path;
@@ -576,7 +576,7 @@ int main(int argc, char** argv)
 				std::fclose(f);
 			}
 		}
-		else if (cmd == "readpc")	// readpc <lo> <hi> (hex bus addresses): record which PC reads there; readpc 0 0 dumps 'P addr pc n'
+		else if (cmd == "readpc")	// readpc <lo> <hi> (バスの番地 16 進): そこをどの PC が読むかを記録する。readpc 0 0 で 'P addr pc n' を書き出す
 		{
 			std::string lo, hi;
 			is >> lo >> hi;
@@ -603,7 +603,7 @@ int main(int argc, char** argv)
 				}
 			}
 		}
-		else if (cmd == "dumpxpdsp")	// dumpxpdsp <chip 0|1> <path>: the XP effects DSP program (PRAM, u32 BE), coefficients (CRAM, u16 BE), IRAM3 (64 x u32 BE)
+		else if (cmd == "dumpxpdsp")	// dumpxpdsp <チップ 0|1> <パス>: XP のエフェクト DSP のプログラム (PRAM、u32 BE)、係数 (CRAM、u16 BE)、IRAM3 (64 x u32 BE)
 		{
 			int c;
 			std::string path;
@@ -620,14 +620,14 @@ int main(int argc, char** argv)
 				const uint8_t b[2] = {static_cast<uint8_t>(w >> 8), static_cast<uint8_t>(w)};
 				std::fwrite(b, 1, 2, f);
 			}
-			for (const auto w : dsp.iram3())	// then IRAM3 (64 x u32 BE): the host's parameter cells
+			for (const auto w : dsp.iram3())	// その後に IRAM3 (64 x u32 BE): ホストのパラメーターのセル
 			{
 				const uint8_t b[4] = {static_cast<uint8_t>(w >> 24), static_cast<uint8_t>(w >> 16), static_cast<uint8_t>(w >> 8), static_cast<uint8_t>(w)};
 				std::fwrite(b, 1, 4, f);
 			}
 			std::fclose(f);
 		}
-		else if (cmd == "dumpxperam")	// dumpxperam <chip> <path>: the XP effects DSP external RAM as s32 LE (24-bit sign-extended), then eramPos (u32)
+		else if (cmd == "dumpxperam")	// dumpxperam <チップ> <パス>: XP のエフェクト DSP の外部 RAM を s32 LE で (24 ビットを符号拡張)、その後に eramPos (u32)
 		{
 			int c;
 			std::string path;
@@ -643,7 +643,7 @@ int main(int argc, char** argv)
 			std::fwrite(&pos, 4, 1, f);
 			std::fclose(f);
 		}
-		else if (cmd == "printi3")	// printi3 <chip> <lo> <hi>: 'I3 <sample> v..' IRAM3 cells [lo, hi) (hex) as signed 24-bit, to stdout
+		else if (cmd == "printi3")	// printi3 <チップ> <lo> <hi>: IRAM3 のセル [lo, hi) (16 進) を符号付き 24 ビットで 'I3 <sample> v..' として標準出力へ
 		{
 			int c;
 			std::string lo, hi;
@@ -654,7 +654,7 @@ int main(int argc, char** argv)
 				std::printf(" %d", static_cast<int32_t>(dsp.iram3()[i] << 8) >> 8);
 			std::printf("\n");
 		}
-		else if (cmd == "zeroxp")	// zeroxp <chip> eram <lo> <hi> | i3 <lo> <hi>: zero ERAM offsets [lo, hi) relative to the current eramPos, or IRAM3 cells [lo, hi) (hex; #37 experiments)
+		else if (cmd == "zeroxp")	// zeroxp <チップ> eram <lo> <hi> | i3 <lo> <hi>: いまの eramPos から見た ERAM の位置 [lo, hi) か、IRAM3 のセル [lo, hi) を 0 に (16 進。#37 の試し)
 		{
 			int c;
 			std::string what, lo, hi;
@@ -666,7 +666,7 @@ int main(int argc, char** argv)
 			else
 				for (uint32_t i = l; i < h && i < 0x40; ++i) dsp.iram3()[i] = 0;
 		}
-		else if (cmd == "clearxperam")	// clearxperam <chip>: zero the XP effects DSP external RAM (experiment: is the all-zero state stable?)
+		else if (cmd == "clearxperam")	// clearxperam <チップ>: XP のエフェクト DSP の外部 RAM を 0 に (試し: 全部 0 の状態は安定か)
 		{
 			int c;
 			is >> c;
@@ -674,7 +674,7 @@ int main(int argc, char** argv)
 			is >> what;
 			auto& dsp = sc.xp(c).dsp();
 			dsp.eram().fill(0);
-			if (what == "all")	// also the processing state: IRAM1 / IRAM2 (not the IRAM3 parameter cells) and the latches
+			if (what == "all")	// 処理の状態も: IRAM1 / IRAM2 (IRAM3 のパラメーターのセルは除く) とラッチ
 			{
 				dsp.state().iram1.fill(0);
 				dsp.state().iram2.fill(0);
@@ -683,11 +683,11 @@ int main(int argc, char** argv)
 				dsp.state().multiplyResultLatch = 0;
 				dsp.state().multiplyFeedbackLatch = 0;
 			}
-			if (what == "all" || what == "state3")	// IRAM3 cells below 0x30: the program's own state (filters, LFOs), not host parameters
+			if (what == "all" || what == "state3")	// 0x30 より下の IRAM3 のセル: ホストのパラメーターでなく、プログラム自身の状態 (フィルター、LFO)
 				for (size_t i = 0; i < 0x30; ++i)
 					dsp.iram3()[i] = 0;
 		}
-		else if (cmd == "xpio")	// xpio <chip>: nonzero IRAM1 / IRAM2 cells and serial input words of the XP effects DSP (24-bit signed)
+		else if (cmd == "xpio")	// xpio <チップ>: XP のエフェクト DSP の、0 でない IRAM1 / IRAM2 のセルとシリアルの入力の語 (符号付き 24 ビット)
 		{
 			int c;
 			is >> c;
@@ -716,7 +716,7 @@ int main(int argc, char** argv)
 			}
 			std::fflush(stdout);
 		}
-		else if (cmd == "pokexpi3")	// pokexpi3 <chip> <cell hex> <value>: set one IRAM3 cell (experiment)
+		else if (cmd == "pokexpi3")	// pokexpi3 <チップ> <セル 16 進> <値>: IRAM3 のセルを 1 つ設定する (試し)
 		{
 			int c;
 			std::string cell;
@@ -724,14 +724,14 @@ int main(int argc, char** argv)
 			is >> c >> cell >> v;
 			sc.xp(c).dsp().iram3()[std::strtoul(cell.c_str(), nullptr, 16) & 63] = static_cast<uint32_t>(v) & 0xffffff;
 		}
-		else if (cmd == "xpwrite")	// xpwrite <chip> <register hex> <value hex>: a host write to an XP chip, as the SH does (e.g. CRAM 0x2c00 + 2 x slot)
+		else if (cmd == "xpwrite")	// xpwrite <チップ> <レジスター 16 進> <値 16 進>: XP チップへのホストからの書き込み、SH と同じ形で (例 CRAM 0x2c00 + 2 x 枠)
 		{
 			int c;
 			std::string a, v;
 			is >> c >> a >> v;
 			sc.xp(c).hostWrite(static_cast<uint16_t>(std::strtoul(a.c_str(), nullptr, 16)), static_cast<uint16_t>(std::strtoul(v.c_str(), nullptr, 16)));
 		}
-		else if (cmd == "xpstate")	// xpstate <chip>: one line to stdout 'X chip nonzeroEram maxAbsEram sumEram nonzeroIram3 nonzeroIram1+2'
+		else if (cmd == "xpstate")	// xpstate <チップ>: 標準出力に 1 行 'X chip nonzeroEram maxAbsEram sumEram nonzeroIram3 nonzeroIram1+2'
 		{
 			int c;
 			is >> c;
@@ -749,14 +749,14 @@ int main(int argc, char** argv)
 			std::printf("X %d %zu %lld %lld %zu %zu\n", c, nz, static_cast<long long>(mx), static_cast<long long>(sum), n3, n12);
 			std::fflush(stdout);
 		}
-		else if (cmd == "echo")	// echo <text>: a line to stdout (tags rangescan output)
+		else if (cmd == "echo")	// echo <文字>: 標準出力に 1 行 (rangescan の出力に札を付ける)
 		{
 			std::string rest;
 			std::getline(is, rest);
 			// 第 117 回: 末尾に内部の時刻 (now) も出す (書き込みの記録の時刻と突き合わせるため)
 			std::printf("E%s now=%llu\n", rest.c_str(), static_cast<unsigned long long>(now));
 		}
-		else if (cmd == "rangescan")	// rangescan <pidLo> <pidHi> <subLo> <subHi> [all]: firmware value (0x296d52) and range (0x297ce4) of each parameter; 'R pid sub value min max' to stdout (out of range only, or all)
+		else if (cmd == "rangescan")	// rangescan <pidLo> <pidHi> <subLo> <subHi> [all]: 各パラメーターのファームの値 (0x296d52) と範囲 (0x297ce4)。標準出力に 'R pid sub value min max' (範囲の外だけ、または全部)
 		{
 			int pl, ph, sl, shi;
 			std::string all;
@@ -765,11 +765,11 @@ int main(int argc, char** argv)
 			const auto saved = cpu.regs();
 			const uint64_t t0 = cpu.total_states();
 			const bool sleep0 = cpu.sleeping();
-			// the calls must leave no trace: RAM (external + on-chip) is put back afterwards
+			// 呼び出しは跡を残してはいけない: RAM (外部 + 内蔵) を後で戻す
 			std::vector<uint8_t> ram(0x80000), iram(0x1000);
 			for (uint32_t a = 0; a < 0x80000; ++a) { auto* q = sc.busPtr(0x01000000 + a); ram[a] = q ? *q : 0; }
 			for (uint32_t a = 0; a < 0x1000; ++a) { auto* q = sc.busPtr(0xfffff000 + a); iram[a] = q ? *q : 0; }
-			constexpr uint32_t Ret = 0x00000400;	// any even address the calls never reach
+			constexpr uint32_t Ret = 0x00000400;	// 呼び出しが決して届かない偶数の番地ならどこでもよい
 			auto call = [&](uint32_t fn, uint32_t r4, uint32_t r5, uint32_t r6, uint32_t r7, bool& ok) -> uint32_t
 			{
 				auto& r = cpu.regs();
@@ -809,7 +809,7 @@ int main(int argc, char** argv)
 			for (uint32_t a = 0; a < 0x1000; ++a) if (auto* q = sc.busPtr(0xfffff000 + a)) *q = iram[a];
 			std::fflush(stdout);
 		}
-		else if (cmd == "midiout")	// midiout: drain MIDI OUT to the trace: 'MO <sample> <hex bytes>' (DIN, both transmitters), 'MU <sample> <port> <hex>' (USB)
+		else if (cmd == "midiout")	// midiout: MIDI OUT を記録へ吐き出す: 'MO <sample> <hex bytes>' (DIN、両方の送信器)、'MU <sample> <port> <hex>' (USB)
 		{
 			std::vector<uint8_t> phys;
 			sc.readPhysicalMidiOut(phys);
@@ -829,12 +829,12 @@ int main(int argc, char** argv)
 				std::fprintf(tr, "\n");
 			}
 		}
-		else if (cmd == "writeagg")	// writeagg: dump the XPTRACE_WRITEAGG counts ('WA addr pc n') to the trace
+		else if (cmd == "writeagg")	// writeagg: XPTRACE_WRITEAGG の数 ('WA addr pc n') を記録へ書き出す
 		{
 			for (const auto& [k, n] : g_wPairs)
 				std::fprintf(tr, "WA %x %x %u\n", static_cast<uint32_t>(k >> 32), static_cast<uint32_t>(k), n);
 		}
-		else if (cmd == "callram")	// callram <fn hex> <r4> <r5> <r6> <r7>: call a firmware function and keep its RAM changes (registers, time put back)
+		else if (cmd == "callram")	// callram <関数 16 進> <r4> <r5> <r6> <r7>: ファームの関数を呼び、RAM の変化は残す (レジスターと時間は戻す)
 		{
 			std::string f;
 			int r4, r5, r6, r7;
@@ -855,12 +855,12 @@ int main(int argc, char** argv)
 			cpu.set_sleeping(sleep0);
 			cpu.rewind_states(t0);
 		}
-		else if (cmd == "calltime")	// calltime <fn hex> <r4> <r5> [n]: call a firmware function n times (as rangescan does, r6 / r7 = scratch);
-		{							// 'T fn r4 r5 states r0' with the states of one call (the machine state is put back)
+		else if (cmd == "calltime")	// calltime <関数 16 進> <r4> <r5> [n]: ファームの関数を n 回呼ぶ (rangescan と同じ、r6 / r7 = 使い捨て)。
+		{							// 1 回の呼び出しのステートで 'T fn r4 r5 states r0' (機械の状態は戻す)
 			std::string f;
 			int r4, r5, n = 1;
 			is >> f >> r4 >> r5 >> n;
-			const bool steps = n < 0;	// n < 0: one call, every instruction as 'TS pc states' (single-stepped)
+			const bool steps = n < 0;	// n < 0: 1 回呼び、命令ごとに 'TS pc states' (1 命令ずつ)
 			if (steps)
 				n = 1;
 			const uint32_t fn = static_cast<uint32_t>(std::strtoul(f.c_str(), nullptr, 16));
@@ -872,8 +872,8 @@ int main(int argc, char** argv)
 			for (uint32_t a = 0; a < 0x80000; ++a) { auto* q = sc.busPtr(0x01000000 + a); ram[a] = q ? *q : 0; }
 			for (uint32_t a = 0; a < 0x1000; ++a) { auto* q = sc.busPtr(0xfffff000 + a); iram[a] = q ? *q : 0; }
 			constexpr uint32_t Ret = 0x00000400;
-			// XPTRACE_CALLSP=<hex>: stack for the call (default: 0x400 below the current task's SP; needed when that
-			// region holds code, as with tools/sc8850_servram.py's on-chip RAM image)
+			// XPTRACE_CALLSP=<16 進>: 呼び出しのスタック (既定: いまのタスクの SP の 0x400 下。その辺りにコードがあるときに要る。
+			// tools/sc8850_servram.py の内蔵 RAM の像など)
 			const uint32_t callSp = std::getenv("XPTRACE_CALLSP") ? static_cast<uint32_t>(std::strtoul(std::getenv("XPTRACE_CALLSP"), nullptr, 16)) : ((saved.r[15] - 0x400) & ~3u);
 			const uint32_t scratch = callSp + 0x100;
 			uint64_t used = 0;
@@ -958,10 +958,10 @@ int main(int argc, char** argv)
 		}
 		else if (cmd == "holdadaptive")
 		{
-			// As the hardware sampler (ToneSampler.adaptiveRelease): after note-on, every 0.1 s look at
-			// the RMS of the last 0.2 s; from 1.2 s on release when 60 dB below the loudest, settled (10
-			// levels within +-1.5 dB of their median) or, from 3 s, decaying steadily (slope < -0.5 dB/s,
-			// line within 1.5 dB); `longest` samples at the latest. Sends the note-off and logs the hold.
+			// 実機のサンプラー (ToneSampler.adaptiveRelease) と同じ: ノート・オンの後、0.1 秒ごとに最後の 0.2 秒の
+			// RMS を見る。1.2 秒からは、最大より 60 dB 下がった、落ち着いた (10 個の音量がその中央値の +-1.5 dB 以内)、
+			// または 3 秒からは一定に減っている (傾き < -0.5 dB/s、直線から 1.5 dB 以内) ときに離す。遅くとも `longest` サンプルで。
+			// ノート・オフを送り、押していた長さを記録する。
 			int ch, key;
 			uint64_t longest;
 			is >> ch >> key >> longest;
@@ -1022,9 +1022,9 @@ int main(int argc, char** argv)
 		}
 		else if (cmd == "waitzero")
 		{
-			// As the hardware sampler after note-off: stop once the last 50 ms are all zero twice in a
-			// row (checked every 50 ms); still sounding after `max` samples: All Sound Off on `ch`, then
-			// wait for zero again (2 s at most). Logs whether the tail was cut.
+			// ノート・オフの後の実機のサンプラーと同じ: 最後の 50 ms が 2 回続けて全部 0 になったら止める
+			// (50 ms ごとに見る)。`max` サンプルたってもまだ鳴っていれば `ch` に All Sound Off を送り、
+			// もう一度 0 を待つ (最長 2 秒)。余韻を切ったかを記録する。
 			uint64_t maxn;
 			int ch;
 			is >> maxn >> ch;

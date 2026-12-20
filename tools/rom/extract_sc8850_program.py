@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Reads what the SC-8850 control program (the 1 MiB ROM, R01678145 / sc8850_program.bin)
-itself knows about its parameters: the parameter table the SysEx handler goes by (every
-address it accepts, its size and scope), the panel names of the parameters, and the insertion
-effect types with each one's parameters (panel name, address, display format, range, choices).
-These are the firmware's own definitions, including what the owner's manual leaves out.
+"""SC-8850 の制御プログラム (1 MiB の ROM、R01678145 / sc8850_program.bin) 自身が、パラメーターについて
+知っていることを読む: SysEx の処理が従うパラメーターの表 (受け付けるすべての
+番地、その大きさと範囲 / scope)、パラメーターのパネルの名前、挿入
+エフェクトの種類とそれぞれのパラメーター (パネルの名前、番地、表示の形式、範囲、選択肢)。
+これらはファーム自身の定義で、取扱説明書が載せないものも含む。
 
     local/venv/bin/python tools/rom/extract_sc8850_program.py PROGRAM.bin -o local/definitions/sc8850_program.json
 
-Layout (SH-2, big endian; the ROM sits at 0x200000, its data section is copied to RAM at
-0x01000000 from ROM offset 0x3d458):
-- 0x3ec28: parameter IDs, 5 bytes each: SysEx address (3), size, scope
-  (0 system, 1 patch common, 2 part [40 1x/2x/4x], 3/4 drum setup, 5 user tone, 6/7 user drum)
-- panel menu items, 16 bytes: (id << 16, 0, name, 0), or for effect pages
-  (name, id << 16 | format, argument, maximum); `argument` of a choice is the RAM address of
-  its label pointer list
-- 0x26e60: insertion effect types, 28 bytes each: name (12), type (2 bytes sent to 40 03 00),
-  2 bytes, three routine pointers. Their parameter pages follow the same order, each ending
-  with "EFX To Dly"
+配置 (SH-2、ビッグエンディアン。ROM は 0x200000 にあり、データの部分は ROM の位置 0x3d458 から RAM の
+0x01000000 へ写される):
+- 0x3ec28: パラメーター ID、それぞれ 5 バイト: SysEx の番地 (3)、大きさ、範囲 (scope)
+  (0 システム、1 パッチ共通、2 パート [40 1x/2x/4x]、3/4 ドラムセットアップ、5 ユーザー音色、6/7 ユーザードラム)
+- パネルのメニューの項目、16 バイト: (id << 16, 0, 名前, 0)、エフェクトのページなら
+  (名前, id << 16 | 形式, 引数, 最大)。選択肢の `argument` は、その
+  名札の指し手の並びの RAM の番地
+- 0x26e60: 挿入エフェクトの種類、それぞれ 28 バイト: 名前 (12)、種類 (40 03 00 に送る 2 バイト)、
+  2 バイト、処理の指し手 3 つ。そのパラメーターのページは同じ順に続き、どれも
+  "EFX To Dly" で終わる
 """
 import argparse
 import json
@@ -61,7 +61,7 @@ class Rom:
         return out
 
     def panel_names(self):
-        """(id << 16, 0, name, 0) items."""
+        """(id << 16, 0, 名前, 0) の項目。"""
         names = {}
         for i in range(0, len(self.d) - 16, 4):
             w0, w1, w2, w3 = struct.unpack('>IIII', self.d[i:i + 16])
@@ -73,7 +73,7 @@ class Rom:
         return {k: sorted(set(v)) for k, v in names.items()}
 
     def effect_items(self):
-        """(name, id << 16 | format, argument, maximum) items, in ROM order."""
+        """(名前, id << 16 | 形式, 引数, 最大) の項目、ROM の順。"""
         items = []
         for i in range(0, len(self.d) - 16, 4):
             w0, w1, w2, w3 = struct.unpack('>IIII', self.d[i:i + 16])
@@ -111,7 +111,7 @@ def main():
         if p['id'] in names:
             p['panelNames'] = names[p['id']]
 
-    # effect pages: consecutive items, one page per type, each closing with "EFX To Dly"
+    # エフェクトのページ: 続いた項目、種類ごとに 1 ページ、どれも "EFX To Dly" で閉じる
     items = rom.effect_items()
     pages, cur = [], []
     for it in items:
@@ -122,7 +122,7 @@ def main():
             pages.append(cur)
             cur = []
     types = rom.effect_types()
-    # Thru and the unused slot (FFFF) have no page
+    # Thru と使っていない枠 (FFFF) にはページがない
     paged = [t for t in types if t['type'] not in ('0000', 'FFFF') and t['name']]
     for t, page in zip(paged, pages):
         t['params'] = []
@@ -143,8 +143,8 @@ def main():
     out = {'source': 'SC-8850 control program ROM', 'parameterIds': ids, 'effectTypes': types,
            'unpairedPages': len(pages) - len(paged)}
     json.dump(out, open(a.output, 'w'), indent=1)
-    print(f'{len(ids)} parameter IDs ({sum(1 for p in ids if "panelNames" in p)} with panel names), '
-          f'{len(types)} effect types, {len(pages)} effect pages')
+    print(f'パラメーター ID {len(ids)} 個 (うちパネルの名前があるもの {sum(1 for p in ids if "panelNames" in p)} 個)、'
+          f'エフェクトの種類 {len(types)} 個、エフェクトのページ {len(pages)} 個')
 
 
 if __name__ == '__main__':

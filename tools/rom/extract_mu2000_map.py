@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Extracts the XG (model 4C) and MU native (model 49) parameter change
-tables from the text of the MU1000/MU2000 owner's manual, volume 2
+"""MU1000/MU2000 の取扱説明書の第 2 巻の文から、XG (モデル 4C) と MU 独自 (モデル 49) のパラメーターの変更の
+表を取り出す
 ("MIDI データフォーマット", 付表 1-2 .. 1-11, 2-2, 2-3).
 
-Text: PDFKit's page strings (spaces inside names are lost, e.g.
-"LOWPASSFILTERCUTOFF FREQUENCY"). Output rows for make_sysex.py (facts only: the manual's descriptions are
-used to pick a display format and are not copied):
+文: PDFKit のページの文字列 (名前の中の空白は失われる。例
+"LOWPASSFILTERCUTOFF FREQUENCY")。make_sysex.py のための出力の行 (事実だけ: 説明書の説明は
+表示の形式を選ぶのに使い、写さない):
   MODEL|ADDRESS|SIZE|RANGE|NAME|FORMAT (JSON)
-Address letters: q = part (nn), s = drum setup (n of 3n), r = note (rr), j = A/D part.
+番地の文字: q = パート (nn)、s = ドラムセットアップ (3n の n)、r = 音符 (rr)、j = A/D パート。
 
-Usage: extract_mu2000_map.py MU2000J2.txt local/definitions/xg_address_map.txt
+使い方: extract_mu2000_map.py MU2000J2.txt local/definitions/xg_address_map.txt
 """
 import json, re, sys
 
@@ -21,7 +21,7 @@ ROW = re.compile(
     r"(?P<range>" + HEX + r"(?:-" + HEX + r")?(?:," + HEX + r"(?:-" + HEX + r")?)?|N(?= )|NOTUSED)")
 TABLE = re.compile(r"付表 (\d)-(\d+) ＞")
 
-def fw(s):  # full-width digits -> ascii
+def fw(s):  # 全角の数字 -> ASCII
     return s.translate(str.maketrans("１２３４５６７８９０", "1234567890"))
 
 def name_split(rest):
@@ -86,7 +86,7 @@ def main():
                 continue
             if r.group("range") == "NOTUSED":
                 continue
-            # rest of the text up to the next row
+            # 次の行までの残りの文
             end = line.find(" ", r.end())
             nxt = ROW.search(line, r.end())
             rest = line[r.end():nxt.start() if nxt else len(line)]
