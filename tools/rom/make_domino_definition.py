@@ -85,11 +85,11 @@ OUT = os.path.join(ROOT, 'local', 'instruments', 'SC-8850_analysis.domino.xml')
 MODULE = {'Name': 'SC-8850 (解析版)', 'Folder': 'Roland', 'Priority': '101', 'FileCreator': 'HEHEX8 / SMF Capture Studio (SC-8850 ROM・ファーム解析)',
           'FileVersion': '1.00', 'WebSite': 'https://github.com/HEHEX8/smf-capture-studio'}
 
-DEV = '10H'   # the only device ID the firmware accepts (emulator: 7F/00/11/1F ignored)
+DEV = '10H'   # ファームが受け付けるただ 1 つの機器 ID (エミュで確かめた: 7F/00/11/1F は無視される)
 
 
 def rsx(addr, data):
-    """Roland DT1. Domino sums the bytes between [ and ] and puts the checksum where ] is."""
+    """Roland の DT1。Domino は [ と ] の間のバイトを足し、] の所に検査和 (checksum) を置く。"""
     return '@SYSEX F0H 41H %s 42H 12H [ %s %s ] F7H' % (DEV, addr, data)
 
 
@@ -116,22 +116,22 @@ def KEY(default=36):
     return {'min': 0, 'max': 127, 'default': default, 'type': 'Key', 'name': 'ノート'}
 
 
-# event-list colours
+# イベント一覧の色
 C_SYS, C_REV, C_EFX, C_PART, C_VOL, C_PAN, C_PB, C_MOD, C_CC = '#800000', '#006600', '#008080', '#000099', '#CC0000', '#0066CC', '#0FA806', '#1C1CFB', '#333333'
 C_DRUM, C_SCALE, C_UNDOC, C_USER, C_GM2 = '#993300', '#660099', '#666666', '#996600', '#006666'
 
-# CCM IDs used across sections (0-127 are the CC numbers themselves)
+# 節をまたいで使う CCM の ID (0-127 は CC の番号そのもの)
 ID_PB, ID_PBR, ID_RPN_NULL = 130, 140, 144
 ID_GM_ON, ID_GS_RESET, ID_GM2_ON, ID_GM_OFF, ID_MODE_SET = 200, 201, 202, 203, 204
 ID_REV_TYPE, ID_REV_LEVEL, ID_CHO_TYPE, ID_CHO_LEVEL, ID_DLY_TYPE, ID_DLY_LEVEL = 220, 223, 227, 229, 240, 248
-ID_EFX_TYPE, ID_EFX_LEVEL = 260, 280       # 261-279 generic EFX parameters 1-19, 280 = parameter 20 (Level)
+ID_EFX_TYPE, ID_EFX_LEVEL = 260, 280       # 261-279 は EFX の共通のパラメーター 1-19、280 = パラメーター 20 (Level)
 ID_PART_MODE, ID_EFX_ASSIGN, ID_LSB0_MAP, ID_BLOCK_PORT = 302, 320, 323, 212
 ID_LSB0_MAP_GATE = 433
 ID_SCALE = 437
 ID_UNDOC, ID_GM2 = 450, 461                # 450-460, 461-481
-ID_EFX_THRU = 484                          # 485-1254: EFX type-set and per-type parameter macros
+ID_EFX_THRU = 484                          # 485-1254: EFX の種類を選ぶマクロと、種類ごとのパラメーターのマクロ
 ID_EFX_LAST = 1254
-ID_USER = 1255                             # 1255-1300: user instruments and user drum sets
+ID_USER = 1255                             # 1255-1300: ユーザーの音色とユーザーのドラム・セット
 
 
 class Definition:
@@ -142,8 +142,8 @@ class Definition:
         self.templates = []
         self.efx_types = []
         self.default = None
-        self.instruments = []   # [(map name, [(pc, pcname, [(msb, lsb, name)])])]
-        self.drumsets = []      # [(map name, [(pc, pcname, [(msb, lsb, name, [(key, name)])])])]
+        self.instruments = []   # [(マップ名, [(pc, pc の名前, [(msb, lsb, 名前)])])]
+        self.drumsets = []      # [(マップ名, [(pc, pc の名前, [(msb, lsb, 名前, [(鍵, 名前)])])])]
 
     def table(self, tid, entries, source=''):
         assert tid not in self.tables, tid
@@ -168,7 +168,7 @@ def add(f, i, link=None):
     f['items'].append(('ccm', i) if link is None else ('link', i, link))
 
 
-# ---------------------------------------------------------------------------------------------------- data
+# ---------------------------------------------------------------------------------------------------- データ
 
 def load_data(defs):
     j = lambda n: json.load(open(os.path.join(defs, n), encoding='utf-8'))
@@ -176,7 +176,7 @@ def load_data(defs):
             'maps': j('sc8850_maps_all.json'), 'kits': j('sc8850_kits_all.json')}
 
 
-# ---------------------------------------------------------------------------------------------------- tables
+# ---------------------------------------------------------------------------------------------------- 表
 
 REV_TYPES = ['Room 1', 'Room 2', 'Room 3', 'Hall 1', 'Hall 2', 'Plate', 'Delay', 'Panning Delay']
 CHO_TYPES = ['Chorus 1', 'Chorus 2', 'Chorus 3', 'Chorus 4', 'Feedback Chorus', 'Flanger', 'Short Delay', 'Short Delay (FB)']
@@ -186,7 +186,7 @@ MAP_NAMES = {1: 'SC-55', 2: 'SC-88', 3: 'SC-88Pro', 4: 'SC-8850'}
 
 
 def delay_time_label(v):
-    """manual P.236 DELAY TIME CENTER value -> time (piecewise). Checked against the delay presets:
+    """説明書 P.236 の DELAY TIME CENTER の値 -> 時間 (区分ごとの式)。ディレイのプリセットと照らして確かめた:
     61H = 340ms, 6AH = 550ms, 73H = 1.0s, 53H = 130ms, 5DH = 260ms."""
     segs = [(0x01, 0x14, 0.1, 0.1), (0x14, 0x23, 2.0, 0.2), (0x23, 0x2D, 5.0, 0.5), (0x2D, 0x37, 10.0, 1.0),
             (0x37, 0x46, 20.0, 2.0), (0x46, 0x50, 50.0, 5.0), (0x50, 0x5A, 100.0, 10.0), (0x5A, 0x69, 200.0, 20.0),
@@ -209,7 +209,7 @@ def bal_label(v, a='D', b='E'):
 
 
 class T:
-    """Table IDs (values filled by build_tables)."""
+    """表の ID (値は build_tables が埋める)。"""
 
 
 def build_tables(D, data):
@@ -258,8 +258,8 @@ def build_tables(D, data):
     T.ROTSPD = t(34, [('Slow', 0), ('Fast', 127)], 'manual EFX appendix: Speed Slow/Fast = 00/7F (ROM display format 4)')
 
     def steps16(labels):
-        # every value 0-127 gets its step's label (8 values per step), so defaults such as 127 and values read
-        # from an SMF are shown by name (Takabo's tables repeat labels the same way)
+        # 0-127 のどの値にも、その段の名札を付ける (1 段に 8 つの値)。こうすると 127 のような既定値や、SMF から読んだ値も
+        # 名前で出る (Takabo さんの表も同じように名札を繰り返している)
         return [(labels[v >> 3], v) for v in range(128)]
     HFD = ['315Hz', '400Hz', '500Hz', '630Hz', '800Hz', '1kHz', '1.25kHz', '1.6kHz', '2kHz', '2.5kHz', '3.15kHz', '4kHz', '5kHz', '6.3kHz', '8kHz', 'Bypass']
     CUT = ['250Hz', '315Hz', '400Hz', '500Hz', '630Hz', '800Hz', '1kHz', '1.25kHz', '1.6kHz', '2kHz', '2.5kHz', '3.15kHz', '4kHz', '5kHz', '6.3kHz', '8kHz']
@@ -290,7 +290,7 @@ def onebased(D, mx, cache={}):
     return cache[mx]
 
 
-# ROM label lists -> tables, Japanese where a natural word exists
+# ROM の名札の一覧 -> 表。自然な日本語の言葉がある所は日本語にする
 LABEL_JA = {('Off', 'LPF', 'HPF'): ['オフ', 'LPF', 'HPF'], ('Down', 'Up'): ['下降', '上昇'], ('Normal', 'Invert'): ['正相', '逆相'],
             ('Normal', 'Cross'): ['ノーマル', 'クロス'], ('Speaker', 'Phones'): ['スピーカー', 'ヘッドホン'], ('White', 'Pink'): ['ホワイト', 'ピンク'],
             ('Mono', 'Stereo'): ['モノ', 'ステレオ'], ('Odrv', 'Dist'): ['Overdrive', 'Distortion'], ('Chorus', 'Flangr'): ['Chorus', 'Flanger'],
@@ -299,7 +299,7 @@ LABEL_JA = {('Off', 'LPF', 'HPF'): ['オフ', 'LPF', 'HPF'], ('Down', 'Up'): ['�
             ('0', '+6', '+12', '+18'): ['0dB', '+6dB', '+12dB', '+18dB'], ('LP', 'EP', 'SP', 'RND'): ['LP', 'EP', 'SP', 'ランダム']}
 
 
-RATE_LISTS = {'0x1062fb8', '0x10631b8'}    # 0.05-10.0 (126 steps), 0.05-6.40 (128 steps)
+RATE_LISTS = {'0x1062fb8', '0x10631b8'}    # 0.05-10.0 (126 段)、0.05-6.40 (128 段)
 
 
 def rom_table(D, data, ptr, n, cache={}, next_tid=[60]):
@@ -308,7 +308,7 @@ def rom_table(D, data, ptr, n, cache={}, next_tid=[60]):
     L = data['efx']['labelLists'][ptr]
     labels = L['labels'][:n]
     ja = LABEL_JA.get(tuple(labels), labels)
-    if ptr in RATE_LISTS:     # the LCD shows rates without a unit
+    if ptr in RATE_LISTS:     # 液晶は速さ (rate) を単位なしで出す
         ja = [l + 'Hz' for l in ja]
     tid = next_tid[0]
     next_tid[0] += 1
@@ -325,13 +325,13 @@ EFX_CAT = [('Filter 系', range(1, 5)), ('歪み系', range(5, 7)), ('Modulation
            ('Pitch Shift 系', range(29, 31)), ('その他', range(31, 35)), ('直列 2', range(35, 47)),
            ('直列マルチ', range(47, 56)), ('並列 2', range(56, 65))]
 
-# effect terms the user wants in English: their katakana must not appear in any visible text (checked)
+# ユーザーが英語で書きたいエフェクトの用語: そのカタカナは、見える文のどこにも出してはいけない (確かめる)
 KATAKANA_BANNED = ['リバーブ', 'ディレイ', 'コーラス', 'モジュレーション', 'フィルター', 'フィルタ', 'コンプレッサー', 'ピッチ',
                    'ベロシティ', 'プレッシャー', 'ローター', 'インサーション', 'フランジャー', 'フェイザー', 'トレモロ', 'ビブラート',
                    'パンポット', 'エクスプレッション', 'ポルタメント', 'サステイン', 'ソステヌート', 'カットオフ', 'レゾナンス',
                    'アタック', 'ディケイ', 'リリース', 'ピッチベンド', 'イコライザー', 'エンハンサー', 'ロータリー', 'ワウ']
 
-# EFX parameter display names: the ROM panel label -> Japanese where a natural word exists, English terms kept
+# EFX のパラメーターの表示名: ROM のパネルの名札 -> 自然な日本語の言葉がある所は日本語に、英語の用語はそのまま
 EFXN = {
     'AW Depth': 'Auto Wah 深さ', 'AW Fil': 'Auto Wah Filter', 'AW Filter': 'Auto Wah Filter', 'AW Level': 'Auto Wah 音量',
     'AW Man': 'Auto Wah 中心周波数', 'AW Pan': 'Auto Wah Pan', 'AW Peak': 'Auto Wah Peak', 'AW Pol': 'Auto Wah 方向',
@@ -385,8 +385,8 @@ EFXN = {
 
 
 def efx_type_list(data):
-    """[{num, name, rom, lcd, code}] for the 65 types of the program ROM type table, numbered and named as in the manual
-    (the four types the manual file lacks take the number and name from the LCD list)."""
+    """プログラム ROM の種類の表にある 65 種類の [{num, name, rom, lcd, code}]。番号と名前は説明書のとおり
+    (説明書のファイルに無い 4 種類は、番号と名前を液晶の一覧から取る)。"""
     man = {t['type']: t for t in data['manual_efx']}
     lcd = {t['type']: t['name'] for t in data['efx']['displayNames']}
     out = []
@@ -402,7 +402,7 @@ def efx_type_list(data):
 
 
 def efx_value_spec(D, data, p):
-    """-> (min, max, offset, tableId, unitNote) for a ROM EFX page item."""
+    """ROM の EFX のページの項目 1 つについて -> (min, max, offset, tableId, unitNote)。"""
     f = p['format']
     arg, mx = p['argument'], p['maximum']
     if f == 'number':
@@ -444,13 +444,13 @@ def efx_value_spec(D, data, p):
     raise ValueError((p['name'], f))
 
 
-# ---------------------------------------------------------------------------------------------------- CCMs
+# ---------------------------------------------------------------------------------------------------- CCM
 
 def build_ccms(D, data):
     ccm = D.ccm
     F_FAV = folder('よく使う', 'よく使うマクロへのリンク集です。実体は各フォルダにあります。')
 
-    # ---------------- system
+    # ---------------- システム
     F_SYS = folder('システム', 'モジュール全体にかかる設定 (リセット、マスター音量など)。')
     ccm(ID_GM_ON, 'GM System On', '@SYSEX F0H 7EH 7FH 09H 01H F7H', memo='GM1 の初期状態にします。Bank Select と NRPN を受信しなくなります。\\n次のメッセージまで 50ms 以上あけてください。', color=C_SYS, source='universalSysEx')
     ccm(ID_GS_RESET, 'GS リセット', rsx('40H 00H 7FH', '00H'), memo='GS の初期状態にします (NRPN も受信するようになります)。\\n次のメッセージまで 50ms 以上あけてください (取扱説明書)。', color=C_SYS, source='manual 40 00 7F; emulator: events right after it are still applied')
@@ -470,7 +470,7 @@ def build_ccms(D, data):
     for i in (ID_GS_RESET, ID_GM_ON, ID_GM2_ON, ID_GM_OFF, ID_MODE_SET, 205, 206, 207, 208, 209, 210, 211, ID_BLOCK_PORT):
         add(F_SYS, i)
 
-    # ---------------- effects
+    # ---------------- エフェクト
     F_FX = folder('エフェクト', 'システム・エフェクト (Reverb / Chorus / Delay / EQ) と EFX (パートにかける Insertion Effect)。')
     no_sync = '\\nタイプを変えるとパラメーターが初期値に戻るため、「MIDI機器の状態を合わせる」の対象にしていません。'
     F_REV = folder('Reverb', 'Reverb タイプを選ぶと以下のパラメーターがタイプの初期値になります。タイプを先に送ってください。')
@@ -539,9 +539,9 @@ def build_ccms(D, data):
     for k in range(19):
         ccm(261 + k, 'EFX パラメーター %d' % (k + 1), rsx('40H 03H', hx(3 + k) + ' #VL'), V(0, 127, 0), memo='40 03 %02X。意味はタイプごとに異なります (タイプのフォルダを参照)。' % (3 + k), color=C_EFX, sync='Last', source='40 03 %02X' % (3 + k))
         add(F_EFXP, 261 + k)
-    add(F_EFXP, ID_EFX_LEVEL, {})     # parameter 20 = Level in every type
+    add(F_EFXP, ID_EFX_LEVEL, {})     # どの種類でもパラメーター 20 = Level
 
-    # per-type folders: the type-set macro and one macro per parameter of that type
+    # 種類ごとのフォルダー: 種類を選ぶマクロと、その種類のパラメーター 1 つごとのマクロ
     pages = {t['type']: t for t in data['efx']['pages']}
     emu = data['efx']['firmwareDefaults']['efx']
     shared = {'400316': ID_EFX_LEVEL, '400317': 281, '400318': 282, '400319': 283}
@@ -551,7 +551,7 @@ def build_ccms(D, data):
     def param_ccm(p, default, tname):
         rn = p['name']
         jn = EFXN[rn]
-        if rn == 'Speed' and p['format'] != 4:     # 3D Auto: Speed is a rate
+        if rn == 'Speed' and p['format'] != 4:     # 3D Auto: Speed は速さ (rate)
             jn = '回転速さ'
         mn, mx, off, tid, unit = efx_value_spec(D, data, p)
         addr = p['address']
@@ -610,7 +610,7 @@ def build_ccms(D, data):
         D.efx_types.append(dict(info, selectId=sel, folder=tf, params=plist))
     assert next_id[0] - 1 <= ID_EFX_LAST, next_id
     # the same display name at different addresses (e.g. "EFX 速さ" is parameter 2 in one type, 5 in another):
-    # add the parameter number so events in the list can be told apart
+    # 一覧のイベントを見分けられるように、パラメーターの番号を足す
     addrs = collections.defaultdict(set)
     for i in param_ids:
         addrs[D.ccms[i]['name']].add(D.ccms[i]['data'])
@@ -619,8 +619,8 @@ def build_ccms(D, data):
         if len(addrs[c['name']]) > 1:
             n = int(re.search(r'40H 03H (\w\w)H', c['data']).group(1), 16) - 2
             c['name'] = '%s (P%d)' % (c['name'], n)
-    # generic parameters first: Domino rebuilds CCM events from an SMF by Data pattern, and the generic macro
-    # (full 0-127 range) should be the first match for 40 03 03-15 (lowest ID and first in the file)
+    # 共通のパラメーターを先に置く: Domino は SMF から CCM のイベントを Data の形で組み直すので、共通のマクロ
+    # (0-127 の全範囲) が 40 03 03-15 に最初に合うものになるようにする (ID がいちばん小さく、ファイルでも最初)
     F_EFX['items'] += [('folder', F_EFXC), ('folder', F_EFXP)]
     for x in D.efx_types:
         if x['code'] == '0000':
@@ -633,7 +633,7 @@ def build_ccms(D, data):
         F_EFX['items'].append(('folder', cf))
     F_FX['items'] += [('folder', F_REV), ('folder', F_CHO), ('folder', F_DLY), ('folder', F_EQ), ('folder', F_EFX)]
 
-    # ---------------- part
+    # ---------------- パート
     F_PART = folder('パート', 'このトラックのパートに送ります。パートはトラックのポートとチャンネルで決まります (A01-D16)。パートごとのトラックに置いてください (別のパートを設定するときは「パート指定 (Gate)」)。')
     ns_cc = lambda what: '\\n%s と同じ値を書き換えるため、「MIDI機器の状態を合わせる」の対象にしていません (%s の方が対象です)。' % (what, what)
     F_PB = folder('基本')
@@ -659,7 +659,7 @@ def build_ccms(D, data):
     ccm(319, 'パート EQ', rsx('40H #4RCH 20H', '#VL'), V(0, 1, 1, table=T.DISEN), memo='システム EQ をこのパートにかけるか。', color=C_REV, sync='Last', source='404x20')
     ccm(ID_EFX_ASSIGN, 'EFX 使用', rsx('40H #4RCH 22H', '#VL'), V(0, 1, 0, table=T.EFXASG), memo='このパートに EFX (Insertion Effect) をかけるか。', color=C_EFX, sync='Last', source='404x22')
     ccm(321, '出力先', rsx('40H #4RCH 21H', '#VL'), V(0, 3, 0, table=T.OUT), memo='OUTPUT-2 系はエフェクトを通らない出力です。', color=C_PART, sync='Last', source='404x21')
-    # 40 4x 00 (TONE MAP NUMBER) has no macro: the firmware stores it but never uses it to pick a tone (emulator)
+    # 40 4x 00 (TONE MAP NUMBER) にはマクロを作らない: ファームは値をしまうが、音色を選ぶのには使わない (エミュで確かめた)
     ccm(ID_LSB0_MAP, 'LSB 0 のマップ', rsx('40H #4RCH 01H', '#VL'), V(1, 4, 4, table=T.MAP0), memo='Bank Select LSB 0 (パネル選択) で使うマップ (TONE MAP-0 NUMBER)。電源投入時は SC-8850 マップ。\\nエミュレーターでは GS リセットで戻りませんでした。00H・05H 以上は無視されます。\\nマップは Program Change の Bank Select LSB (1-4) でも選べます。取扱説明書の TONE MAP NUMBER (40 4x 00) は書き込んでも音色が変わらないため (エミュレーターで確認)、マクロにしていません。', color=C_PART, source='404x01; emulator: out-of-range ignored, kept over GS Reset; 404x00 has no effect')
     for i in list(range(300, 322)) + [ID_LSB0_MAP]:
         add(F_PB, i)
@@ -720,7 +720,7 @@ def build_ccms(D, data):
         add(F_PGATE, i)
     F_PART['items'] += [('folder', F_PB), ('folder', F_RX), ('folder', F_TM), ('folder', F_CTL), ('folder', F_PGATE)]
 
-    # ---------------- controllers
+    # ---------------- コントローラー
     F_CTRL = folder('コントローラー', 'チャンネル・メッセージ (CC、Pitch Bend、Ch Pressure、Poly Pressure、RPN/NRPN)。')
     F_PERF = folder('演奏')
     ccm(ID_PB, 'Pitch Bend', '@PB #VH #VL', V(-8192, 8191, 0, 8192), memo='音程をなめらかに変えます。幅は「Pitch Bend 幅」(初期値 ±2 半音)。', color=C_PB, sync='Last', source='En')
@@ -782,7 +782,7 @@ def build_ccms(D, data):
         add(F_MODE, n)
     F_CTRL['items'] += [('folder', F_PERF), ('folder', F_SEND), ('folder', F_TMC), ('folder', F_NRPN), ('folder', F_RPN), ('folder', F_RAW), ('folder', F_MODE)]
 
-    # ---------------- drums
+    # ---------------- ドラム
     F_DRUM = folder('ドラム', 'ドラム・パートの楽器ごとの設定 (Gate = 楽器のノート)。Program Change を受けるとキットの値に戻るので (エミュレーターで確認)、Program Change の後に置いてください。')
     F_DN = folder('NRPN (このパートのマップ)', 'このパートが使っているドラム・マップに書き込みます。')
     for i, n, m, v, memo in [(160, 'ドラム 音程', 0x18, V(-64, 63, 0, 64, name='半音'), '相対値 (半音、-64 - +63)。発音ノート (SysEx) を「キットの値 + 値」に書き換えます。'),
@@ -813,13 +813,13 @@ def build_ccms(D, data):
         dmaps.append(fm)
     F_DRUM['items'] += [('folder', F_DN), ('folder', dmaps[0]), ('folder', dmaps[1])]
 
-    # ---------------- scale tune
+    # ---------------- スケール・チューン
     F_SCALE = folder('音律 (Scale Tune)', 'オクターブ内の各音を -64 - +63 セント微調整します (全オクターブ共通、このパートのみ)。音律の例はテンプレート「音律」にあります。')
     for k, n in enumerate(NOTES):
         ccm(ID_SCALE + k, '音律 %s' % n, rsx('40H #1RCH', hx(0x40 + k) + ' #VL'), V(-64, 63, 0, 64, name='セント'), memo='%s の音程をセント単位で調整します (SCALE TUNING)。' % n, color=C_SCALE, sync='Last', source='401x%02X' % (0x40 + k))
         add(F_SCALE, ID_SCALE + k)
 
-    # ---------------- undocumented but confirmed
+    # ---------------- 説明書に無いが確かめたもの
     F_UND = folder('未公開 (動作確認済み)', '取扱説明書にないが、実機ファームのパラメーター表にあり、エミュレーターで効果を確認したもの。')
     ccm(450, 'パートのオン/オフ', rsx('40H #4RCH 19H', '#VL'), V(0, 127, 127, table=T.PARTSW), memo='00H でこのパートを即座に消音します (鳴っている音も)。01H-7FH でオン。', color=C_UNDOC, sync='Last', source='404x19 firmware table; emulator -77 dB within 0.2 s')
     for k, n in enumerate(['Vibrato 速さ', 'Vibrato 深さ', 'Cutoff', 'Resonance', 'Attack', 'Decay', 'Release', 'Vibrato 遅れ']):
@@ -833,10 +833,10 @@ def build_ccms(D, data):
         color=C_UNDOC, source='7F 7F 09 02 (emulator acted; value stored unclamped)')
     for i in (450,) + tuple(range(451, 459)) + (459, 460):
         add(F_UND, i)
-    add(F_UND, 179, {})   # drum chorus/delay select, map 1
-    add(F_UND, 189, {})   # map 2
+    add(F_UND, 179, {})   # ドラムのコーラス / ディレイの選択、マップ 1
+    add(F_UND, 189, {})   # マップ 2
 
-    # ---------------- GM2 / universal
+    # ---------------- GM2 / ユニバーサル
     F_GM2 = folder('GM2・ユニバーサル', 'GM2 形式のメッセージ (SC-8850 で受信できるもの)。どれも GS 形式の同じ設定を書き換えるため、「MIDI機器の状態を合わせる」の対象にしていません。')
     g = ID_GM2
     ns_gm2 = lambda what: '\\n%s と同じ値を書き換えるため、「MIDI機器の状態を合わせる」の対象にしていません。' % what
@@ -863,12 +863,12 @@ def build_ccms(D, data):
     for i in range(g, g + 21):
         add(F_GM2, i)
 
-    # ---------------- user tones / drums
+    # ---------------- ユーザーの音色 / ドラム
     F_USER = folder('ユーザー音色・ドラム', 'ユーザー音色 (Bank Select MSB 64/65) とユーザー・ドラム・セット (PC 65/66) の編集。モジュールに記憶されます。')
     UT = [(0, '元音色のマップ', V(1, 4, 4, table=T.MAP0)), (1, '元音色の Bank MSB', V(0, 127, 0)), (2, '元音色の PC', V(0, 127, 0, table=T.PC), '初期値は Gate と同じ番号 (工場出荷時)。'),
           (3, 'Vibrato 速さ', V(-64, 63, 0, 64)), (4, 'Vibrato 深さ', V(-64, 63, 0, 64)), (5, 'Cutoff', V(-64, 63, 0, 64)), (6, 'Resonance', V(-64, 63, 0, 64)),
           (7, 'Attack', V(-64, 63, 0, 64)), (8, 'Decay', V(-64, 63, 0, 64)), (9, 'Release', V(-64, 63, 0, 64)), (10, 'Vibrato 遅れ', V(-64, 63, 0, 64))]
-    # factory contents (emulator RQ1): MSB 64 = the SC-88 map tones, MSB 65 = the SC-55 map tones; source PC = the program
+    # 工場出荷の中身 (エミュの RQ1 で読んだ): MSB 64 = SC-88 マップの音色、MSB 65 = SC-55 マップの音色。元の PC = プログラム番号
     cid = ID_USER
     for b in (0, 1):
         fu = folder('ユーザー音色 MSB %d' % (64 + b))
@@ -885,7 +885,7 @@ def build_ccms(D, data):
           (5, 'Reverb 送り量', V(0, 127, 0)), (6, 'Chorus 送り量', V(0, 127, 0)), (7, 'Note Off 受信', V(0, 1, 0, table=T.RX)), (8, 'Note On 受信', V(0, 1, 1, table=T.RX)),
           (9, 'Delay 送り量', V(0, 127, 0)), (10, '元のマップ', V(1, 4, 4, table=T.MAP0)), (11, '元のドラム・セット PC', V(0, 127, 0, table=T.PC)),
           (12, '元のノート', V(0, 127, 60, typ='Key'), '初期値は Gate と同じノート (工場出荷時)。')]
-    # factory contents (emulator RQ1 21 dA-dC rr): set 65 = SC-88 map STANDARD 1, set 66 = SC-55 map STANDARD, same key
+    # 工場出荷の中身 (エミュの RQ1 21 dA-dC rr で読んだ): セット 65 = SC-88 マップの STANDARD 1、セット 66 = SC-55 マップの STANDARD、鍵は同じ
     for d in (0, 1):
         fd = folder('ユーザー・ドラム %d' % (65 + d))
         for p, n, v, *note in UD:
@@ -903,7 +903,7 @@ def build_ccms(D, data):
     D.folders = [F_FAV, F_SYS, F_FX, F_PART, F_CTRL, F_DRUM, F_SCALE, F_UND, F_GM2, F_USER]
 
 
-# ---------------------------------------------------------------------------------------------------- templates
+# ---------------------------------------------------------------------------------------------------- テンプレート
 
 def build_templates(D, data):
     tl = D.templates
@@ -964,17 +964,17 @@ def build_templates(D, data):
     tid += 1
     emu = data['efx']['firmwareDefaults']
     for m, n in enumerate(REV_TYPES):
-        r = emu['reverb'][str(m)]   # macro, character, preLPF, level, time, fb, (unused), predelay
+        r = emu['reverb'][str(m)]   # マクロ、キャラクター、preLPF、レベル、時間、フィードバック、(未使用)、プリディレイ
         T_(tid, 'Reverb: %s' % n, 'Reverb タイプとその初期値 (実機ファームで確認、取扱説明書の表と一致)。',
            [cc(ID_REV_TYPE, m), cc(221, r[1]), cc(222, r[2]), cc(ID_REV_LEVEL, r[3]), cc(224, r[4]), cc(225, r[5]), cc(226, r[7])], 'エフェクト・プリセット/Reverb')
         tid += 1
     for m, n in enumerate(CHO_TYPES):
-        c = emu['chorus'][str(m)]   # macro, preLPF, level, fb, delay, rate, depth, toRev, toDly
+        c = emu['chorus'][str(m)]   # マクロ、preLPF、レベル、フィードバック、ディレイ、速さ、深さ、リバーブへ、ディレイへ
         T_(tid, 'Chorus: %s' % n, 'Chorus タイプとその初期値 (実機ファームで確認、取扱説明書の表と一致)。',
            [cc(ID_CHO_TYPE, m), cc(228, c[1]), cc(ID_CHO_LEVEL, c[2]), cc(230, c[3]), cc(231, c[4]), cc(232, c[5]), cc(233, c[6]), cc(234, c[7]), cc(235, c[8])], 'エフェクト・プリセット/Chorus')
         tid += 1
     for m, n in enumerate(DLY_TYPES):
-        d = emu['delay'][str(m)]    # macro, preLPF, timeC, ratioL, ratioR, levC, levL, levR, level, fb, toRev
+        d = emu['delay'][str(m)]    # マクロ、preLPF、中央の時間、左の比、右の比、中央・左・右のレベル、レベル、フィードバック、リバーブへ
         T_(tid, 'Delay: %s' % n, 'Delay タイプとその初期値 (実機ファームで確認、取扱説明書の表と一致)。',
            [cc(ID_DLY_TYPE, m), cc(241, d[1]), cc(242, d[2]), cc(243, d[3]), cc(244, d[4]), cc(245, d[5]), cc(246, d[6]), cc(247, d[7]), cc(ID_DLY_LEVEL, d[8]), cc(249, d[9] - 64), cc(250, d[10])], 'エフェクト・プリセット/Delay')
         tid += 1
@@ -1031,7 +1031,7 @@ def build_default(D):
     }
 
 
-# ---------------------------------------------------------------------------------------------------- tone maps and kits
+# ---------------------------------------------------------------------------------------------------- 音色のマップとキット
 
 def build_lists(D, data):
     maps, extra = data['maps']['maps'], data['maps']['extra']
@@ -1055,8 +1055,8 @@ def build_lists(D, data):
     user = [{'msb': 64, 'program': u['program'], 'name': u['default_name']} for u in ui['msb64']] + \
            [{'msb': 65, 'program': u['program'], 'name': u['default_name']} for u in ui['msb65']]
     D.instruments.append(('ユーザー音色 (MSB 64/65、初期内容)', tone_map(user, lambda t: 4)))
-    # LSB 119: its tones use the tone record name (the LCD shows unrelated names there), except where the same
-    # record has a name in the display list of maps 1-4 ((119, 8, 49) and (119, 0, 50): 'SlowStrings')
+    # LSB 119: その音色には音色の記録の名前を使う (そこでは液晶が関係のない名前を出す)。ただし、同じ記録が
+    # マップ 1-4 の表示の一覧に名前を持つ所は除く ((119, 8, 49) と (119, 0, 50): 'SlowStrings')
     shown = {}
     for l in ('4', '3', '2', '1'):
         for t in maps[l]:
@@ -1069,9 +1069,9 @@ def build_lists(D, data):
         hidden.append(t)
     D.instruments.append(('未公開: XG 配列マップ (LSB 119)', tone_map(hidden, lambda t: 119)))
 
-    # key names: the display-list names. The CM-64/32L keys already carry the SC-55 map names (the same ROM kit
-    # 37 in every map). The SC-88Pro TR-808 keys 97-127 have no name of their own (LCD '--------'); they take the
-    # name the SC-8850 map TR-808 (the same ROM kit 11, same records) gives the key.
+    # 鍵の名前: 表示の一覧の名前。CM-64/32L の鍵は、もう SC-55 マップの名前を持っている (どのマップでも ROM の
+    # 同じキット 37)。SC-88Pro の TR-808 の鍵 97-127 には自分の名前がない (液晶は '--------')。そこには、SC-8850 マップの
+    # TR-808 (ROM の同じキット 11、同じ記録) がその鍵に付けている名前を使う。
     k8850 = {k['program']: {e['key']: e for e in k['keys']} for k in kits['kits']['4']}
 
     def key_name(e, program):
@@ -1087,7 +1087,7 @@ def build_lists(D, data):
                                                      for e in sorted(kit['keys'], key=lambda e: e['key'])])])
 
     def user_kits(lsb):
-        # user drum sets 65/66 (factory contents) exist in maps 2-4, LSB 0 and LSB 119 (emulator), not in SC-55
+        # ユーザーのドラム・セット 65/66 (工場出荷の中身) は、マップ 2-4 の LSB 0 と LSB 119 にあり (エミュで確かめた)、SC-55 には無い
         out = []
         for pc in ('65', '66'):
             src = kits['userDrumSetContents'][pc]
@@ -1110,7 +1110,7 @@ def build_lists(D, data):
                        sorted([kit_entry(k, 0, 119) for k in extra['hiddenMapLsb119']['kits']] + user_kits(119), key=lambda x: x[0])))
 
 
-# ---------------------------------------------------------------------------------------------------- memo helper
+# ---------------------------------------------------------------------------------------------------- メモの手伝い
 
 def value_summary(D, v):
     if not v:
@@ -1310,7 +1310,7 @@ def write_xml(D):
     return '\r\n'.join(L) + '\r\n'
 
 
-# ---------------------------------------------------------------------------------------------------- checks
+# ---------------------------------------------------------------------------------------------------- 確かめ
 
 VARS = {'#VL', '#VH', '#GL', '#GH', '#CH', '#1CH', '#2CH', '#3CH', '#PCH', '#1RCH', '#2RCH', '#4RCH', '#VF1', '#VF2', '#VF3', '#VF4', '#NONE'}
 APP_TOKENS = {'#VL', '#VH', '#GL', '#VF1', '#VF2', '#VF3', '#VF4', '#1RCH', '#2RCH', '#4RCH'}
@@ -1326,7 +1326,7 @@ def lit(tok):
 
 
 def jis_ok(raw):
-    """True if the CP932 bytes hold only ASCII, half-width kana and JIS X 0208 (no NEC/IBM extensions)."""
+    """CP932 のバイトが ASCII・半角カナ・JIS X 0208 だけなら真 (NEC / IBM の拡張の文字が無い)。"""
     i = 0
     while i < len(raw):
         b = raw[i]
@@ -1340,13 +1340,13 @@ def jis_ok(raw):
 
 
 def roland_address_set(midi):
-    """Every byte address the firmware parameter table covers, x/m/b/d/rr/pp as wildcards."""
+    """ファームのパラメーターの表が受け持つバイトの番地すべて。x/m/b/d/rr/pp は何でも合う印 (wildcard)。"""
     cover = set()
     for p in midi['rolandSysEx']['parameters']:
         a = p['address'].upper()
         size = p.get('size', 1) or 1
         base = int(re.sub(r'[^0-9A-F]', '0', a[4:]), 16) if re.fullmatch(r'[0-9A-F]{2}', a[4:]) else None
-        if base is None:   # rr / pp as the last byte
+        if base is None:   # rr / pp は最後のバイト
             cover.add(a)
             continue
         for k in range(size):
@@ -1359,22 +1359,22 @@ def roland_address_set(midi):
 
 
 def check(path, midi=None):
-    """Check a written definition. Returns (errors, stats)."""
+    """書いた定義を確かめる。(エラー, 数え) を返す。"""
     errors = []
     raw = open(path, 'rb').read()
     if not raw.startswith(b'<?xml version="1.0" encoding="Shift_JIS"?>\r\n'):
-        errors.append('declaration / CRLF')
+        errors.append('宣言 / CRLF')
     try:
         text = raw.decode('cp932')
     except UnicodeDecodeError as e:
         return ['not CP932: %s' % e], {}
     if text.encode('cp932') != raw:
-        errors.append('CP932 round trip differs')
+        errors.append('CP932 で往復すると変わる')
     if not jis_ok(raw):
-        errors.append('characters outside JIS X 0208 (NEC/IBM extensions)')
+        errors.append('JIS X 0208 の外の文字がある (NEC / IBM の拡張)')
     rest = text.replace('\r\n', '')
     if '\r' in rest or '\n' in rest:
-        errors.append('bare CR or LF')
+        errors.append('CR か LF が単独で出る')
     body = re.sub(r'^<\?xml[^>]*\?>', '', text)
     try:
         root = ET.fromstring(body)
@@ -1383,7 +1383,7 @@ def check(path, midi=None):
     stats = collections.Counter()
     cover = roland_address_set(midi) if midi else None
 
-    # tone and drum lists
+    # 音色とドラムの一覧
     for sec in ('InstrumentList', 'DrumSetList'):
         seen = {}
         for m in root.find(sec).findall('Map'):
@@ -1394,36 +1394,36 @@ def check(path, midi=None):
                     errors.append('%s PC %s' % (sec, n))
                 banks = pc.findall('Bank')
                 if not banks:
-                    errors.append('%s %s PC %d without Bank' % (sec, m.get('Name'), n))
+                    errors.append('%s %s PC %d にバンクが無い' % (sec, m.get('Name'), n))
                 for b in banks:
                     stats[sec + ' banks'] += 1
                     k = (int(b.get('MSB')), int(b.get('LSB')), n)
                     if k in seen:
-                        errors.append('%s duplicate (MSB, LSB, PC) %s in %s and %s' % (sec, k, seen[k], m.get('Name')))
+                        errors.append('%s (MSB, LSB, PC) %s が %s と %s で重なる' % (sec, k, seen[k], m.get('Name')))
                     seen[k] = m.get('Name')
                     for t in b.findall('Tone'):
                         stats['drum tones'] += 1
                         if not 0 <= int(t.get('Key')) <= 127:
-                            errors.append('Tone key %s' % t.get('Key'))
+                            errors.append('音色の鍵 %s' % t.get('Key'))
 
     cml = root.find('ControlChangeMacroList')
     tables = {}
     for t in cml.iter('Table'):
         tid = int(t.get('ID'))
         if tid in tables:
-            errors.append('duplicate Table %d' % tid)
+            errors.append('表 %d が重なる' % tid)
         tables[tid] = [int(e.get('Value')) for e in t.findall('Entry')]
     ccms = {}
     for c in cml.iter('CCM'):
         i = int(c.get('ID'))
         if i in ccms:
-            errors.append('duplicate CCM %d' % i)
+            errors.append('CCM %d が重なる' % i)
         if not 0 <= i <= 1300:
-            errors.append('CCM ID %d out of range' % i)
+            errors.append('CCM の ID %d が範囲の外' % i)
         ccms[i] = c
     for l in cml.iter('CCMLink'):
         if int(l.get('ID')) not in ccms:
-            errors.append('CCMLink to missing %s' % l.get('ID'))
+            errors.append('CCMLink の先 %s が無い' % l.get('ID'))
     stats['CCM'] = len(ccms)
     stats['CCMLink'] = sum(1 for _ in cml.iter('CCMLink'))
     stats['Table'] = len(tables)
@@ -1436,33 +1436,33 @@ def check(path, midi=None):
                 continue
             lo, hi, d = int(tag.get('Min', 0)), int(tag.get('Max', 127)), int(tag.get('Default', 0))
             if not lo <= d <= hi:
-                errors.append('%s: default %d outside %d..%d' % (name, d, lo, hi))
+                errors.append('%s: 既定値 %d が %d..%d の外' % (name, d, lo, hi))
             if tag.get('TableID') is not None:
                 tid = int(tag.get('TableID'))
                 if tid not in tables:
-                    errors.append('%s: missing table %d' % (name, tid))
+                    errors.append('%s: 表 %d が無い' % (name, tid))
                 elif any(not lo <= v <= hi for v in tables[tid]):
-                    errors.append('%s: table %d entries outside %d..%d' % (name, tid, lo, hi))
+                    errors.append('%s: 表 %d の項目が %d..%d の外' % (name, tid, lo, hi))
         data = c.findtext('Data') or ''
         toks = data.split(' ')
         if '' in toks:
-            errors.append('%s: double space in Data' % name)
+            errors.append('%s: Data に空白が 2 つ続く' % name)
         cmds = [k for k, t in enumerate(toks) if t.startswith('@')]
         if cmds != [0]:
-            errors.append('%s: expected one command' % name)
+            errors.append('%s: 命令が 1 つでない' % name)
             continue
         cmd, args = toks[0], toks[1:]
         for k, a in enumerate(args):
             if cmd == '@SYSEX' and k in (0, len(args) - 1):
                 continue
             if a.startswith('#') and a not in VARS:
-                errors.append('%s: unknown variable %s' % (name, a))
+                errors.append('%s: 知らない変数 %s' % (name, a))
             if not a.startswith('#') and a not in '[]' and lit(a) is None:
-                errors.append('%s: bad literal %s' % (name, a))
+                errors.append('%s: 正しくない値 %s' % (name, a))
             if lit(a) is not None and lit(a) > 0x7F and cmd != '@CC':
-                errors.append('%s: literal > 7FH %s' % (name, a))
+                errors.append('%s: 値が 7FH を超える %s' % (name, a))
 
-        # value range must fit the bytes sent
+        # 値の範囲は、送るバイトに収まらなければならない
         def span(tag):
             if tag is None:
                 return None
@@ -1474,73 +1474,73 @@ def check(path, midi=None):
             if cmd == '@PB':
                 cap = 16383
             if vs[0] < 0 or vs[1] > cap:
-                errors.append('%s: sent value %s exceeds 0..%d' % (name, vs, cap))
+                errors.append('%s: 送る値 %s が 0..%d を超える' % (name, vs, cap))
             if not any(v in args for v in ('#VL', '#VH', '#VF1')):
-                errors.append('%s: Value not used in Data' % name)
+                errors.append('%s: Value が Data で使われていない' % name)
         elif any(v in args for v in ('#VL', '#VH', '#VF1')):
-            errors.append('%s: Data uses #V* without Value' % name)
+            errors.append('%s: Value が無いのに Data が #V* を使う' % name)
         if gs:
             if gs[0] < 0 or gs[1] > 127:
-                errors.append('%s: sent gate %s exceeds 0..127' % (name, gs))
+                errors.append('%s: 送るゲート %s が 0..127 を超える' % (name, gs))
             if '#GL' not in args:
-                errors.append('%s: Gate not used in Data' % name)
+                errors.append('%s: Gate が Data で使われていない' % name)
         elif '#GL' in args:
-            errors.append('%s: Data uses #GL without Gate' % name)
+            errors.append('%s: Gate が無いのに Data が #GL を使う' % name)
 
         if cmd == '@CC':
             if len(args) != 2 or (i < 128 and lit(args[0]) != i):
-                errors.append('%s: @CC form' % name)
+                errors.append('%s: @CC の形が違う' % name)
         elif cmd in ('@RPN', '@NRPN'):
             if len(args) != 4 or '#NONE' in args[:2] or (args[2] == '#NONE' and args[3] != '#NONE'):
-                errors.append('%s: %s form' % (name, cmd))
+                errors.append('%s: %s の形が違う' % (name, cmd))
         elif cmd == '@PB':
             if args != ['#VH', '#VL']:
-                errors.append('%s: @PB form' % name)
+                errors.append('%s: @PB の形が違う' % name)
         elif cmd == '@CP':
             if args != ['#VL']:
-                errors.append('%s: @CP form' % name)
+                errors.append('%s: @CP の形が違う' % name)
         elif cmd == '@PKP':
             if args != ['#GL', '#VL']:
-                errors.append('%s: @PKP form' % name)
+                errors.append('%s: @PKP の形が違う' % name)
         elif cmd == '@SYSEX':
             stats['SysEx CCM'] += 1
             if args[0] != 'F0H' or args[-1] != 'F7H':
-                errors.append('%s: SysEx framing' % name)
+                errors.append('%s: SysEx の枠が違う' % name)
             if any(a.startswith('0x') or re.fullmatch(r'\d{2,}', a) for a in args):
-                errors.append('%s: literal not in NNH form' % name)
+                errors.append('%s: 値が NNH の形でない' % name)
             if any(a.startswith('#') and a not in APP_TOKENS and a != '#CH' for a in args):
-                errors.append('%s: token the repo parser cannot read' % name)
+                errors.append('%s: 倉庫の読み取りの道具 (parser) が読めない字句' % name)
             if args[1:5] == ['41H', '10H', '42H', '12H']:
                 stats['Roland DT1 CCM'] += 1
-                # checksum brackets: exactly one pair, from the first address byte to the byte before F7H
+                # 検査和の括弧: ちょうど 1 組で、番地の最初のバイトから F7H の前のバイトまで
                 if args.count('[') != 1 or args.count(']') != 1 or args[5] != '[' or args[-2] != ']':
-                    errors.append('%s: checksum brackets not around address+data' % name)
+                    errors.append('%s: 検査和の括弧が番地 + データを囲んでいない' % name)
                     continue
                 inner = args[6:-2]
                 if len(inner) < 4:
-                    errors.append('%s: address+data too short' % name)
+                    errors.append('%s: 番地 + データが短すぎる' % name)
                     continue
                 if cover is not None:
                     bad = roland_written(inner, c, tables)
                     miss = [a for a in bad if a not in cover]
                     if miss:
-                        errors.append('%s: address not in the firmware parameter table: %s' % (name, miss))
+                        errors.append('%s: ファームのパラメーターの表に無い番地: %s' % (name, miss))
             else:
                 if '[' in args or ']' in args:
-                    errors.append('%s: checksum brackets on a non-Roland message' % name)
+                    errors.append('%s: Roland でないメッセージに検査和の括弧がある' % name)
                 if args[1] not in ('7EH', '7FH'):
-                    errors.append('%s: unexpected SysEx header' % name)
+                    errors.append('%s: 思っていない SysEx の頭' % name)
         else:
-            errors.append('%s: unknown command %s' % (name, cmd))
+            errors.append('%s: 知らない命令 %s' % (name, cmd))
 
-    # folders: memo line breaks, EFX type folders hold their own parameter macros (links only to shared ones)
+    # フォルダー: メモの改行。EFX の種類のフォルダーは、自分のパラメーターのマクロを持つ (リンクするのは共通のものだけ)
     type_folder_ccms = set()
 
     def walk(el, depth):
         stats['folder depth max'] = max(stats['folder depth max'], depth)
         if el.tag == 'Folder':
             if '\\n' in (el.findtext('Memo') or ''):
-                errors.append('folder %s: \\n in a folder memo (undocumented there)' % el.get('Name'))
+                errors.append('フォルダー %s: フォルダーのメモに \\n がある (そこでは使えると書かれていない)' % el.get('Name'))
             own = [c for c in el.findall('CCM') if re.search(r'40H 03H 00H [0-9A-F]{2}H [0-9A-F]{2}H \] F7H', c.findtext('Data') or '')]
             if own:
                 for c in el.findall('CCM'):
@@ -1552,9 +1552,9 @@ def check(path, midi=None):
     walk(cml, 0)
     for l in cml.iter('CCMLink'):
         if int(l.get('ID')) in type_folder_ccms:
-            errors.append('CCMLink to the type-specific EFX macro %s (its memo belongs to another type)' % l.get('ID'))
+            errors.append('種類ごとの EFX のマクロ %s への CCMLink (そのメモは別の種類のもの)' % l.get('ID'))
 
-    # table-valued fields: defaults and the values given by links, templates and default data are table entries
+    # 表の値を取る欄: 既定値と、リンク・テンプレート・既定のデータが与える値は、表の項目でなければならない
     def entry_ok(i, att, val):
         tag = ccms[i].find(att)
         if tag is None or tag.get('TableID') is None:
@@ -1564,14 +1564,14 @@ def check(path, midi=None):
         for att in ('Value', 'Gate'):
             tag = c.find(att)
             if tag is not None and tag.get('TableID') is not None and not entry_ok(i, att, tag.get('Default', 0)):
-                errors.append('%d %s: %s default %s is not a table entry' % (i, c.get('Name'), att, tag.get('Default', 0)))
+                errors.append('%d %s: %s の既定値 %s が表の項目でない' % (i, c.get('Name'), att, tag.get('Default', 0)))
     for el in list(cml.iter('CCMLink')) + list(root.find('TemplateList').iter('CC')) + list(root.find('DefaultData').iter('CC')):
         i = int(el.get('ID'))
         for att in ('Value', 'Gate'):
             if el.get(att) is not None and i in ccms and not entry_ok(i, att, el.get(att)):
-                errors.append('%s to CCM %d: %s %s is not a table entry' % (el.tag, i, att, el.get(att)))
+                errors.append('%s から CCM %d へ: %s %s が表の項目でない' % (el.tag, i, att, el.get(att)))
 
-    # sync: never two synced macros that send the same Data
+    # 同期: 同じ Data を送る同期のマクロが 2 つあってはならない
     synced = collections.defaultdict(list)
     for i, c in ccms.items():
         if c.get('Sync'):
@@ -1579,9 +1579,9 @@ def check(path, midi=None):
             stats['Sync'] += 1
     for d, ids in synced.items():
         if len(ids) > 1:
-            errors.append('synced macros with the same Data %s: %s' % (d, ids))
+            errors.append('同じ Data %s を送る同期のマクロ: %s' % (d, ids))
 
-    # the user's language rule: effect terms in English, not katakana
+    # ユーザーの言葉の決まり: エフェクトの用語は英語で、カタカナにしない
     visible = []
     for el in cml.iter():
         for att in ('Name', 'Label'):
@@ -1600,43 +1600,43 @@ def check(path, midi=None):
     for v in visible:
         for w in KATAKANA_BANNED:
             if w in v:
-                errors.append('katakana %s in %r' % (w, v[:60]))
+                errors.append('カタカナ %s が %r にある' % (w, v[:60]))
 
-    # templates and default data
+    # テンプレートと既定のデータ
     tl = root.find('TemplateList')
     tids = set()
     for t in tl.iter('Template'):
         stats['Template'] += 1
         if t.get('ID') is not None:
             if int(t.get('ID')) in tids:
-                errors.append('duplicate Template %s' % t.get('ID'))
+                errors.append('テンプレート %s が重なる' % t.get('ID'))
             tids.add(int(t.get('ID')))
         for e in t.findall('CC'):
             i = int(e.get('ID'))
             if i not in ccms:
-                errors.append('Template %s: missing CCM %d' % (t.get('Name'), i))
+                errors.append('テンプレート %s: CCM %d が無い' % (t.get('Name'), i))
                 continue
             for att, tag in (('Value', ccms[i].find('Value')), ('Gate', ccms[i].find('Gate'))):
                 if e.get(att) is not None:
                     if tag is None:
-                        errors.append('Template %s: %s given to CCM %d without %s' % (t.get('Name'), att, i, att))
+                        errors.append('テンプレート %s: %s の無い CCM %d に %s を与えている' % (t.get('Name'), att, i, att))
                     elif not int(tag.get('Min', 0)) <= int(e.get(att)) <= int(tag.get('Max', 127)):
-                        errors.append('Template %s: CCM %d %s %s out of range' % (t.get('Name'), i, att, e.get(att)))
+                        errors.append('テンプレート %s: CCM %d の %s %s が範囲の外' % (t.get('Name'), i, att, e.get(att)))
     dd = root.find('DefaultData')
     if sum(1 for t in dd.findall('Track') if t.get('Mode') == 'Conductor') != 1:
-        errors.append('DefaultData: one conductor track expected')
+        errors.append('DefaultData: コンダクター・トラックが 1 つでない')
     for t in dd.findall('Track'):
         for e in t:
             if e.tag == 'Template' and int(e.get('ID')) not in tids:
-                errors.append('DefaultData: missing template %s' % e.get('ID'))
+                errors.append('DefaultData: テンプレート %s が無い' % e.get('ID'))
             if e.tag == 'CC' and int(e.get('ID')) not in ccms:
-                errors.append('DefaultData: missing CCM %s' % e.get('ID'))
+                errors.append('DefaultData: CCM %s が無い' % e.get('ID'))
     stats['DefaultData tracks'] = len(dd.findall('Track'))
     return errors, stats
 
 
 def roland_written(inner, c, tables):
-    """Normalised firmware addresses (as in rolandSysEx.parameters) of every byte a Roland macro writes."""
+    """Roland のマクロが書くバイトすべての、ファームの番地をそろえた形 (rolandSysEx.parameters と同じ)。"""
     a1, a2, a3, dat = inner[0], inner[1], inner[2], inner[3:]
     n = len(dat)
     if a1 == '40H' and a2 in ('#1RCH', '#2RCH', '#4RCH'):
@@ -1660,7 +1660,7 @@ def roland_written(inner, c, tables):
     return ['%s%02X' % (pre, base + k) for k in range(n)]
 
 
-# ---------------------------------------------------------------------------------------------------- main
+# ---------------------------------------------------------------------------------------------------- 本体
 
 def build(defs):
     data = load_data(defs)
@@ -1675,9 +1675,9 @@ def build(defs):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('-o', '--output', default=OUT, help='definition file to write (default: %(default)s)')
-    ap.add_argument('--definitions', default=DEFS, help='folder with the input JSON (default: %(default)s)')
-    ap.add_argument('--check', metavar='FILE', help='only check an existing definition file')
+    ap.add_argument('-o', '--output', default=OUT, help='書き出す定義のファイル (既定: %(default)s)')
+    ap.add_argument('--definitions', default=DEFS, help='入力の JSON があるフォルダー (既定: %(default)s)')
+    ap.add_argument('--check', metavar='FILE', help='今ある定義のファイルを確かめるだけ')
     a = ap.parse_args()
     midi = json.load(open(os.path.join(a.definitions, 'SC-8850_MIDI.json'), encoding='utf-8'))
     if a.check:
@@ -1685,20 +1685,20 @@ def main():
     else:
         D, data = build(a.definitions)
         text = write_xml(D)
-        raw = text.encode('cp932')    # raises on anything Shift_JIS cannot hold
+        raw = text.encode('cp932')    # Shift_JIS で表せないものがあれば例外を出す
         os.makedirs(os.path.dirname(os.path.abspath(a.output)), exist_ok=True)
         with open(a.output, 'wb') as f:
             f.write(raw)
         errors, stats = check(a.output, midi)
         stats['Template folders'] = len({t['folder'] for t in D.templates})
-        print('wrote %s (%d bytes)' % (a.output, len(raw)))
+        print('書いた: %s (%d バイト)' % (a.output, len(raw)))
     for k in sorted(stats):
         print('  %-24s %d' % (k, stats[k]))
     for e in errors:
         print('ERROR', e)
     if errors:
         sys.exit(1)
-    print('checks passed')
+    print('確かめは通った')
 
 
 if __name__ == '__main__':
