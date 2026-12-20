@@ -216,7 +216,7 @@ def slot_stub():
 
 
 def image_patches():
-    """[(program ROM offset, bytes)]"""
+    """[(プログラム ROM の中の位置, バイト列)]"""
     out = []
     for at, words in ((COPY68, copy68_xtrct()), (COPY248R, copy248_rom()), (SLOT_STUB, slot_stub())):
         code = b''.join(x.to_bytes(2, 'big') for x in words)

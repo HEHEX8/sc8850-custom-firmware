@@ -276,8 +276,8 @@ def defuse(w):
 
 
 def dead_at(rom, base, pc, reg, depth=200, seen=None):
-    """True when every path from pc writes reg before reading it (calls and returns: R1-R7 count as dead
-    at a call (caller-saved scratch is clobbered by the callee, arguments R4-R7 excepted) and R1-R3 at rts)."""
+    """pc から出るどの道でも、reg を読む前に書くなら真 (呼び出しと戻り: 呼び出しの所では R1-R7 を使われない扱いにする
+    (呼ぶ側が退避する作業用のレジスターは呼ばれた側が壊すため。ただし引数の R4-R7 は除く)。rts の所では R1-R3 を使われない扱いにする)。"""
     seen = set() if seen is None else seen
     while depth > 0:
         if pc in seen:

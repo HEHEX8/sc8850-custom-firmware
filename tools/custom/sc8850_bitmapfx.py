@@ -1618,7 +1618,7 @@ def tables():
 
 
 def map_patch():
-    """0x20d09c: mov.l @(1,pc),r0 ; jmp @r0 ; nop ; nop ; .long STUB"""
+    """0x20d09c に置く飛び先 (STUB へ跳ぶ): mov.l @(1,pc),r0 ; jmp @r0 ; nop ; nop ; .long STUB"""
     return bytes.fromhex('d001402b00090009') + STUB.to_bytes(4, 'big')
 
 

@@ -49,8 +49,8 @@ def main():
     ap.add_argument('--tail', type=float, default=30)
     ap.add_argument('--jobs', type=int, default=8)
     ap.add_argument('--only')
-    ap.add_argument('--seed', type=int, default=0, help='stimulus variant 0-11 (tools/common/sc8850_stimulus.SEEDS)')
-    ap.add_argument('--sys0', action='store_true', help='reverb / chorus / delay levels 0 (40 01 33 / 3A / 58)')
+    ap.add_argument('--seed', type=int, default=0, help='刺激の種類 0-11 (tools/common/sc8850_stimulus.SEEDS)')
+    ap.add_argument('--sys0', action='store_true', help='リバーブ / コーラス / ディレイのレベルを 0 にする (40 01 33 / 3A / 58)')
     a = ap.parse_args()
     types = T.rom_types()
     if a.only:

@@ -103,7 +103,7 @@ XG_CAA, XG_CAE, XG_CB8 = 0x1052caa, 0x1052cae, 0x1052cb8
 
 
 def xg_stepper_stubs():
-    """Returns (code, noresume_entry, skip_entry, drum_entry, drum_ptr) laid out from XGSKIP_STUB."""
+    """XGSKIP_STUB から並べた (code, noresume_entry, skip_entry, drum_entry, drum_ptr) を返す。"""
     a = Asm(XGSKIP_STUB)
     a.lit(1, XG_CAE)                        # noresume: cae = 0xffff にしてから skip へ
     a.w += [0xe0ff, 0x2101]                 # mov #-1,r0 ; mov.w r0,@r1

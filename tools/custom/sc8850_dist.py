@@ -68,7 +68,7 @@ def longest(idx, src, new, i):
 
 
 def diff(stock, new):
-    """[('C', dst, src, n) | ('D', dst, bytes)]"""
+    """純正との差分を命令の一覧で返す: [('C', dst, src, n) (純正から写す) | ('D', dst, bytes) (バイトをそのまま書く)]"""
     idx, ops, i, lit = index(stock), [], 0, None
     while i < len(new):
         if new[i] == stock[i]:

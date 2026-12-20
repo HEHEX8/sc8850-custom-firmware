@@ -448,7 +448,7 @@ def jmp_to(target, old_len):
 
 
 def refresh_patch(target):
-    """0x288964-0x28897d: mov r0,r13 / dispmap(r4 = r13) / mov r0,r14 / mov.w 321,r11 (pool 0x2889a8)。"""
+    """0x288964-0x28897d を置き換える命令: mov r0,r13 / dispmap(r4 = r13) / mov r0,r14 / mov.w 321,r11 (pool 0x2889a8)。"""
     w = [0x6d03] + addr_words(target) + [0x400b, 0x64d3, 0x6e03]
     at = REFRESH + len(w) * 2
     disp = (0x2889a8 - (at + 4)) // 2

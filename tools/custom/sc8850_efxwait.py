@@ -56,7 +56,7 @@ def wait():
 
 
 def hook():
-    """0x2705b0: mov.l @(0x2705b8),r0 ; jmp @r0 ; nop ; nop ; .long WAIT"""
+    """0x2705b0 に置く飛び先 (WAIT へ跳ぶ): mov.l @(0x2705b8),r0 ; jmp @r0 ; nop ; nop ; .long WAIT"""
     return bytes.fromhex('d001402b00090009') + ORG.to_bytes(4, 'big')
 
 

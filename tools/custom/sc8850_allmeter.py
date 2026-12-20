@@ -43,7 +43,7 @@ def cell(v):
 
 
 def tables():
-    """+0 lo[4] +4 hi[4] +8 sub[4] +12 cell+1[4] +16 bottom[v*4+row] +32 px[v*128+level]."""
+    """表の並び: +0 lo[4] +4 hi[4] +8 sub[4] +12 cell+1[4] +16 bottom[v*4+row] +32 px[v*128+level]."""
     t = bytes(LO) + bytes(HI) + bytes(SUB) + bytes(cell(v) + 1 for v in range(4))
     t += bytes(47 - (cell(v) + 1) * r if r < ROWS[v] else 0 for v in range(4) for r in range(4))
     t += bytes(level * cell(v) // 127 for v in range(4) for level in range(128))
