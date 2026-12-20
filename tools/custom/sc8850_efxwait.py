@@ -62,7 +62,7 @@ def hook():
 
 def image_patches(img=None):
     if img is not None:
-        assert bytes(img[DELAY - BASE:DELAY - BASE + len(DELAY_ORIG)]) == DELAY_ORIG, 'the delay loop differs'
+        assert bytes(img[DELAY - BASE:DELAY - BASE + len(DELAY_ORIG)]) == DELAY_ORIG, '待ちのループが違う'
     return [(ORG - BASE, wait()), (DELAY - BASE, hook())]
 
 

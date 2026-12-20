@@ -1,19 +1,19 @@
-"""branch-free DC-blocker correction search (round 89): 's += 2 when y < 0' without a jump, so it can sit anywhere an
-accumulator X is free (the jump forms only work in the free tail, where two of them do not fit):
-    a    X = R[y] * 0                      (replace; the low-byte word below reads R[y] through it)
-    a+1  X += low byte 1 of R[y]           (c050 01: floor(y / 32768) = -1 for -32768 <= y < 0, else 0 for y < 32768)
-    e    R[75] <- X; X = R[75] * -2        (ring[75] is the programs' write-before-read scratch; e >= a + 4)
-    f    X += R[s]                         (after the blocker stored s)
+"""跳びを使わない DC ブロッカーの直しの探索 (第 89 回): 「y < 0 なら s += 2」を跳びなしで行い、アキュムレーター X が
+空いている所ならどこにでも置けるようにする (跳びの形は空いた尾でしか使えず、そこには 2 つ入らない):
+    a    X = R[y] * 0                      (置き換え。下の下位バイトの語は、これを通して R[y] を読む)
+    a+1  X += R[y] の下位バイト 1           (c050 01: floor(y / 32768) = -32768 <= y < 0 なら -1、y < 32768 ならほかは 0)
+    e    R[75] <- X; X = R[75] * -2        (ring[75] は各プログラムの、読む前に書く作業用。e >= a + 4)
+    f    X += R[s]                         (ブロッカーが s を格納した後)
     i    R[s] <- X                         (s - 2 floor(y / 32768); i >= f + 3)
-FORM=2 (env): a second floor, e2 R[75] <- X; X = R[75] * 1/128 between e and the * -2 (now at e3 >= e2 + 3), so the
-correction is s - 2 floor(y / 2^22) = exactly +2 / 0 for |y| < 2^22 (the one-floor form leaks more while playing: -56 dB).
-Hardware hazards kept out (round 89): no operand word right after a MUL lo with an immediate operand, and no program
-immediate right after the low-byte word.
-Judge: the Python model vs stock + the same correction applied at the end of the pass (ideal), exact equality.
-    usage: lsp_signfix.py PROG Y S FROM [SPAN]          env PRE="y,s,X,a,e,f,i[,e2];..." (hex): fixes already placed
-    env MAXFOUND (0 = all), JOBS, ORACLE="y,s" (hex): the ideal correction's cells when they differ from the words' (round 91:
-    a state corrected early in the next pass, before its first read, equals the end-of-pass correction of the cell it was
-    stored to one pass before: words on R[3e], oracle on R[3d]), EXTRA="pc:word;..." (hex): words ORed into the program first""" 
+FORM=2 (環境変数): 2 つ目の floor、e2 R[75] <- X; X = R[75] * 1/128 を e と * -2 (いまは e3 >= e2 + 3 にある) の間に置く。すると
+直しは s - 2 floor(y / 2^22) = |y| < 2^22 ならちょうど +2 / 0 (floor 1 つの形は演奏中にもっと漏れる: -56 dB)。
+実機の危険を避ける (第 89 回): 即値の被演算子を持つ MUL lo の直後に被演算子の語を置かない。下位バイトの語の
+直後にプログラムの即値を置かない。
+判定: Python の模型と、純正 + 同じ直しをパスの終わりに当てたもの (理想) が、ぴったり等しいこと。
+    使い方: lsp_signfix.py PROG Y S FROM [SPAN]          環境変数 PRE="y,s,X,a,e,f,i[,e2];..." (16 進): もう置いた直し
+    環境変数 MAXFOUND (0 = すべて)、JOBS、ORACLE="y,s" (16 進): 理想の直しのセルが語のものと違うとき (第 91 回:
+    次のパスの早い所、最初の読みより前に直した状態は、1 パス前にそれを格納したセルのパスの終わりの直しと
+    等しい: 語は R[3e]、理想は R[3d])、EXTRA="pc:word;..." (16 進): 先にプログラムへ OR する語""" 
 import os
 import random
 import sys
@@ -38,7 +38,7 @@ fw = B.framework()
 
 
 FORM = int(os.environ.get('FORM', '1'))
-K = int(os.environ.get('K', '2'))            # the amount added when y < 0 (1-4)
+K = int(os.environ.get('K', '2'))            # y < 0 のときに足す量 (1-4)
 
 
 def place(p, y, s, X, a, e, f, i, e2=None, k=None):
@@ -46,8 +46,8 @@ def place(p, y, s, X, a, e, f, i, e2=None, k=None):
     dig = lambda pc: p[pc] & 0x070000
     bb = 0x40 if X == 'B' else 0
     st = (0x10 if X == 'B' else 0x08)
-    p[a] = dig(a) | (0x20 | bb) << 16 | (0x80 | y) << 8                  # X = R[y] * 0 (replace)
-    p[a + 1] = (0xe0 if X == 'B' else 0xc0) << 16 | 0x5001               # X += low byte 1
+    p[a] = dig(a) | (0x20 | bb) << 16 | (0x80 | y) << 8                  # X = R[y] * 0 (置き換え)
+    p[a + 1] = (0xe0 if X == 'B' else 0xc0) << 16 | 0x5001               # X += 下位バイト 1
     if e2 is not None:
         p[e] = dig(e) | (0x20 | bb | st) << 16 | 0x7501                  # R[75] <- X; X = R[75] * 1 >> 7 (floor / 128)
         e = e2
@@ -58,12 +58,12 @@ def place(p, y, s, X, a, e, f, i, e2=None, k=None):
 
 
 img = list(base)
-for item in filter(None, os.environ.get('PRE', '').split(';')):     # "y,s,X,a,e,f,i[,e2]" placed already, ';' between
+for item in filter(None, os.environ.get('PRE', '').split(';')):     # "y,s,X,a,e,f,i[,e2]" はもう置いたもの、間は ';'
     q = item.split(',')
     img = place(img, *((int(q[0], 16), int(q[1], 16), q[2]) + tuple(int(x, 16) for x in q[3:8])),
                 k=int(q[8]) if len(q) > 8 else 2)
-for item in filter(None, os.environ.get('EXTRA', '').split(';')):   # "pc:word" (hex) ORed in first (round 91: a copy of y
-    pc, word = (int(x, 16) for x in item.split(':'))                # kept in a spare cell for a correction in the next pass)
+for item in filter(None, os.environ.get('EXTRA', '').split(';')):   # "pc:word" (16 進) を先に OR する (第 91 回: y の写しを
+    pc, word = (int(x, 16) for x in item.split(':'))                # 空きのセルに残し、次のパスで直すため)
     img[pc] |= word
 free = [pc for pc in range(lo, B.LAST + 1) if zero(img[pc]) and pc not in prot]
 fs = set(free)
@@ -78,24 +78,24 @@ def writes(x, acc):
     return d.writes and d.accB == (acc == 'B')
 
 
-def hazard(pc):           # an operand word at pc would read a latched operand (MUL lo with an immediate just before)
+def hazard(pc):           # pc の被演算子の語は、取っておかれた被演算子を読んでしまう (直前に即値の MUL lo)
     d = decode(img[pc - 1] & 0xffffff)
     return d.op == 'mul' and d.mlow and bool(d.imm)
 
 
-def imm_after(pc):        # the program word after our low-byte word uses an immediate (it would add 0)
+def imm_after(pc):        # こちらの下位バイトの語の次のプログラムの語が即値を使う (0 を足してしまう)
     if pc >= len(img):
         return False
     d = decode(img[pc] & 0xffffff)
     return d.op in ('mac', 'mul') and bool(d.imm) and not d.zero
 
 
-# static screening (round 91): the slow part was the model run per candidate, and most candidates break the program in a
-# way readable from the words alone. A program read of accumulator X takes the value as of q - 1 (an accumulate at q) or
-# q - 3 (a source: store / special, the pipeline); it goes wrong exactly when the last write of X up to that time is one
-# of the correction's words (a, a + 1, e, e2, f) rather than a program word. Likewise ring[75]: a program read of it
-# (without its own store in the same word) goes wrong when the last store before it is the correction's (e, e2). The
-# program words' writes are prefix arrays, so a candidate costs a few lookups; the model stays the judge.
+# 静的なふるい分け (第 91 回): 遅いのは候補ごとの模型の実行で、ほとんどの候補は語だけから読み取れる形で
+# プログラムを壊す。プログラムがアキュムレーター X を読むと、q - 1 (q での足し込み) か q - 3 (src: 格納 / 特殊命令、
+# パイプライン) の時点の値を取る。その時点までの X の最後の書き込みが、プログラムの語でなく直しの語
+# (a、a + 1、e、e2、f) のとき、ちょうど誤る。ring[75] も同じ: プログラムがそれを読むと (同じ語での自前の格納なしに)、
+# その前の最後の格納が直しのもの (e、e2) のとき誤る。プログラムの語の書き込みは前からの累積の配列なので、
+# 候補 1 つは数回の引き当てで済む。判定はあくまで模型。
 N = len(img)
 dec = [decode(x & 0xffffff) if not zero(x) else None for x in img]
 LASTW, READS, NEXTW = {}, {}, {}
@@ -105,7 +105,7 @@ for X in ('A', 'B'):
         if writes(img[k], X):
             n = k
         lw[k] = n
-    LASTW[X] = lw                                       # the last program write of X at or before k
+    LASTW[X] = lw                                       # k 以前のプログラムの X の最後の書き込み
     rd = []
     for q, d in enumerate(dec):
         if d is None:
@@ -120,19 +120,19 @@ for X in ('A', 'B'):
         if writes(img[k], X):
             n = k
         nw[k] = n
-    NEXTW[X] = nw                                       # the first program write of X at or after k
+    NEXTW[X] = nw                                       # k 以後のプログラムの X の最初の書き込み
 st75, n = [-1] * N, -1
 for k in range(N):
     if dec[k] is not None and dec[k].op is not None and dec[k].mem == 0x75 and dec[k].src is not None:
         n = k
-    st75[k] = n                                         # the last program store to ring[75] at or before k
+    st75[k] = n                                         # k 以前のプログラムの ring[75] への最後の格納
 R75R = [k for k, d in enumerate(dec) if d is not None and d.op in ('mac', 'mul') and d.mem == 0x75 and not d.imm
         and d.src is None]
 import bisect  # noqa: E402
 
 
 def x_ok(X, ours, f):
-    """no program read of X sees one of our writes (ours: sorted slots); reads after the program's next write past f are safe"""
+    """プログラムの X の読みが、こちらの書き込み (ours: 並べたスロット) のどれも見ないこと。f の先のプログラムの次の書き込みより後の読みは安全"""
     rd, lw = READS[X], LASTW[X]
     stop = NEXTW[X][f + 1]
     for t in rd[bisect.bisect_left(rd, ours[0]):bisect.bisect_left(rd, stop)]:
@@ -146,7 +146,7 @@ def r75_ok(e, last):
     for q in R75R[bisect.bisect_right(R75R, e):]:
         mine = last if q > last else e
         if st75[q] > mine:
-            return True if q > last else None           # the program stored again: later reads are its own
+            return True if q > last else None           # プログラムがまた格納した: 後の読みはプログラム自身のもの
         return False
     return True
 
@@ -188,7 +188,7 @@ def fix(L, y, s):
     L.wr(s + 1, L.rr(s + 1) - K * (L.rr(y + 1) >> (15 if FORM == 1 else 22)))
 
 
-QUICK = 128          # first stage: most wrong placements differ within the first samples (round 91)
+QUICK = 128          # 1 段目: 間違った配置のほとんどは、最初の数サンプルで違いが出る (第 91 回)
 
 
 def run(p, oracle, n=None, ref_quick=None):
@@ -199,13 +199,13 @@ def run(p, oracle, n=None, ref_quick=None):
             fix(L, oy, os_)
         if ref_quick is not None and k == QUICK - 1 and out != ref_quick:
             return None
-    return out, [L.rr(m) for m in range(128) if not (os.environ.get('ORACLE') and m == sc)]   # with ORACLE the words'
-    # cell is a pass behind the reference at the end (its correction comes in the next pass); the outputs still decide
+    return out, [L.rr(m) for m in range(128) if not (os.environ.get('ORACLE') and m == sc)]   # ORACLE があると、語の
+    # セルは終わりで基準より 1 パス遅れる (その直しは次のパスで来る)。それでも出力で決める
 
 
 oy, os_ = (int(x, 16) for x in os.environ['ORACLE'].split(',')) if os.environ.get('ORACLE') else (yc, sc)
 ref = run(img, True)
-ref_q = run(img, True, QUICK)[0]       # outputs only: a correction early in the next pass leaves the ring a pass behind
+ref_q = run(img, True, QUICK)[0]       # 出力だけ: 次のパスの早い所での直しは、リングを 1 パス遅らせる
 
 
 def test(c):
@@ -213,7 +213,7 @@ def test(c):
 
 
 def ordered():
-    """candidates that pass the static screening first (likely right), then the rest: nothing is dropped"""
+    """静的なふるい分けを通る候補 (正しそう) を先に、次に残り: 何も落とさない"""
     yield from gen(True)
     yield from gen(False)
 
@@ -230,4 +230,4 @@ if __name__ == '__main__':
                 sys.stdout.flush()
                 if MAXF and len(found) >= MAXF:
                     pool.terminate(); break
-    print('found', len(found), 'of', k + 1, 'tried in', round(time.time() - t0), 's')
+    print('見つけた', len(found), '個 /', k + 1, '個を試した、', round(time.time() - t0), '秒')

@@ -1,32 +1,32 @@
 #!/usr/bin/env python3
-"""Cheaper USB-MIDI output on the SH (round 94): fewer states per USB-MIDI packet the module sends at its USB port,
-the output counterpart of tools/custom/sc8850_usbfast.py.
+"""SH での USB-MIDI の出力を安くする (第 94 回): 音源が USB のポートから送る USB-MIDI のパケット 1 つあたりのステートを減らす。
+tools/custom/sc8850_usbfast.py の出力の側の対。
 
-Stock path (per packet, after SCRX has moved it from queue 2 to queue 5's output ring):
-  the USB0 task 0x2761fc on flag 0x1000 takes a packet with 0x25a8d8(buf, 5) into its frame (SP+20, the time of the take
-  at SP+12) and calls 0x275e7c(buf), which writes ONE byte to the sub-MCU mailbox (the first through 0x540001, A0 = 1, the
-  others through 0x540000; state 0x105cbd4 = the next byte, 0-3) when IBF (bit 1 of 0x540001) is clear, and returns 1
-  after the fourth. Every byte: the mailbox interrupt (gate-array source 0, handler 0x275fde: R0-R7 + PR saved, RTOS 0x29ec
-  sets flag 0x1000 of USB0's TCB 0xfffff088), the task's wait 0x28c0 returns, and it calls 0x275e7c again (not ready:
-  through the 100 ms check against SP+12). About 2,400 states a packet in the USB0 task and the interrupt (emulator).
-Changed (flash TX_STUB-, DRAM not used):
-  TX   the literal 0x2763f4 (0x275e7c, used only by those two calls) -> a loop with interrupts masked to level 7 (as
-       usbfast's drain loop): each byte is written as 0x275e7c writes it, after polling IBF up to SPIN times; after the
-       fourth byte it opens interrupts for a moment, takes the next packet itself from queue 5's output ring (0x25a8d8
-       inlined, the time of the take written to SP+12 as the task does) and goes on, up to BUDGET packets, then returns 1
-       (ready, as after a packet).
-       Queue empty: returns 1. IBF still set after SPIN polls: returns 0 with the state kept, and the stock path goes on
-       on the next interrupt, as after any byte.
-  IRQ  the handler literal 0x275ef4 (registered by 0x275e04 for gate-array source 0) -> returns at once when USB0's flag
-       0x1000 is already pending (the RTOS call would change nothing); otherwise the stock handler.
-  SCRX the consumer-flag call of 0x25a954 (literal 0x25aa00, usbfast's FLAG_STUB) -> on SCRX's stack, USB0's 0x1000 for a
-       packet moved into queue 5's output ring is only counted (byte DEFER); the flag goes up at the 16th, or before SCRX's
-       wait 0x28c0 (literal 0x25a6c4) when any are counted. The USB task then wakes once for a reply SCRX moved in one go
-       instead of once a packet. Posts from other tasks are flagged at once. (Round 95.)
-On the module IBF clears about 170 states after a write (round 75, measured), so the polls replace the interrupt and
-the task switch of each byte by a short wait.
+純正の道 (パケットごと。SCRX が待ち行列 2 から待ち行列 5 の出力のリングへ移したあと):
+  USB0 のタスク 0x2761fc はフラグ 0x1000 で、0x25a8d8(buf, 5) でパケットを 1 つ自分のフレームへ取り (SP+20、取った時刻は
+  SP+12)、0x275e7c(buf) を呼ぶ。これは IBF (0x540001 のビット 1) が 0 なら副 MCU の郵便受け (mailbox) へバイトを 1 つだけ書き
+  (最初は 0x540001 (A0 = 1) へ、ほかは 0x540000 へ。状態 0x105cbd4 = 次のバイト、0-3)、4 つ目のあとに 1 を
+  返す。バイトごとに: 郵便受けの割り込み (ゲートアレイの源 0、処理 0x275fde: R0-R7 + PR を退避、RTOS 0x29ec が
+  USB0 の TCB 0xfffff088 のフラグ 0x1000 を立てる)、タスクの待ち 0x28c0 が戻り、また 0x275e7c を呼ぶ (準備ができていなければ
+  SP+12 に対する 100 ms の確かめを通る)。USB0 のタスクと割り込みで 1 パケット約 2,400 ステート (エミュ)。
+変えるもの (フラッシュ TX_STUB-、DRAM は使わない):
+  TX   リテラル 0x2763f4 (0x275e7c。その 2 つの呼び出しだけが使う) -> 割り込みを段 7 まで止めた繰り返し (usbfast の
+       吐き出しの繰り返しと同じ): IBF を最大 SPIN 回見てから、各バイトを 0x275e7c と同じように書く。
+       4 つ目のバイトのあと一瞬だけ割り込みを開け、次のパケットを自分で待ち行列 5 の出力のリングから取り (0x25a8d8 を
+       中に展開。取った時刻はタスクと同じく SP+12 へ書く) 続ける。最大 BUDGET パケットで 1 を返す
+       (パケットのあとと同じく、準備よし)。
+       待ち行列が空: 1 を返す。SPIN 回見ても IBF が立ったまま: 状態を保って 0 を返し、純正の道が
+       次の割り込みで続ける (どのバイトのあととも同じ)。
+  IRQ  処理のリテラル 0x275ef4 (0x275e04 がゲートアレイの源 0 に登録する) -> USB0 のフラグ
+       0x1000 がもう待っていればすぐ戻る (RTOS を呼んでも何も変わらない)。そうでなければ純正の処理。
+  SCRX 0x25a954 の受け手のフラグの呼び出し (リテラル 0x25aa00、usbfast の FLAG_STUB) -> SCRX のスタックの上では、待ち行列 5 の
+       出力のリングへ移したパケットぶんの USB0 の 0x1000 は数えるだけ (バイト DEFER)。フラグは 16 個目で立てるか、数えたものが
+       あれば SCRX の待ち 0x28c0 (リテラル 0x25a6c4) の前に立てる。すると USB のタスクは、パケットごとでなく、SCRX が一度に
+       移した返事ごとに 1 回起きる。ほかのタスクからの知らせはすぐフラグを立てる。(第 95 回。)
+実機では書き込みの約 170 ステート後に IBF が 0 になる (第 75 回、測った) ので、見回り (poll) が各バイトの割り込みと
+タスクの切り替えを短い待ちに置き換える。
 
-    local/venv/bin/python tools/custom/sc8850_usbout.py      (prints the progpatch lines)
+    local/venv/bin/python tools/custom/sc8850_usbout.py      (progpatch の行を出す)
 """
 import os
 import re
@@ -38,18 +38,18 @@ import paths  # noqa: E402
 import sh2asm as SA  # noqa: E402
 
 BASE = 0x200000
-ORG, LIMIT = 0x2d5300, 0x2d5600             # free program flash after usbfast's stubs (0x2d5000-0x2d5260)
-SPIN = 32                                   # IBF polls before a byte is left to the interrupt
-BUDGET = 32                                 # packets one call sends at most before it lets the task wait again
+ORG, LIMIT = 0x2d5300, 0x2d5600             # usbfast の stub (0x2d5000-0x2d5260) の後ろの空いたプログラムのフラッシュ
+SPIN = 32                                   # バイトを割り込みに任せる前に IBF を見る回数
+BUDGET = 32                                 # 1 回の呼び出しで送る最大のパケット数。そのあとタスクをまた待たせる
 TX_LITERAL, STOCK_TX = 0x2763f4, 0x275e7c
 IRQ_LITERAL, STOCK_IRQ = 0x275ef4, 0x275fde
 MBI, STATE, MS, USB0_TCB, QTABLE = 0x540000, 0x105cbd4, 0xfffff004, 0xfffff088, 0x105334c
 FLAG_LITERAL, SCRX_WAIT_LITERAL, SCRX_WAIT = 0x25aa00, 0x25a6c4, 0x28c0
-SCRX_LO, SCRX_HI = 0x107f400, 0x107f600       # SCRX's stack (task table 0x201008 entry 3, as the modules have set it)
-USB0_BIT, DEFER, DEFER_MAX = 0x1000, 0x1063b40, 16   # DEFER: packets SCRX moved since the USB0 flag (a byte, DRAM free)
+SCRX_LO, SCRX_HI = 0x107f400, 0x107f600       # SCRX のスタック (タスクの表 0x201008 の項目 3。改造の部品が設定したとおり)
+USB0_BIT, DEFER, DEFER_MAX = 0x1000, 0x1063b40, 16   # DEFER: USB0 のフラグのあと SCRX が移したパケット数 (1 バイト、DRAM の空き)
 
 SRC = '''
-; ---- in place of 0x275e7c(r4 = the packet buffer in USB0's frame): r0 = 1 ready / 0 a byte waits for the interrupt
+; ---- 0x275e7c(r4 = USB0 のフレームの中のパケットのバッファー) の代わり: r0 = 1 で準備よし / 0 でバイトが割り込みを待つ
 tx:         mov     #BUDGET,r3
 tx_m:       mov.l   #MBI,r5
             mov.l   #STATE,r6
@@ -63,13 +63,13 @@ tx_w:       mov.b   @(1,r5),r0
             bt      tx_go
             dt      r1
             bf      tx_w
-            ldc     r7,sr               ; IBF still set: the interrupt goes on from here, as stock
+            ldc     r7,sr               ; IBF が立ったまま: 純正と同じく、ここから割り込みが続ける
             rts
             mov     #0,r0
 tx_go:      mov.l   @r6,r0
             cmp/eq  #0,r0
             bf      tx_n
-            mov.b   @r4,r0              ; the first byte through A0 = 1
+            mov.b   @r4,r0              ; 最初のバイトは A0 = 1 で
             mov.b   r0,@(1,r5)
             mov     #1,r0
             bra     tx_b
@@ -85,11 +85,11 @@ tx_n:       mov     r0,r2
             mov.l   r0,@r6
 tx_done:    mov     #0,r0
             mov.l   r0,@r6
-            ldc     r7,sr               ; a window for the other interrupts between packets
+            ldc     r7,sr               ; パケットの間に、ほかの割り込みのための窓
             dt      r3
             bt      tx_empty
-            mov.l   #QTABLE,r1          ; the next packet from queue 5's output ring (0x25a8d8 inlined): buffer +12,
-            mov.l   @r1,r1              ; read +16, write +18, size +20
+            mov.l   #QTABLE,r1          ; 待ち行列 5 の出力のリングから次のパケット (0x25a8d8 を展開): バッファー +12、
+            mov.l   @r1,r1              ; 読み +16、書き +18、大きさ +20
             mov.w   #520,r0
             add     r0,r1
             stc     sr,r7
@@ -115,7 +115,7 @@ tx_done:    mov     #0,r0
             mov     #0,r2
 tx_rd:      mov     r2,r0
             mov.w   r0,@(16,r1)
-            mov.l   #MS,r1              ; the time of the take, for the task's 100 ms check (SP+12 = buffer - 8)
+            mov.l   #MS,r1              ; 取った時刻。タスクの 100 ms の確かめ用 (SP+12 = バッファー - 8)
             mov.l   @r1,r1
             mov     r4,r2
             add     #-8,r2
@@ -128,7 +128,7 @@ tx_empty:   rts
             mov     #1,r0
             .pool
 
-; ---- gate-array source 0 (the mailbox wants a byte): nothing to do when USB0's flag 0x1000 is pending already
+; ---- ゲートアレイの源 0 (郵便受けがバイトを欲しがる): USB0 のフラグ 0x1000 がもう待っていれば何もしない
 irq:        mov.l   r0,@-r15
             mov.l   r1,@-r15
             mov.l   #USB0_TCB,r1
@@ -146,16 +146,16 @@ irq_stock:  mov.l   @r15+,r1
             mov.l   @r15+,r0
             .pool
 
-; ---- in place of 0x2942 for the consumer flags of 0x25a954 (literal 0x25aa00, usbfast's FLAG_STUB): SCRX moving a packet
-;      into queue 5's output ring (USB0, 0x1000) only counts it; the flag goes up after DEFER_MAX of them or when SCRX
-;      waits again (swait), so the USB task wakes once for what SCRX moved in one go
+; ---- 0x25a954 の受け手のフラグのための 0x2942 の代わり (リテラル 0x25aa00、usbfast の FLAG_STUB): SCRX が待ち行列 5 の
+;      出力のリングへパケットを移しても (USB0、0x1000) 数えるだけ。フラグは DEFER_MAX 個のあとか、SCRX が
+;      また待つとき (swait) に立てるので、USB のタスクは SCRX が一度に移したものに 1 回起きる
 flg:        mov.l   #USB0_TCB,r0
             cmp/eq  r0,r4
             bf      fl_go
             mov.w   #USB0_BIT,r0
             cmp/eq  r0,r5
             bf      fl_go
-            mov.l   #SCRX_LO,r0         ; on SCRX's stack only (another task's post is flagged at once)
+            mov.l   #SCRX_LO,r0         ; SCRX のスタックの上でだけ (ほかのタスクの知らせはすぐフラグを立てる)
             cmp/hi  r0,r15
             bf      fl_go
             mov.l   #SCRX_HI,r0
@@ -175,7 +175,7 @@ fl_go:      mov.l   #FLAG_FN,r0
             nop
             .pool
 
-; ---- SCRX's wait 0x28c0(r4 = 0x7e00) (literal 0x25a6c4): the deferred USB0 flag first
+; ---- SCRX の待ち 0x28c0(r4 = 0x7e00) (リテラル 0x25a6c4): 先に延ばしていた USB0 のフラグ
 swait:      mov.l   #DEFER,r1
             mov.b   @r1,r0
             tst     r0,r0
@@ -205,20 +205,20 @@ def build():
     return code, labels
 
 
-FLAG_FN = None       # what 0x25a954's flag literal holds before this module (usbfast's FLAG_STUB, or 0x2942)
+FLAG_FN = None       # この部品より前に 0x25a954 のフラグのリテラルが持つもの (usbfast の FLAG_STUB か 0x2942)
 
 
 def image_patches(img=None):
-    """img: with usbfast already applied (its FLAG_STUB in the flag literal, which this chains to)."""
+    """img: usbfast を当てたもの (フラグのリテラルにその FLAG_STUB があり、ここからそれへつなぐ)。"""
     global FLAG_FN
     img = img or open(os.path.join(paths.ROMS, 'sc8850_program.bin'), 'rb').read()
     rd32 = lambda a: int.from_bytes(img[a - BASE:a - BASE + 4], 'big')
-    assert rd32(TX_LITERAL) == STOCK_TX and rd32(IRQ_LITERAL) == STOCK_IRQ, 'hooked literals moved'
+    assert rd32(TX_LITERAL) == STOCK_TX and rd32(IRQ_LITERAL) == STOCK_IRQ, '差し替えるリテラルの位置が変わっている'
     assert rd32(SCRX_WAIT_LITERAL) == SCRX_WAIT
     FLAG_FN = rd32(FLAG_LITERAL)
     assert FLAG_FN == 0x2942 or 0x2b4000 <= FLAG_FN < 0x2e0000, hex(FLAG_FN)
     code, labels = build()
-    assert all(b == 0xff for b in img[ORG - BASE:ORG - BASE + len(code)]), 'usbout area not free'
+    assert all(b == 0xff for b in img[ORG - BASE:ORG - BASE + len(code)]), 'usbout の置き場が空いていない'
     return [(ORG - BASE, code), (TX_LITERAL - BASE, labels['tx'].to_bytes(4, 'big')),
             (IRQ_LITERAL - BASE, labels['irq'].to_bytes(4, 'big')), (FLAG_LITERAL - BASE, labels['flg'].to_bytes(4, 'big')),
             (SCRX_WAIT_LITERAL - BASE, labels['swait'].to_bytes(4, 'big'))]

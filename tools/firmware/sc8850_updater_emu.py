@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Runs a MIDI updater (erase.mid + block SMFs) through the emulator the way the module takes it:
-power on holding [F2][EDIT][EXIT][MUTE] (program flash) or [F3][EDIT][EXIT][MUTE] (data flash), DIN
-MIDI IN 2 (SCI1; Roland readme: MIDI IN 2, rear switch MIDI), the unlock message, then every block at its SMF timing; dumps the flash and compares it
-with the expected image, captures the LCD, and optionally reboots and runs a follow-up script.
+"""MIDI のアップデーター (erase.mid とブロックの SMF) を、実機が受けるのと同じ形でエミュに通す。
+[F2][EDIT][EXIT][MUTE] (プログラムのフラッシュ) か [F3][EDIT][EXIT][MUTE] (データのフラッシュ) を押したまま電源を入れ、DIN の
+MIDI IN 2 (SCI1。Roland の readme: MIDI IN 2、背面のスイッチは MIDI) へ、解錠のメッセージ、続いて各ブロックを SMF の時刻どおりに送る。フラッシュを吸い出して
+期待する像と比べ、液晶を撮り、指定があれば再起動して続きのスクリプトを走らせる。
 
     local/venv/bin/python tools/firmware/sc8850_updater_emu.py UPDATER_DIR EXPECTED.bin OUT_DIR [--device program|data] [--after SCRIPT]
 """
@@ -48,7 +48,7 @@ def main():
     ap.add_argument('expected')
     ap.add_argument('out')
     ap.add_argument('--device', default='program')
-    ap.add_argument('--after', help='file with xptrace script lines to run after the reboot')
+    ap.add_argument('--after', help='再起動のあとに走らせる xptrace のスクリプトの行を書いたファイル')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     keys = ('F2' if a.device == 'program' else 'F3', 'Edit', 'Exit', 'Mute')
@@ -68,7 +68,7 @@ def main():
     got = open(os.path.join(a.out, 'flash.bin'), 'rb').read()
     want = open(a.expected, 'rb').read()
     diff = sum(1 for x, y in zip(got, want) if x != y)
-    print(f'flash vs expected: {diff} bytes differ ({len(got)} / {len(want)} bytes)')
+    print(f'フラッシュと期待の像: {diff} バイト違う ({len(got)} / {len(want)} バイト)')
     open(os.path.join(a.out, 'stdout.txt'), 'w').write(r.stdout)
 
 

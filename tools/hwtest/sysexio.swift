@@ -1,15 +1,15 @@
-// Sends MIDI messages (SysEx included) to a CoreMIDI destination and prints everything the matching sources send back,
-// for checks that need the SC-8850's replies (RQ1 -> DT1) or the messages its panel sends ([DEC]+[INC]).
+// CoreMIDI の送り先へ MIDI のメッセージ (SysEx を含む) を送り、名前の合う出口から返ってきたものをすべて出す。
+// SC-8850 の返事 (RQ1 -> DT1) や、パネルが送るメッセージ ([DEC]+[INC]) が要る確かめに使う。
 //
 //   swiftc -O tools/hwtest/sysexio.swift -o local/bin/sysexio
 //   local/bin/sysexio --list
 //   local/bin/sysexio "Part A" "F0 41 10 42 11 40 11 14 00 00 01 1A F7" wait:300 "..." [listen:SECONDS]
-//   local/bin/sysexio "Part A" listen:120            (only listen: press buttons on the module)
-//   (sending starts 0.6 s after the ports connect: see 'settle' below)
+//   local/bin/sysexio "Part A" listen:120            (聞くだけ: 本体のボタンを押す)
+//   (送り始めはポートがつながってから 0.6 秒後: 下の 'settle' を見よ)
 //
-// A message argument is hex bytes (spaces optional); 'rq1:aa aa aa:n' builds a Roland GS RQ1 (device 10, model 42) with
-// the checksum, 'dt1:aa aa aa:dd ..' a DT1. 'wait:ms' pauses. Replies come from every source whose name contains "SC-8850"
-// (or the text after --from), printed as 'IN <source> <hex>' with Roland DT1 decoded as 'DT1 aa aa aa = dd ..'.
+// メッセージの引数は 16 進のバイト (空白はあってもなくてもよい)。'rq1:aa aa aa:n' はチェックサム付きの Roland GS の RQ1
+// (機器 10、モデル 42) を、'dt1:aa aa aa:dd ..' は DT1 を作る。'wait:ms' で待つ。返事は名前に "SC-8850" (または --from の後の文字)
+// を含むすべての出口から受け、'IN <出口> <16 進>' の形で出す。Roland の DT1 は 'DT1 aa aa aa = dd ..' と読み解く。
 import CoreMIDI
 import Foundation
 
@@ -58,7 +58,7 @@ MIDIInputPortCreateWithBlock(client, "in" as CFString, &inp) { list, src in
         lock.lock()
         var buf = pending[s] ?? []
         for b in bytes {
-            if b == 0xF8 || b == 0xFE { continue }               // clock / active sensing
+            if b == 0xF8 || b == 0xFE { continue }               // クロック / アクティブ・センシング
             if b & 0x80 != 0 && b != 0xF7 && !buf.isEmpty && buf[0] != 0xF0 { emit(s, buf); buf = [] }
             if b == 0xF0 && !buf.isEmpty { emit(s, buf); buf = [] }
             buf.append(b)
@@ -82,7 +82,7 @@ func emit(_ s: MIDIEndpointRef, _ b: [UInt8]) {
     print(line); fflush(stdout)
 }
 for s in sources where name(s).lowercased().contains(from.lowercased()) {
-    MIDIPortConnectSource(inp, s, UnsafeMutableRawPointer(bitPattern: UInt(s)))   // the source as the refCon: named in the output
+    MIDIPortConnectSource(inp, s, UnsafeMutableRawPointer(bitPattern: UInt(s)))   // 出口を refCon に: 出力に名前を出すため
     print("listening: " + name(s))
 }
 print("sending to: " + name(dest))
@@ -99,9 +99,9 @@ func send(_ bytes: [UInt8]) {
 }
 
 var listen = 1.0
-// CoreMIDI holds a new client's traffic for about 0.45 s (the MIDI-CI discovery macOS sends to every destination when
-// ports connect): input arrives late, and output sent then can be dropped when the process ends before it goes out.
-// Wait that out before sending ('settle:SECONDS' first changes it; settle:0 sends at once).
+// CoreMIDI は新しいクライアントの通信を約 0.45 秒止める (ポートがつながると macOS がすべての送り先へ送る MIDI-CI の探索):
+// 入力は遅れて届き、その間に送った出力は、出ていく前にプロセスが終わると落ちることがある。
+// 送る前にその分を待つ ('settle:秒' を最初に置くと変わる。settle:0 ならすぐ送る)。
 var settle = 0.6
 if let a = args.dropFirst().first, a.hasPrefix("settle:") { settle = Double(a.dropFirst(7))! }
 Thread.sleep(forTimeInterval: settle)
@@ -109,7 +109,7 @@ for a in args.dropFirst() {
     if a.hasPrefix("settle:") { continue }
     if a.hasPrefix("wait:") { Thread.sleep(forTimeInterval: Double(a.dropFirst(5))! / 1000); continue }
     if a.hasPrefix("listen:") { listen = Double(a.dropFirst(7))!; continue }
-    if a.hasPrefix("#") { print(a); continue }                     // a comment to the log
+    if a.hasPrefix("#") { print(a); continue }                     // 記録へのコメント
     if a.hasPrefix("rq1:") || a.hasPrefix("dt1:") {
         let f = a.split(separator: ":").map(String.init)
         let addr = hex(f[1])

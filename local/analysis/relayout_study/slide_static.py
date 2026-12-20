@@ -11,4 +11,4 @@ for ign in ('','1'):
     for p,z in pairs:
         r=g['static_ok'](p,z); k=r if isinstance(r,str) else 'ok'; st[k]=st.get(k,0)+1
         if k=='ok': okp.add(p)
-    print(g['name'],'param-anchored' if not ign else 'params-relocatable', len(pairs), st, 'distinct insertion points', len(okp))
+    print(g['name'],'パラメーターに固定' if not ign else 'パラメーターも動かせる', len(pairs), st, '差し込める所の数', len(okp))

@@ -1,42 +1,42 @@
 #!/usr/bin/env python3
-"""Show the current system mode (GS / GM1 / GM2 / XG) on the SC-8850's play screen.
+"""今のシステムのモード (GS / GM1 / GM2 / XG) を SC-8850 の演奏の画面に出す。
 
-The firmware keeps no GS / GM1 / GM2 mode variable; it only re-initialises the parts. Two facts give the mode:
-  - XG: the flag word RAM 0x1052ca0 (1 in the hidden XG mode; set by XG System On, cleared by any Roland SysEx)
-  - otherwise part 1's byte +0x429 (part structures at *(0x1052850), 0x450 each), written only by the system
-    resets: 0x48 by GS reset / power-on (0x205f02), 0 by GM1 System On (0x21cdc2), 0x7f by GM2 System On
-    (0x21ceb6); no parameter SysEx, controller or panel edit touches it (coverage jobs + demo songs).
+ファームは GS / GM1 / GM2 のモードの変数を持たず、パートを初期化し直すだけ。モードは 2 つの事実から分かる:
+  - XG: 旗の語 RAM 0x1052ca0 (隠れた XG のモードで 1。XG System On で立ち、Roland の SysEx ならどれでも消える)
+  - それ以外は、パート 1 のバイト +0x429 (パートの構造は *(0x1052850)、各 0x450)。書くのはシステムの
+    リセットだけ: GS リセット / 電源投入 (0x205f02) で 0x48、GM1 System On (0x21cdc2) で 0、GM2 System On
+    (0x21ceb6) で 0x7f。パラメーターの SysEx、コントローラー、パネルの編集はどれも触らない (網羅の仕事 + デモ曲)。
 
-The text is written only when the play screen is drawn, not on its 20 Hz refresh: the screen handler 0x28cb00
-draws everything on message 1 (calling 0x293540 through the literal 0x28cbc0) and redraws on message 3, whose
-last step 0x28cdac first clears the screen (0x2730d8) and then draws the F-key tabs, ending with 0x294110
-(literal 0x28cee8); both literals go to stubs that call the original and then draw the mode. A mode change
-alone does not redraw the screen, so the 20 Hz refresh (0x293cd2 through 0x28cc1c) also calls the mode routine,
-which then only compares the mode with the last one drawn (one RAM byte) and draws on a change.
-The mode routine writes three characters with the firmware's small-font routine 0x273c74 (column, dot row,
-char) at the top left, between the part / bank line and the instrument icon: a band found blank in every
-play-screen state (level meters of all 16 parts, peak marks, 43 instruments' icons and names, drum part,
-part A-D, mute / solo).
+文字は演奏の画面を描くときだけ書き、20 Hz の書き直しでは書かない: 画面の係 0x28cb00 は
+メッセージ 1 で全てを描き (リテラル 0x28cbc0 を通して 0x293540 を呼ぶ)、メッセージ 3 で描き直す。その
+最後の段 0x28cdac はまず画面を消し (0x2730d8)、その後に F キーのタブを描き、0x294110 で終わる
+(リテラル 0x28cee8)。どちらのリテラルもつなぎ (stub) へ行き、つなぎは元を呼んでからモードを描く。モードが変わる
+だけでは画面は描き直されないので、20 Hz の書き直し (0x28cc1c を通る 0x293cd2) もモードの手順を呼ぶ。
+そのときはモードを前に描いたもの (RAM の 1 バイト) と比べるだけで、変わったら描く。
+モードの手順は、ファームの小さなフォントの手順 0x273c74 (列、ドットの行、
+文字) で 3 文字を左上、パート / バンクの行と楽器のアイコンの間に書く: 演奏の画面のどの状態でも
+空いていた帯 (16 パート全てのレベル・メーター、ピークの印、43 の楽器のアイコンと名前、ドラム・パート、
+パート A-D、ミュート / ソロ)。
 
     local/venv/bin/python tools/custom/sc8850_modedisp.py > patch.txt     (xptrace progpatch lines)
 """
 BASE = 0x200000
-STUB_DRAW_ALL = 0x2b5100        # message 1 (draw the play screen)
-STUB_REDRAW = 0x2b5140          # message 3 (redraw), after the tab drawing 0x28cdac
-STUB_REFRESH = 0x2b5180         # message 11 (20 Hz refresh): draw only when the mode changed
+STUB_DRAW_ALL = 0x2b5100        # メッセージ 1 (演奏の画面を描く)
+STUB_REDRAW = 0x2b5140          # メッセージ 3 (描き直し)、タブの描画 0x28cdac の後
+STUB_REFRESH = 0x2b5180         # メッセージ 11 (20 Hz の書き直し): モードが変わったときだけ描く
 MODE_ROUTINE = 0x2b5200
 ROUTINE_TARGET = None           # 踏み台が呼ぶ先。None なら MODE_ROUTINE (第 117 回: mapcap の modedraw が、上限のとき反転して描く)
 STRINGS = 0x2b52c0
-HOOKS = [(0x28cbc0, 0x293540, STUB_DRAW_ALL, 1), (0x28cee8, 0x294110, STUB_REDRAW, 1),   # (literal, original, stub, force)
+HOOKS = [(0x28cbc0, 0x293540, STUB_DRAW_ALL, 1), (0x28cee8, 0x294110, STUB_REDRAW, 1),   # (リテラル, 元, つなぎ, 強制)
          (0x28cc1c, 0x293cd2, STUB_REFRESH, 0)]
-STATE = 0x105ee9c               # last mode drawn (low byte of its string address); DEBUG MAIN's "Try Count", written
-                                # only by the power-on RAM clear and read only by that hidden screen (0x2986dc)
-DRAW_CHAR = 0x273c74            # small font (5 x 6), one character into the frame buffer 0x10549f0 (27 B per dot row)
-LCD_DIRTY = 0x105eeec           # set to 1 by the drawing routines (0x273b48) when the LCD needs an update
+STATE = 0x105ee9c               # 前に描いたモード (その文字列の番地の下位バイト)。DEBUG MAIN の "Try Count" で、書くのは
+                                # 電源投入時の RAM の消しだけ、読むのはその隠れた画面だけ (0x2986dc)
+DRAW_CHAR = 0x273c74            # 小さなフォント (5 x 6)、フレーム・バッファー 0x10549f0 へ 1 文字 (1 ドット行 27 B)
+LCD_DIRTY = 0x105eeec           # 液晶の更新が要るとき、描画の手順 (0x273b48) が 1 を置く
 XG_FLAG = 0x1052ca0
 PART_BASE_PTR, MODE_BYTE = 0x1052850, 0x429
 TEXT = ['GS ', 'GM1', 'GM2', 'XG ']
-X0, Y0 = 0, 11                  # column 0 (x 0-17), dot rows 11-17: blank on every play-screen state
+X0, Y0 = 0, 11                  # 列 0 (x 0-17)、ドット行 11-17: 演奏の画面のどの状態でも空き
 
 
 class Asm:
@@ -72,8 +72,8 @@ class Asm:
 
 
 def hook_stub(org, original, force):
-    """Call the original (arguments in R4-R7 untouched), then the mode routine (R4 = force); return the
-    original's R0."""
+    """元を呼び (R4-R7 の引数は触らない)、その後にモードの手順を呼ぶ (R4 = 強制)。元の
+    R0 を返す。"""
     a = Asm(org)
     a.w += [0x4f22, 0x2fe6]                 # sts.l pr,@-r15 ; push r14
     a.lit(1, original)
@@ -103,14 +103,14 @@ def mode_routine(x0=X0, y0=Y0):
     a.br(0x89, 'draw')
     a.lit(14, STRINGS)                      # "GS "
     a.label('draw')
-    # unless forced (R4 != 0), draw only when the mode differs from the last one drawn
+    # 強制 (R4 != 0) でなければ、モードが前に描いたものと違うときだけ描く
     a.lit(1, STATE)
     a.w += [0x60e3, 0x600c, 0x2448]         # mov r14,r0 ; extu.b r0,r0 ; tst r4,r4
-    a.br(0x8b, 'paint')                     # bf paint (forced)
+    a.br(0x8b, 'paint')                     # bf paint (強制)
     a.w += [0x6210, 0x622c, 0x3020]         # mov.b @r1,r2 ; extu.b r2,r2 ; cmp/eq r2,r0
-    a.br(0x89, 'out')                       # bt out (unchanged)
+    a.br(0x89, 'out')                       # bt out (変わらない)
     a.label('paint')
-    a.w += [0x2100]                         # mov.b r0,@r1 (remember)
+    a.w += [0x2100]                         # mov.b r0,@r1 (覚える)
     a.w += [0xe000 | (13 << 8) | (x0 & 0xff)]   # mov #col0,r13
     for _ in range(3):
         a.w += [0x64d3, 0xe500 | (y0 & 0xff), 0x66e4]   # mov r13,r4 ; mov #y0,r5 ; mov.b @r14+,r6

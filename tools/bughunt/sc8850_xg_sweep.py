@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Exhaustive XG parameter sweep (local/definitions/xg_address_map.txt, the MU2000 map, a superset of what the
-SC-8850 takes): XG System On, then every value to every parameter (part 1 / drum setup 1 note 36;
-1-byte parameters 0-127, wider ones edge patterns). After each write the firmware is asked
-(xptrace 'rangescan') for out-of-range parameters; CPU exceptions (XPTRACE_EXC) and requests for
-the DEBUG MAIN screen are counted per job. Hits go to OUT/hits_xg.tsv.
+"""XG のパラメーターを総当たりで掃く (local/definitions/xg_address_map.txt、MU2000 の地図で、SC-8850 が受けるものを
+含む上位の集合): XG System On の後、全てのパラメーターに全ての値を書く (パート 1 / ドラムの設定 1 の鍵 36。
+1 バイトのパラメーターは 0-127、それより広いものは端の型)。書くたびに、範囲を外れたパラメーターをファームに聞く
+(xptrace 'rangescan')。CPU の例外 (XPTRACE_EXC) と
+DEBUG MAIN の画面への要求は、仕事ごとに数える。当たりは OUT/hits_xg.tsv へ。
 
     local/venv/bin/python tools/bughunt/sc8850_xg_sweep.py OUT [--jobs 9]
 """

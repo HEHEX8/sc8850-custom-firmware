@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Which LSP ring cells stay nonzero after an EFX's tail (round 89): the shared stimulus (tools/common/sc8850_stimulus.py,
-the hardware's timing), TAIL seconds of silence, then the whole ring read twice 16007 samples apart (prime, so a short cycle does not look still) (xptrace lspring), per stimulus
-variant. Prints, per seed, the output's last 10 s (nonzero share / rms) and the nonzero cells (value, '~' when it moved
-between the two reads). With --fix "s:y,..." the emulator applies the ideal correction (XPTRACE_LSP_FIXCELLS "s:y[:k]": R[s] += k (2)
-at the end of a pass when R[y] < 0) to test a set of cells before writing code for it.
+"""EFX の尾の後、LSP のリングのどのマスが 0 でないまま残るか (第 89 回): 共通の刺激 (tools/common/sc8850_stimulus.py、
+実機の時間)、TAIL 秒の無音、その後にリング全体を 16007 標本離して 2 回読む (素数なので、短い周期が止まって見えない) (xptrace lspring)。刺激の
+変種ごとに行う。種 (seed) ごとに、出力の最後の 10 s (0 でない割合 / rms) と 0 でないマス (値、2 回の読みの間に動いたら '~')
+を出す。--fix "s:y,..." を付けると、エミュが理想の補正 (XPTRACE_LSP_FIXCELLS "s:y[:k]": 1 巡の終わりに R[y] < 0 なら R[s] += k (2))
+を当てる。コードを書く前に、マスの組を試すため。
 
     local/venv/bin/python tools/bughunt/sc8850_efx_stuck.py IMAGE.bin 0111 [--seeds 0,1,2,3] [--fix 06:10,11:11] [--tail 12]
 """
@@ -29,7 +29,7 @@ SR = 32000
 def run(roms, t, seed, tail, fix):
     d = tempfile.mkdtemp()
     lines = ['wait 32000'] + S.emu_lines(S.efx_tail(efx_type=t, seed=seed), 'midip 0') + [f'wait {int(tail * SR)}',
-             f'lspring {d}/r1', 'wait 16007', f'lspring {d}/r2']   # a prime gap: short periods do not alias to 'still'
+             f'lspring {d}/r1', 'wait 16007', f'lspring {d}/r2']   # 素数の間隔: 短い周期が「止まっている」に化けない
     env = dict(os.environ)
     if fix:
         env['XPTRACE_LSP_FIXCELLS'] = fix
@@ -49,7 +49,7 @@ def main():
     ap.add_argument('--seeds', default='0,1,2,3')
     ap.add_argument('--fix', default='')
     ap.add_argument('--tail', type=float, default=12)
-    ap.add_argument('--summary', action='store_true', help='one line: per seed the output (o / X) and moving cells (count, max |value|)')
+    ap.add_argument('--summary', action='store_true', help='1 行で: 種ごとに出力 (o / X) と動くマス (数、最大の |値|)')
     a = ap.parse_args()
     roms = BB.emu_roms(a.image)
     seeds = [int(s) for s in a.seeds.split(',')]
@@ -65,7 +65,7 @@ def main():
     for s, r in zip(seeds, res):
         cells = ' '.join(f'{m:02x}:{r["r2"][m]}{"~" if r["r1"][m] != r["r2"][m] else ""}' for m in range(128)
                          if r['r1'][m] or r['r2'][m])
-        print(f'seed {s}: out nonzero {r["nonzero"]:.3f} rms {r["rms"]:.1f} | {cells}')
+        print(f'種 {s}: 出力の 0 でない割合 {r["nonzero"]:.3f} rms {r["rms"]:.1f} | {cells}')
 
 
 if __name__ == '__main__':

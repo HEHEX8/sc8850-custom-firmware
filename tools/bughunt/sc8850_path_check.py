@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Control-path equivalence check (bug hunt): the GS NRPNs and the SysEx parameters they stand for should leave the
-same stored value. For each pair (part NRPN 01 08 / 09 / 0A / 20 / 21 / 63 / 64 / 66 = 40 1x 30-37; drum NRPN
-18 / 1A / 1C / 1D / 1E / 1F rr = 41 m 01 / 02 / 04 / 05 / 06 / 09 rr) and data value 0-127, sends the NRPN on
-channel 1 / 10 and, in a separate run, the SysEx, then reads the stored value with the firmware's getter (xptrace
-'rangescan ... all'). Reports the values where the two paths differ.
+"""制御の経路が同じ結果になるかの検査 (バグ探し / bug hunt): GS の NRPN と、それが表す SysEx のパラメーターは、同じ
+値を蓄えるはず。組 (パートの NRPN 01 08 / 09 / 0A / 20 / 21 / 63 / 64 / 66 = 40 1x 30〜37、ドラムの NRPN
+18 / 1A / 1C / 1D / 1E / 1F rr = 41 m 01 / 02 / 04 / 05 / 06 / 09 rr) とデータの値 0〜127 ごとに、NRPN を
+チャンネル 1 / 10 に送り、別の実行で SysEx を送り、蓄えた値をファームの読み出し関数 (getter) で読む (xptrace の
+'rangescan ... all')。2 つの経路で違った値を報告する。
 
     local/venv/bin/python tools/bughunt/sc8850_path_check.py OUT.json [--jobs 9] [--step 1]
 """
@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import toolpath  # noqa: E402,F401
 import xp_probe as X  # noqa: E402
 
-KEY = 38                                  # drum key for the per-key parameters (snare on the GS standard map)
+KEY = 38                                  # 鍵ごとのパラメーターに使うドラムの鍵 (GS の標準の配置のスネア)
 PART = [('Vib Rate', (0x01, 0x08), 0x401130, 234), ('Vib Depth', (0x01, 0x09), 0x401131, 235),
         ('Vib Delay', (0x01, 0x0A), 0x401137, 241), ('Cutoff', (0x01, 0x20), 0x401132, 236),
         ('Resonance', (0x01, 0x21), 0x401133, 237), ('Attack', (0x01, 0x63), 0x401134, 238),
@@ -74,7 +74,7 @@ def main():
         diff = [r for r in rows if r[1] != r[2]]
         out[name] = {'differ': [f'{v}: NRPN {n} / SysEx {s}' for v, n, s in diff], 'nrpnRange': [min(r[1] for r in rows), max(r[1] for r in rows)],
                      'sysexRange': [min(r[2] for r in rows), max(r[2] for r in rows)]}
-        print(f'{name:12s} NRPN stored {out[name]["nrpnRange"]}, SysEx stored {out[name]["sysexRange"]}, differ at {len(diff)} values '
+        print(f'{name:12s} NRPN で蓄えた範囲 {out[name]["nrpnRange"]}、SysEx で蓄えた範囲 {out[name]["sysexRange"]}、{len(diff)} 個の値で違う '
               f'{out[name]["differ"][:4]}', flush=True)
     json.dump(out, open(a.out, 'w'), indent=1)
 

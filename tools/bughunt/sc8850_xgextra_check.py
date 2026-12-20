@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Checks the XG extras (tools/custom/sc8850_xgextra.py) in the emulator: storage of the part / drum parameters, neutral after a GS
-reset, Velocity Limit dropping notes, drum Pitch Fine / Cutoff / Resonance / EG and the part Pitch EG changing the voice registers.
+"""XG の追加 (tools/custom/sc8850_xgextra.py) をエミュで確かめる: パート / ドラムのパラメーターの保存、GS リセットの後に
+元へ戻ること、Velocity Limit が音符を落とすこと、ドラムの Pitch Fine / Cutoff / Resonance / EG とパートの Pitch EG がボイスのレジスターを変えること。
 
     SC8850_ROMS=roms_dir local/venv/bin/python tools/bughunt/sc8850_xgextra_check.py
 """
@@ -43,11 +43,11 @@ def check_storage():
         s.midi(xg([0x08, 0x00, lo], [v]))
     for pp, v in zip((0x01, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f), (0x11, 0x22, 0x33, 0x44, 0x55, 0x66)):
         s.midi(xg([0x30, 0x24, pp], [v]))
-    s.midi(xg([0x31, 0x25, 0x00], range(0x10, 0x20)))            # bulk, setup 1, key 37: the chain through the stubs
+    s.midi(xg([0x31, 0x25, 0x00], range(0x10, 0x20)))            # 一括、セットアップ 1、鍵 37: stub を通るつながり
     s.wait(0.3)
     d = dump(s.lines)
     magic = int.from_bytes(ram(d, XE.MAGIC_AT, 4), 'big')
-    part1 = list(ram(d, XE.XTRA_PART + 8 * 1, 6))                 # XG part 00 -> internal index 1
+    part1 = list(ram(d, XE.XTRA_PART + 8 * 1, 6))                 # XG のパート 00 -> 内部の番号 1
     drum0 = list(ram(d, XE.XTRA_DRUM + 36 * 8, 6))
     drum1 = list(ram(d, XE.XTRA_DRUM + 0x400 + 37 * 8, 6))
     ok = magic == XE.MAGIC and part1 == [0x40, 0x50, 0x7f, 0x10, 0x20, 0x30] and drum0 == [0x11, 0x22, 0x33, 0x44, 0x55, 0x66] \
@@ -57,12 +57,12 @@ def check_storage():
     d = dump(s.lines)
     neutral = list(ram(d, XE.XTRA_PART, 16)) == ([1, 0x7f] + [0x40] * 4 + [0xff] * 2) * 2 and \
         set(ram(d, XE.XTRA_DRUM, 0x2000)) == {0x40} and int.from_bytes(ram(d, XE.MAGIC_AT, 4), 'big') == XE.MAGIC
-    print('neutral after GS reset:', 'OK' if neutral else 'FAIL')
+    print('GS リセットの後に元へ戻る:', 'OK' if neutral else 'FAIL')
     return ok and neutral
 
 
 def play(setup, notes):
-    """setup: list of MIDI messages after XG On; notes: [(label, ch, key, vel)] -> segments"""
+    """setup: XG On の後の MIDI メッセージの並び、notes: [(名札, ch, 鍵, ベロシティ)] -> 区間"""
     s = X.Script()
     s.midi(XG_ON); s.wait(0.5)
     for m in setup:
@@ -82,7 +82,7 @@ def first_voice(seg):
 
 def check_velocity():
     n = {}
-    for label, vel in (('low', 50), ('in', 80), ('high', 110)):       # one run each: a dropped note must not inherit the previous note's release
+    for label, vel in (('low', 50), ('in', 80), ('high', 110)):       # 1 つずつ別の実行: 落とした音符が前の音符のリリースを引き継がないように
         segs = play([xg([0x08, 0x00, 0x6d], [0x40]), xg([0x08, 0x00, 0x6e], [0x60])], [(label, 0, 60, vel)])
         n[label] = len(segs[label]['writes'])
     ok = n['low'] == 0 and n['in'] > 0 and n['high'] == 0
@@ -100,11 +100,11 @@ def check_drum():
     dp = f[0, 1] - b[0, 1]
     df = c[:3, 2].max() - b[:3, 2].max()
     dq = r[:3, 3].max() - b[:3, 3].max()
-    # attack: the amp rise is slower
+    # アタック: 振幅の立ち上がりが遅くなる
     ta = next((i for i in range(len(a)) if a[i, 4] >= b[:, 4].max() * 0.9), len(a))
     tb = next((i for i in range(len(b)) if b[i, 4] >= b[:, 4].max() * 0.9), len(b))
     ok = 700 < dp < 1000 and df > 0 and dq != 0 and ta > tb
-    print('drum key 36:', 'OK' if ok else 'FAIL', f'fine +63 c -> pitch {dp:+d} units (expect ~860), cutoff +63 -> tvfF {df:+d}, reso +63 -> tvfQ {dq:+d}, attack +63 -> 90 % amp at {ta} vs {tb} snaps')
+    print('ドラムの鍵 36:', 'OK' if ok else 'FAIL', f'fine +63 c -> 音程 {dp:+d} 単位 (見込み ~860)、cutoff +63 -> tvfF {df:+d}、reso +63 -> tvfQ {dq:+d}、attack +63 -> 振幅 90 % に達するのは {ta} 対 {tb} 回目の取り込み')
     return ok
 
 
@@ -115,7 +115,7 @@ def check_peg(program):
     n = min(len(p), len(b))
     d = [int(p[i, 1] - b[i, 1]) for i in range(n)]
     ok = 12000 < d[0] < 17000 and abs(d[n - 1]) < d[0] / 4
-    print(f'pitch EG (program {program}): ', 'OK' if ok else 'FAIL', f'start {d[0]:+d} units (expect ~+16384 = 12 st), then every 50 ms:', d[::10])
+    print(f'ピッチ EG (プログラム {program}): ', 'OK' if ok else 'FAIL', f'始め {d[0]:+d} 単位 (見込み ~+16384 = 12 半音)、その後 50 ms ごと:', d[::10])
     return ok
 
 

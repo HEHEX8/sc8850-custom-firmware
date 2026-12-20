@@ -173,11 +173,11 @@ done:   add     #8,r15
 def image_patches(img):
     rd = lambda a: int.from_bytes(img[a - BASE:a - BASE + 4], 'big')
     sha = hashlib.sha256(img[ENTRY - BASE:END - BASE]).hexdigest()[:16]
-    assert sha == BODY_SHA, f'meter fn {sha}'
+    assert sha == BODY_SHA, f'メーターの関数が違う {sha}'
     v = {k: rd(a) for k, a in LITS.items()}
     for k, e in EXPECT.items():
         assert v[k] == e, (k, hex(v[k]))
-    assert all(b == 0xff for b in img[ORG - BASE:LIMIT - BASE]), 'not free'
+    assert all(b == 0xff for b in img[ORG - BASE:LIMIT - BASE]), '空いていない'
     code, _ = SA.assemble(ORG, CODE.format(draw=DRAW, **v))
     assert ORG + len(code) <= LIMIT, hex(ORG + len(code))
     # 0x293cd2: mov.l @(定数),r0 / jmp @r0 / nop / 定数 (0x293cd8)。引数はない

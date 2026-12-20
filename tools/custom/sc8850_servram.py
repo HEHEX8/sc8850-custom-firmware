@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
-"""Hot code of the SERV and PRON tasks run from on-chip RAM (bug candidate #15 and the note-on latency).
+"""SERV と PRON のタスクの熱い所を内蔵 RAM から走らせる (バグ候補 #15 とノート・オンの遅れ)。
 
-A heavy voice-control pass (SC8850_SERV_RATE.mid at 9 s, 104 voices) took 30.4 ms on Build 0009 (emulator, single-stepped):
-the largest parts ran from program flash at about 5 states an instruction (a 16-bit bus with one wait): the 68 B state
-copy (tools/custom/sc8850_fastcopy.py, 21 %), the per-voice routine 0x21f118 (6.8 %) and the 256-slot loop 0x21f588 (3.8 %).
-The same instructions fetched from the SH7016's on-chip RAM cost one state. Only the DRAM accesses remain.
-A note-on (MIDI in -> XP key-on) spends about 1.3 ms in PRON, of which the task body 0x21fa20 (the scan over the request
-slots, calling the slot-count and slot-base getters 0x2048e2 / 0x2048c2 / 0x20476e through the RAM pointer table
-0x10005xx) is 0.25 ms of flash execution.
+重いボイスの見回り (SC8850_SERV_RATE.mid の 9 秒目、104 ボイス) は Build 0009 で 30.4 ms かかった (エミュ、1 命令ずつ):
+大きな部分はプログラムのフラッシュから 1 命令約 5 ステートで走っていた (16 ビットのバス、待ち 1): 68 B の状態の
+コピー (tools/custom/sc8850_fastcopy.py、21 %)、ボイスごとの処理 0x21f118 (6.8 %)、256 枠のループ 0x21f588 (3.8 %)。
+同じ命令を SH7016 の内蔵 RAM から取り出せば 1 ステート。残るのは DRAM への読み書きだけ。
+ノート・オン (MIDI の入力 -> XP のキー・オン) は PRON で約 1.3 ms 使い、そのうちタスクの本体 0x21fa20 (要求の枠を見回り、
+RAM のポインターの表 0x10005xx を通して枠の数と枠の基点の読み出し 0x2048e2 / 0x2048c2 / 0x20476e を呼ぶ) が
+フラッシュでの実行で 0.25 ms。
 
-On-chip RAM (3 KB) is full: RTOS control blocks and the five fast tasks' stacks. The stacks of USB0, ASGN and SCRX
-(0xfffff374-0xfffff88c, 1304 B; measured depths 124 / 268 / 164 B) move to the never-used top of the DRAM
-(0x107f000-0x107f600, 512 B each: the boot clear 0x220c48 zeroes 0x1050000-0x1080000 before any task runs and nothing
-reads or writes above 0x1063a6c afterwards). Task table 0x201008 (initial SPs) and the stack-guard table 0x220bd0
-(installed by 0x220b78 at boot, checked by the idle task 0x220ba2) follow them. The freed 1304 B hold:
-  COPY68 (XTRCT copy, 4 longs per loop), COPY248 (ROM unrolled copy entries, only the longs the internal ROM reads in and
-  only the ones it writes out; the untouched longs hold a sentinel checked once a pass, flag byte 0x107f840 shown as '!'), the slot stub (the loop head replayed), the
-  slot loop 0x21f588-0x21f65c and the voice routine 0x21f118-0x21f270, the PRON task body 0x21fa20-0x21fa9c and the three
-  getters, all relocated from the speed-up-patched image (PC-relative loads whose literal lies outside the moved block get
-  a new pool after it; branches stay inside).
-The image sits in free flash at 0x2b7100; a loader stub (0x2b7000) runs at boot in place of the stack-guard installer
-(literal 0x2209bc; it calls the installer first, which fills the stack area, then copies), before any task starts. The pass routine 0x21f65c stays in flash and calls the RAM
-copies through its literals 0x21f740 / 0x21f74c; PRON's task-table entry and the pointer table's three getter entries
-point into RAM.
+内蔵 RAM (3 KB) は埋まっている: RTOS の管理区画と、5 つの速いタスクのスタック。USB0、ASGN、SCRX のスタック
+(0xfffff374-0xfffff88c、1304 B。測った深さ 124 / 268 / 164 B) を、DRAM の一度も使われない上端へ移す
+(0x107f000-0x107f600、各 512 B: 起動時の消去 0x220c48 がどのタスクより先に 0x1050000-0x1080000 を 0 にし、その後は
+0x1063a6c より上を誰も読み書きしない)。タスクの表 0x201008 (最初の SP) とスタックの番兵の表 0x220bd0
+(起動時に 0x220b78 が置き、アイドルのタスク 0x220ba2 が確かめる) もそれに合わせる。空いた 1304 B に置くもの:
+  COPY68 (XTRCT のコピー、1 ループ 4 ロング)、COPY248 (ROM の展開したコピーの入口。内蔵 ROM が読み込むロングと書き出す
+  ロングだけ。触らないロングには番兵を入れて 1 巡に 1 回確かめ、旗のバイト 0x107f840 を '!' で出す)、枠の stub (ループの頭をやり直す)、
+  枠のループ 0x21f588-0x21f65c とボイスの処理 0x21f118-0x21f270、PRON のタスクの本体 0x21fa20-0x21fa9c と 3 つの
+  読み出し。どれも速くする当て物を当てた像から移す (定数が移すブロックの外にある PC 相対の読み込みには、ブロックの後ろに
+  新しい定数プールを置く。分岐は中に留まる)。
+像はフラッシュの空き 0x2b7100 に置く。読み込みの stub (0x2b7000) が、起動時にどのタスクより先に、スタックの番兵を置く処理の代わりに
+走る (定数 0x2209bc。先に番兵を置く処理を呼び、それがスタックの場所を埋めてから写す)。見回りの処理 0x21f65c はフラッシュに残り、
+定数 0x21f740 / 0x21f74c を通して RAM の写しを呼ぶ。PRON のタスクの表の項目と、ポインターの表の 3 つの読み出しの項目は
+RAM を指す。
 
-    local/venv/bin/python tools/custom/sc8850_servram.py > patch.txt      (xptrace progpatch lines, on top of the speed-ups)
+    local/venv/bin/python tools/custom/sc8850_servram.py > patch.txt      (xptrace の progpatch の行、速くする当て物の上に)
 """
 import os
 import sys
@@ -36,27 +36,27 @@ import sc8850_stealbatch as SB  # noqa: E402
 from sc8850_modedisp import Asm  # noqa: E402
 
 BASE = 0x200000
-RAM_LO, RAM_HI = 0xfffff374, 0xfffff88c          # former USB0 / ASGN / SCRX stacks
-NEW_STACKS = 0x107f000                           # DRAM: guard, USB0, guard, ASGN, guard, SCRX (0x200 each)
+RAM_LO, RAM_HI = 0xfffff374, 0xfffff88c          # もとの USB0 / ASGN / SCRX のスタック
+NEW_STACKS = 0x107f000                           # DRAM: 番兵、USB0、番兵、ASGN、番兵、SCRX (各 0x200)
 STACK_SIZE = 0x200
 LOADER = 0x2b7000
 IMAGE = 0x2b7100
-BOOT_LITERAL, GUARD_INSTALL = 0x2209bc, 0x220b78    # the boot sequence's call of the guard installer
-TASK_TABLE = 0x201008                            # 20 B per task: entry, initial SP, TCB, queue, argument
-GUARD_TABLE = 0x220bd0                           # 8 B per guard: address, 4-character name
+BOOT_LITERAL, GUARD_INSTALL = 0x2209bc, 0x220b78    # 起動の手順が番兵を置く処理を呼ぶ所
+TASK_TABLE = 0x201008                            # タスクごとに 20 B: 入口、最初の SP、TCB、待ち行列、引数
+GUARD_TABLE = 0x220bd0                           # 番兵ごとに 8 B: 番地、4 文字の名前
 TASKS = {'USB0': 0, 'ASGN': 1, 'SCRX': 3, 'PRON': 4, 'SERV': 9}
-GUARDS = {'TOP1': 0, 'USB0': 2, 'ASGN': 3}       # the guards that marked the moved stacks' bottoms
-SLOT_LOOP = (0x21f588, 0x21f65c, [(0x21f588, 0x21f5b0), (0x21f5b4, 0x21f640)])    # block, code ranges
+GUARDS = {'TOP1': 0, 'USB0': 2, 'ASGN': 3}       # 移したスタックの底の印だった番兵
+SLOT_LOOP = (0x21f588, 0x21f65c, [(0x21f588, 0x21f5b0), (0x21f5b4, 0x21f640)])    # ブロック、コードの範囲
 VOICE = (0x21f118, 0x21f270, [(0x21f118, 0x21f198), (0x21f1b8, 0x21f270)])
 PRON_BODY = (0x21fa20, 0x21fa9c, [(0x21fa20, 0x21fa7e)])
-GETTERS = [(0x2048e2, 0x2048e8), (0x2048c2, 0x2048c8), (0x20476e, 0x204774)]   # slot count, request base, slot base
-POINTER_TABLE = (0x2042c4, 0x204424)                                           # (function, RAM slot) pairs
-PASS_LITERALS = {0x21f740: 'slot', 0x21f74c: 'voice'}   # in 0x21f65c's pool
-PASS_CHECK_LITERAL, PASS_CHECK_TARGET = 0x21f744, 0x21f4ea   # once a pass: the canary check hangs behind this call
+GETTERS = [(0x2048e2, 0x2048e8), (0x2048c2, 0x2048c8), (0x20476e, 0x204774)]   # 枠の数、要求の基点、枠の基点
+POINTER_TABLE = (0x2042c4, 0x204424)                                           # (関数, RAM の枠) の組
+PASS_LITERALS = {0x21f740: 'slot', 0x21f74c: 'voice'}   # 0x21f65c の定数プールの中
+PASS_CHECK_LITERAL, PASS_CHECK_TARGET = 0x21f744, 0x21f4ea   # 1 巡に 1 回: この呼び出しの後ろに番兵の確かめを付ける
 SENTINEL = 0xc0dec0de
-CANARY_FLAG = 0x107f840             # byte: set when a never-copied long of the work area was changed by anyone
+CANARY_FLAG = 0x107f840             # バイト: 作業域の写さないロングを誰かが変えたら立てる
 CANARY_STUB = 0x2b7700
-DRAW_LITERALS = [0x28cbc0, 0x28cee8]   # play screen message 1 / 3 draws: '!' at the top left while the flag is set
+DRAW_LITERALS = [0x28cbc0, 0x28cee8]   # 演奏画面のメッセージ 1 / 3 の描画: 旗が立っている間は左上に '!'
 DRAW_CHAR = 0x273c74
 
 # 2026-10-21 (発音の遅れのチューンナップ): SERV の枠のループ (と stub、256 B) はフラッシュに戻し、空いた内蔵 RAM に
@@ -235,15 +235,15 @@ def sext(v, bits):
 
 
 def relocate(img, block, new_base, overrides, base=BASE):
-    """The block (start, end, code ranges) copied to new_base (same alignment mod 4), PC-relative loads whose
-    source lies outside the block re-pooled after it, in-block literal values replaced per overrides {original
-    address: value}. Returns bytes (block + new pool)."""
+    """ブロック (始め, 終わり, コードの範囲) を new_base へ写す (4 で割った余りは同じ)。読む元がブロックの外にある PC 相対の
+    読み込みは、ブロックの後ろの定数プールへ置き直す。ブロックの中の定数の値は overrides {元の番地: 値} で替える。
+    バイト列 (ブロック + 新しい定数プール) を返す。"""
     start, end, code = block
     assert (start - new_base) % 4 == 0 and start % 2 == 0
     rd = lambda a, n: int.from_bytes(img[a - base:a - base + n], 'big')
     words = [rd(a, 2) for a in range(start, end, 2)]
-    pool = []                                    # (size, value)
-    fixes = []                                   # (word index, size, pool index)
+    pool = []                                    # (大きさ, 値)
+    fixes = []                                   # (語の位置, 大きさ, 定数プールの位置)
     delayed = False
     for lo, hi in code:
         for a in range(lo, hi, 2):
@@ -255,17 +255,17 @@ def relocate(img, block, new_base, overrides, base=BASE):
             elif op == 0xd:                      # mov.l @(disp,PC),Rn
                 src, size = ((a + 4) & ~3) + 4 * (w & 0xff), 4
             elif w & 0xff00 == 0xc700:           # mova
-                raise AssertionError(f'mova at {a:x}')
+                raise AssertionError(f'{a:x} に mova がある')
             elif op in (0xa, 0xb):               # bra / bsr
                 t = a + 4 + 2 * sext(w & 0xfff, 12)
-                assert start <= t < end, f'branch out of the block at {a:x} -> {t:x}'
+                assert start <= t < end, f'{a:x} の分岐がブロックの外へ出る -> {t:x}'
             elif w & 0xf900 == 0x8900:           # bt / bf / bt/s / bf/s
                 t = a + 4 + 2 * sext(w & 0xff, 8)
-                assert start <= t < end, f'branch out of the block at {a:x} -> {t:x}'
+                assert start <= t < end, f'{a:x} の分岐がブロックの外へ出る -> {t:x}'
             if src is not None:
                 assert not delayed, f'PC-relative load in a delay slot at {a:x}'
                 if start <= src < end:
-                    pass                         # moves with the block
+                    pass                         # ブロックと一緒に動く
                 else:
                     v = overrides.get(src, rd(src, size))
                     if (size, v) not in pool:
@@ -275,10 +275,10 @@ def relocate(img, block, new_base, overrides, base=BASE):
             delayed = (w & 0xf0ff) in (0x400b, 0x402b, 0x0003, 0x0023) or w in (0x000b, 0x002b) or op in (0xa, 0xb) \
                 or w & 0xfd00 == 0x8d00
     for a, v in overrides.items():
-        if start <= a < end:                     # a long literal inside the block
+        if start <= a < end:                     # ブロックの中のロングの定数
             assert a % 4 == 0 and all(a + 4 <= lo or a >= hi for lo, hi in code), hex(a)
             words[(a - start) // 2], words[(a - start) // 2 + 1] = v >> 16, v & 0xffff
-    # new pool: longs first (4-aligned), then words
+    # 新しい定数プール: 先にロング (4 の倍数に揃える)、次に語
     out = list(words)
     if (new_base + 2 * len(out)) % 4:
         out.append(0x0009)
@@ -305,25 +305,25 @@ def relocate(img, block, new_base, overrides, base=BASE):
 
 
 def copy68_loop():
-    """tools/sc8850_fastcopy.copy68_xtrct with the 16 middle longs done in a loop of 4 (one state per instruction in RAM,
-    so the loop costs about 6 % of the copy). Same contract: r1 = destination, r2 = source, one of them 2 mod 4; r0, r1
-    clobbered, r2-r6 kept."""
+    """tools/sc8850_fastcopy.copy68_xtrct の、真ん中の 16 ロングを 4 回のループにしたもの (RAM では 1 命令 1 ステートなので、
+    ループの分はコピーの約 6 %)。約束は同じ: r1 = 写し先、r2 = 写し元、どちらか一方が 4 で割って 2 余る。r0、r1 は
+    壊し、r2-r6 は保つ。"""
     a = Asm(0)
     a.w += [0x2f26, 0x2f36, 0x2f46, 0x2f56, 0x2f66]       # push r2-r6
     a.w += [0x6013, 0xc802]                                # mov r1,r0 ; tst #2,r0
-    a.br(0x89, 'B')                                        # bt caseB (dst 4-aligned)
-    # case A: dst = 2 mod 4, src 4-aligned: dst gets hi(S0), then lo(Sk) << 16 | hi(Sk+1) for k = 0..15, then lo(S16)
+    a.br(0x89, 'B')                                        # bt caseB (写し先が 4 の倍数)
+    # 場合 A: 写し先 = 4 で割って 2 余る、写し元は 4 の倍数: 写し先へ hi(S0)、次に k = 0..15 で lo(Sk) << 16 | hi(Sk+1)、最後に lo(S16)
     a.w += [0x6326, 0x6033, 0x4029, 0x2101, 0x7102]        # mov.l @r2+,r3 ; r0 = S0 >> 16 ; mov.w r0,@r1 ; add #2,r1
     a.w += [0xe604]                                        # mov #4,r6
     a.label('la')
     for cur, nxt in ((3, 4), (4, 3), (3, 4), (4, 3)):
-        a.w += [0x6026 | (nxt << 8), 0x6503 | (nxt << 4), 0x250d | (cur << 4), 0x2152, 0x7104]   # load next ; xtrct ; store ; r1 += 4
+        a.w += [0x6026 | (nxt << 8), 0x6503 | (nxt << 4), 0x250d | (cur << 4), 0x2152, 0x7104]   # 次を読む ; xtrct ; 書く ; r1 += 4
     a.w += [0x4610]                                        # dt r6
     a.br(0x8b, 'la')
     a.w += [0x2131]                                        # mov.w r3,@r1     lo(S16) (r3 holds S16 after 16 loads)
     a.br(0xa0, 'X')
     a.w += [0x0009]
-    a.label('B')                                           # dst 4-aligned, src = 2 mod 4: dst k = lo(Lk) << 16 | hi(Lk+1), Lk from src - 2
+    a.label('B')                                           # 写し先は 4 の倍数、写し元 = 4 で割って 2 余る: 写し先 k = lo(Lk) << 16 | hi(Lk+1)、Lk は 写し元 - 2 から
     a.w += [0x72fe, 0x6326, 0xe604]                        # add #-2,r2 ; mov.l @r2+,r3 (L0) ; mov #4,r6
     a.label('lb')
     for cur, nxt in ((3, 4), (4, 3), (3, 4), (4, 3)):
@@ -337,8 +337,8 @@ def copy68_loop():
 
 
 def slot_stub(org, to_b6, to_60e):
-    """The slot loop's original head (mask interrupts, re-read the state byte), then on to the RAM copy of the
-    loop: 0x21f60e's twin for state 0, 0x21f5b6's twin otherwise (r0 = state)."""
+    """枠のループの元の頭 (割り込みを止め、状態のバイトを読み直す)、その後にループの RAM の写しへ進む:
+    状態 0 なら 0x21f60e の写し、それ以外は 0x21f5b6 の写し (r0 = 状態)。"""
     a = Asm(org)
     a.lit(3, 0xffffff0f)
     a.w += [0x0002, 0x2039, 0xcb70, 0x400e]       # stc sr,r0 ; and r3,r0 ; or #0x70,r0 ; ldc r0,sr
@@ -353,12 +353,12 @@ def slot_stub(org, to_b6, to_60e):
 
 
 def ram_image(img):
-    """(bytes for RAM_LO, {name: RAM address})."""
+    """(RAM_LO に置くバイト列, {名前: RAM の番地})。"""
     parts, at = [], RAM_LO
 
     def add(name, data, align_like=0):
         nonlocal at
-        at += (align_like - at) % 4                # same address mod 4 as the original block
+        at += (align_like - at) % 4                # 番地を 4 で割った余りを元のブロックと同じに
         parts.append((name, at, data))
         where[name] = at
         at += len(data) + (-len(data) % 4)
@@ -388,14 +388,14 @@ def ram_image(img):
         else:
             add('g47cc', relocate(img, G47CC, at + (G47CC[0] - at) % 4, {}), G47CC[0])
     else:
-        slot_at = (at + 3 * 0x20 + 3) & ~3             # the slot stub comes first; its size is known after assembling
+        slot_at = (at + 3 * 0x20 + 3) & ~3             # 枠の stub が先。その大きさは組み立てた後に分かる
         stub = slot_stub(at, 0, 0)
         slot_at = at + ((len(stub) + 3) & ~3)
         stub = slot_stub(at, slot_at + (0x21f5b6 - 0x21f588), slot_at + (0x21f60e - 0x21f588))
         add('stub', stub)
         assert where['stub'] + ((len(stub) + 3) & ~3) == slot_at
         add('slot', relocate(img, SLOT_LOOP, slot_at, {0x21f5b0: where['stub'], 0x21f650: where['copy68']}))
-    at += (-at) % 4                               # the voice routine and the PRON body start on a 4-byte boundary
+    at += (-at) % 4                               # ボイスの処理と PRON の本体は 4 バイトの境から始める
     if P716C:
         add('p716c', relocate(img, P716C_BLOCK, at + (P716C_BLOCK[0] - at) % 4, {}), P716C_BLOCK[0])
     else:
@@ -420,7 +420,7 @@ def ram_image(img):
                 tmp[o:o + len(d)] = d
         at += (RINGPUT[0] - at) % 4
         add('rput', relocate(bytes(tmp), RINGPUT, at, {}), RINGPUT[0])
-    assert at <= RAM_HI, f'RAM image too large: ends at {at:x}'
+    assert at <= RAM_HI, f'RAM の像が大きすぎる: {at:x} で終わる'
     out = bytearray()
     for name, a, data in parts:
         out += b'\0' * (a - RAM_LO - len(out))
@@ -430,8 +430,8 @@ def ram_image(img):
 
 
 def loader(n_longs):
-    """In place of the boot sequence's call of the guard installer: run the installer first (it fills the whole on-chip
-    stack area with 0x20202020, which would erase the image), then copy the image, then return to the boot sequence."""
+    """起動の手順が番兵を置く処理を呼ぶ所の代わり: 先に番兵を置く処理を走らせ (内蔵のスタックの場所全体を 0x20202020 で
+    埋めるので、後だと像が消える)、それから像を写し、起動の手順へ戻る。"""
     a = Asm(LOADER)
     a.w += [0x4f22]                               # sts.l pr,@-r15
     a.lit(0, GUARD_INSTALL)
@@ -442,7 +442,7 @@ def loader(n_longs):
     a.label('loop')
     a.w += [0x6016, 0x2202, 0x7204, 0x4310]       # mov.l @r1+,r0 ; mov.l r0,@r2 ; add #4,r2 ; dt r3
     a.br(0x8b, 'loop')
-    a.lit(0, SENTINEL)                            # canaries into the work-area longs the copies no longer touch
+    a.lit(0, SENTINEL)                            # コピーがもう触らない作業域のロングに番兵を入れる
     for k in FC.COPY248_UNTOUCHED:
         a.lit(1, FC.WORK248 + 4 * k)
         a.w += [0x2102]                           # mov.l r0,@r1
@@ -451,13 +451,13 @@ def loader(n_longs):
 
 
 def canary_stub(org):
-    """0x21f4ea (once a pass), then: any canary not the sentinel -> flag byte = 1."""
+    """0x21f4ea (1 巡に 1 回) の後: 番兵の値でない所が 1 つでもあれば -> 旗のバイト = 1。"""
     a = Asm(org)
     a.w += [0x4f22]
     a.lit(1, PASS_CHECK_TARGET)
     a.w += [0x410b, 0x0009]
     a.lit(2, SENTINEL)
-    a.lit(3, 0xdeadbeef)                          # the address table (after the code)
+    a.lit(3, 0xdeadbeef)                          # 番地の表 (コードの後ろ)
     a.w += [0xe400 | len(FC.COPY248_UNTOUCHED)]
     a.label('loop')
     a.w += [0x6136, 0x6012, 0x3020]               # mov.l @r3+,r1 ; mov.l @r1,r0 ; cmp/eq r2,r0
@@ -479,7 +479,7 @@ def canary_stub(org):
 
 
 def flag_draw_stub(org, target):
-    """After the play-screen draw: '!' at column 3, dot row 11 while the canary flag is set."""
+    """演奏画面の描画の後: 番兵の旗が立っている間、3 桁目・点の 11 行目に '!'。"""
     a = Asm(org)
     a.w += [0x4f22]
     a.lit(1, target)
@@ -496,9 +496,9 @@ def flag_draw_stub(org, target):
 
 
 def late_patches(img):
-    """Applied after every other mod (the draw literals already point at the mode display's stubs): the '!' overlay."""
+    """ほかの改造をすべて当てた後に当てる (描画の定数はもうモードの表示の stub を指している): '!' の重ね描き。"""
     rd = lambda a, n: int.from_bytes(img[a - BASE:a - BASE + n], 'big')
-    out, at = [], CANARY_STUB + 0x80          # 0x2b7780-0x2b77ff (tools/custom/sc8850_playmeter.py starts at 0x2b7800)
+    out, at = [], CANARY_STUB + 0x80          # 0x2b7780-0x2b77ff (tools/custom/sc8850_playmeter.py は 0x2b7800 から)
     for lit in DRAW_LITERALS:
         code = flag_draw_stub(at, rd(lit, 4))
         out += [(at - BASE, code), (lit - BASE, at.to_bytes(4, 'big'))]
@@ -526,10 +526,10 @@ def late_patches(img):
 
 
 def image_patches(img):
-    """[(program ROM offset, bytes)] for an image that already carries tools/custom/sc8850_speedup.py (the slot head and the
-    copy literals are relocated from it)."""
+    """tools/custom/sc8850_speedup.py をもう載せた像に当てる [(プログラム ROM の位置, バイト列)] (枠の頭とコピーの定数は
+    その像から移す)。"""
     rd = lambda a, n: int.from_bytes(img[a - BASE:a - BASE + n], 'big')
-    assert rd(0x21f5b0, 4) == FC.SLOT_STUB and rd(0x21f650, 4) == FC.COPY68 and rd(0x21f2b0, 4) == FC.COPY248R, 'speed-ups missing'
+    assert rd(0x21f5b0, 4) == FC.SLOT_STUB and rd(0x21f650, 4) == FC.COPY68 and rd(0x21f2b0, 4) == FC.COPY248R, '速くする当て物が入っていない'
     assert rd(0x21f740, 4) == 0x21f588 and rd(0x21f74c, 4) == 0x21f118
     assert rd(BOOT_LITERAL, 4) == GUARD_INSTALL and rd(TASK_TABLE + 20 * TASKS['PRON'], 4) == PRON_BODY[0]
     data, where = ram_image(img)
@@ -618,4 +618,4 @@ if __name__ == '__main__':
     img = SU.apply(FP.rom())
     data, where = ram_image(img)
     print('\n'.join(script_lines(bytes(img))))
-    print(f'# RAM image {len(data)} B of {RAM_HI - RAM_LO}; ' + ', '.join(f'{k} {v:x}' for k, v in where.items()), file=sys.stderr)
+    print(f'# RAM の像 {RAM_HI - RAM_LO} B のうち {len(data)} B。' + ', '.join(f'{k} {v:x}' for k, v in where.items()), file=sys.stderr)

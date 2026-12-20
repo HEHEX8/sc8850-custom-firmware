@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Which bytes of the SERV work areas (0x1004b78, 248 B; 0x1004c7a, 68 B) the internal-ROM voice code reads
-or writes, over the coverage workloads of tools/firmware/sc8850_coverage_work.py plus the demo songs. Accesses by
-the state copies themselves (0x780-0x877) and by the boot RAM clear (0x220c4e) are left out.
+"""SERV の作業域 (0x1004b78、248 B。0x1004c7a、68 B) のどのバイトを、内蔵 ROM のボイスのコードが読み書きするか。
+tools/firmware/sc8850_coverage_work.py の網羅率の負荷とデモ曲で調べる。状態の写しそのもの (0x780-0x877) と
+起動時の RAM の消去 (0x220c4e) による読み書きは除く。
 
     local/venv/bin/python tools/firmware/sc8850_workarea.py OUT_DIR [job ...]   -> OUT_DIR/workarea.json
 """
@@ -70,5 +70,5 @@ if __name__ == '__main__':
             agg['jobs'].append(name)
             t248 = {int(a, 16) - 0x1004b78 for k in ('read', 'write') for a in agg[k] if int(a, 16) < 0x1004b78 + 248}
             t68 = {int(a, 16) - 0x1004c7a for k in ('read', 'write') for a in agg[k] if int(a, 16) >= 0x1004c7a}
-            print(f'{name:12s} touched so far: 248 B area {len(t248)}, 68 B area {len(t68)}', flush=True)
+            print(f'{name:12s} ここまでに触れたもの: 248 B の域 {len(t248)}、68 B の域 {len(t68)}', flush=True)
             json.dump(agg, open(path, 'w'))

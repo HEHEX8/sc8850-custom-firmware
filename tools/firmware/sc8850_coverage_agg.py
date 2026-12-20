@@ -18,5 +18,5 @@ for f in sorted(glob.glob(S+'/cov/*.trace')):
                 elif a<0x10000: intC[a:a+2]=True; cc[a]=True
     jobs[n]=dd; jobsC[n]=cc
 np.savez_compressed(S+'/cov/cov.npz',data=data,progR=progR,progC=progC,intR=intR,intC=intC,ramR=ramR,**{'job_'+k:v for k,v in jobs.items()},**{'jobC_'+k:v for k,v in jobsC.items()})
-print('data ROM read bytes', data.sum(), {k:int(v.sum()) for k,v in jobs.items()})
-print('program ROM code', progC.sum(), 'data', progR.sum(), 'internal code', intC.sum(), 'data', intR.sum())
+print('データ ROM の読んだバイト', data.sum(), {k:int(v.sum()) for k,v in jobs.items()})
+print('プログラム ROM のコード', progC.sum(), 'データ', progR.sum(), '内蔵のコード', intC.sum(), 'データ', intR.sum())

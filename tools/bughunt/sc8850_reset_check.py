@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Reset completeness check (bug hunt, the kind of bug candidate #5 was): reads every parameter's value with the
-firmware's own getter (xptrace 'rangescan ... all', parts 0-15) right after power-on, then moves every one-byte
-parameter of the parameter ID table away from its power-on value (system, patch common, every part 0-15, drum setup
-key 0), sends a reset (GS reset, GM1 / GM2 System On, XG System On, or none) and reads everything again; reports the
-parameters that the reset does not bring back to their power-on value.
+"""リセットが全部を戻すかを調べる (バグ探し、バグ候補 #5 のような種類)。電源を入れた直後に、ファーム自身の読み出し
+(xptrace 'rangescan ... all'、パート 0-15) で全パラメーターの値を読む。次にパラメーター ID の表の 1 バイトのパラメーターを
+すべて電源投入時の値から動かし (システム、パッチ共通、パート 0-15 のすべて、ドラム・セットアップのキー 0)、リセット
+(GS reset、GM1 / GM2 System On、XG System On、またはなし) を送って全部を読み直す。リセットで電源投入時の値に戻らない
+パラメーターを出す。
 
     local/venv/bin/python tools/bughunt/sc8850_reset_check.py OUT.json [--jobs 5]
 
-Parameters that a reset is not meant to touch (the 00 01 xx port settings, user memory, the system mode itself) show
-up too and are sorted out by hand; 'none' (no reset) shows which values the change step reached at all.
+リセットが触らないはずのパラメーター (00 01 xx のポートの設定、ユーザー・メモリー、システムのモードそのもの) も出るので、
+手で仕分ける。'none' (リセットなし) で、変える手順がそもそもどの値に届いたかが分かる。
 """
 import argparse
 import json
@@ -24,8 +24,8 @@ import xp_probe as X  # noqa: E402
 SCAN = ['rangescan 0 400 0 15 all', 'rangescan 900 930 0 0 all']
 RESETS = {'GS reset': 'f0 41 10 42 12 40 00 7f 00 41 f7', 'GM1 System On': 'f0 7e 7f 09 01 f7',
           'GM2 System On': 'f0 7e 7f 09 03 f7', 'XG System On': 'f0 43 10 4c 00 00 7e 00 f7', 'none': None}
-SKIP_ADDR = {'00007F', '40007F'}                    # the mode set / GS reset addresses themselves
-PART_BLOCK = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 10, 11, 12, 13, 14, 15]   # sub (part 0-15) -> 40 1x block nibble
+SKIP_ADDR = {'00007F', '40007F'}                    # モードの設定 / GS reset の番地そのもの
+PART_BLOCK = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 10, 11, 12, 13, 14, 15]   # sub (パート 0-15) -> 40 1x のブロックの 4 ビット
 
 
 def sx(addr, v):
@@ -62,7 +62,7 @@ def change_lines(ids, base):
                 continue
             addr = a
             if e['scope'] == 2:
-                if e['address'].endswith('15'):        # Use For Rhythm Part would turn parts into drum parts
+                if e['address'].endswith('15'):        # Use For Rhythm Part はパートをドラムパートにしてしまう
                     continue
                 addr = (a & 0xff00ff) | ((a & 0x00f000) | (PART_BLOCK[sub] << 8))
             lines += [sx(addr, alt), 'wait 160']
@@ -78,7 +78,7 @@ def main():
     names = {e['id']: (e['address'], e.get('panelNames', [])) for e in ids}
     power = scan([])
     change = change_lines(ids, power)
-    print(f'{len(change) // 2} parameter writes before each reset')
+    print(f'各リセットの前にパラメーターを {len(change) // 2} 回書く')
 
     def job(r):
         msg = RESETS[r]
@@ -93,7 +93,7 @@ def main():
                 byid.setdefault(pid, []).append((sub, x, y))
             res[r] = {str(pid): {'address': names.get(pid, ('?',))[0], 'panel': names.get(pid, ('', []))[1],
                                  'parts': [f'{s}: {x}->{y}' for s, x, y in v]} for pid, v in sorted(byid.items())}
-            print(f'{r}: {len(byid)} parameters not back to the power-on value', flush=True)
+            print(f'{r}: 電源投入時の値に戻らないパラメーターが {len(byid)} 個', flush=True)
     json.dump(res, open(a.out, 'w'), indent=1, ensure_ascii=False)
 
 

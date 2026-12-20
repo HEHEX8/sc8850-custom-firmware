@@ -25,7 +25,7 @@ BASE = 0x200000
 ORG, LIMIT = 0x2dae00, 0x2db000            # 空きフラッシュ (XG のドラムの NRPN sc8850_xgnrpn.py 0x2dac00〜0x2dad70 の後ろ、resetfast 0x2db000〜 の前)
 TAB_POOLS = (0x291bf8, 0x291ebc, 0x2920a4)  # 表 0x10600b0 を読む pool 語 (一覧の項目数・一覧の描画・確認の画面)
 RAM_TAB = 0x10600b0
-OLD_STRS = (0x27b764, 0x27b774, 0x27b784, 0x27b794)   # Initialize All / GS / GM1 / GM2
+OLD_STRS = (0x27b764, 0x27b774, 0x27b784, 0x27b794)   # 文字列 Initialize All / GS / GM1 / GM2
 SEL_POOL, SELFN = 0x292154, 0x28fea2       # 実行の頭で番号を取る関数の pool 語
 SHOW, POST = 0x2950aa, 0x28feba            # 「xx Initializing...」を出す (r4 = 文字列、r5 = ms)、パネルの仮の入力へ送る (r4 = メッセージ、r5 = 長さ、r6 = 0)
 

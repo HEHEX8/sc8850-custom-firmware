@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""EFX type initialisation check (bug hunt): after an EFX type is selected, is every parameter's DSP state what its
-stored default value gives? For each type: select it, read the stored parameter values (RAM 0x100064c + n, n = 0-19)
-and dump the LSP program; then for each parameter the type documents, send another value and the default back and
-dump again. Words that differ from the freshly selected state mean the selection left the DSP with something the
-default value does not produce (the firmware skips a resend of an unchanged value, so it stays until the parameter is
-changed). Each finding is then rendered (saw note, part 1 through the EFX) both ways and compared in octave bands:
-words that only hold internal state (e.g. Humanizer's vowel morph) give the same sound.
+"""EFX の種類の初期化の検査 (バグ探し / bug hunt): EFX の種類を選んだ後、どのパラメーターの DSP の状態も、蓄えた既定値が
+与えるものになっているか? 種類ごとに: 選び、蓄えたパラメーターの値 (RAM 0x100064c + n、n = 0〜19) を読み、
+LSP のプログラムを吸い出す。次に、その種類が説明書に載せているパラメーターごとに、別の値を送ってから既定値を送り直し、
+もう一度吸い出す。選んだ直後の状態と違う語は、選んだときに既定値では作られないものが DSP に残ったことを示す
+(ファームは変わらない値の送り直しを飛ばすので、そのパラメーターを変えるまで残る)。見つけたものはそれぞれ
+両方の状態で鳴らし (鋸波の音、パート 1 を EFX に通す)、オクターブの帯域ごとに比べる:
+内部の状態だけを持つ語 (例: Humanizer の母音のモーフ) なら同じ音になる。
 
     local/venv/bin/python tools/bughunt/sc8850_efx_init_check.py OUT.json [--jobs 9] [--only 0161,...]
 """
@@ -75,7 +75,7 @@ def check(t, name, tmpd):
         cur = prog(f'{tmp}_{n}')
         d = [i for i in range(len(cur)) if cur[i] != prev[i]]
         if d:
-            if floor is None:       # the same setting rendered with a shifted start: LFO phase etc.
+            if floor is None:       # 同じ設定を、始まりをずらして鳴らす: LFO の位相など
                 floor = float(np.abs(bands(t, ['wait 1601'], tmp) - bands(t, [], tmp)).max())
             diff = bands(t, [gs(0x400303 + n, [other]), 'wait 1600', gs(0x400303 + n, [dflt[n]]), 'wait 1600'], tmp) - bands(t, [], tmp)
             found.append({'param': n, 'default': dflt[n], 'via': other, 'slots': [f'{i:03x}: {prev[i]:06x}/{cur[i]:06x}' for i in d[:8]],
@@ -104,11 +104,11 @@ def main():
             for f in found:
                 if not f['audible']:
                     continue
-                print(f'{t:04x} {name}: param {f["param"]} (default {f["default"]}, via {f["via"]}) {len(f["slots"])} words, '
-                      f'sound max {f["maxDb"]} dB (floor {f["floorDb"]}) {f["bandDiffDb"]}', flush=True)
+                print(f'{t:04x} {name}: パラメーター {f["param"]} (既定 {f["default"]}、経由 {f["via"]}) {len(f["slots"])} 語、'
+                      f'音の最大 {f["maxDb"]} dB (雑音の底 {f["floorDb"]}) {f["bandDiffDb"]}', flush=True)
     json.dump(out, open(a.out, 'w'), indent=1)
-    print(f'{len(types)} types, {sum(len(v["notInitialised"]) for v in out.values())} word findings, '
-          f'{sum(1 for v in out.values() for f in v["notInitialised"] if f["audible"])} above the noise floor')
+    print(f'{len(types)} 種類、語の見つけ {sum(len(v["notInitialised"]) for v in out.values())} 件、'
+          f'うち雑音の底を超えるもの {sum(1 for v in out.values() for f in v["notInitialised"] if f["audible"])} 件')
 
 
 if __name__ == '__main__':

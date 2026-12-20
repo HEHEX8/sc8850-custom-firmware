@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Checks the EFX parameter display table collected by tools/dsp/sc8850_efx_display.py: per list item, the distinct
-strings in encoder order; flags unreadable glyphs, values that go backwards, unit flips and very short ranges.
+"""tools/dsp/sc8850_efx_display.py が集めた EFX のパラメーターの表示の表を確かめる。一覧の項目ごとに、ダイヤルの順で異なる文字列を並べ、
+読めない字、逆に進む値、単位の入れ替わり、とても狭い範囲に印を付ける。
 
     local/venv/bin/python tools/dsp/sc8850_efx_display_check.py OUT_DIR/efx_display.json [--table]
 """
@@ -12,7 +12,7 @@ UNIT_SCALE = {'kHz': 1000.0, 'Hz': 1.0, 'ms': 1.0, 's': 1000.0, 'dB': 1.0, '%': 
 
 
 def value_of(s):
-    """A number for ordering: L/R pans signed, units scaled (kHz -> Hz, s -> ms). None when not numeric."""
+    """並べるための数。L/R のパンは符号付き、単位は揃える (kHz -> Hz、s -> ms)。数でなければ None。"""
     s = s.strip()
     m = re.fullmatch(r'([LR])\s*(\d+)', s)
     if m:
@@ -25,7 +25,7 @@ def value_of(s):
 
 
 def items(res):
-    """[(label, [distinct values])] for the list items of one type (the cursor line, de-duplicated)."""
+    """1 つのタイプの一覧の項目の [(見出し, [異なる値])] (カーソルの行、重なりを除く)。"""
     out, seen = [], set()
     for seq in res['params']:
         vals, label = [], None
@@ -48,16 +48,16 @@ def items(res):
 def check(label, vals):
     flags = []
     if any('?' in v for v in vals):
-        flags.append('unreadable ' + ' '.join(v for v in vals if '?' in v))
+        flags.append('読めない ' + ' '.join(v for v in vals if '?' in v))
     nums = [value_of(v) for v in vals]
     if all(n is not None for n in nums) and len(nums) > 1:
         units = [u for _, u in nums]
         if len(set(units)) > 1:
-            flags.append('units ' + '/'.join(sorted(set(units))))
+            flags.append('単位 ' + '/'.join(sorted(set(units))))
         x = [n for n, _ in nums]
         back = [(vals[i], vals[i + 1]) for i in range(len(x) - 1) if x[i + 1] < x[i]]
         if back:
-            flags.append('backwards ' + ', '.join(f'{a} -> {b}' for a, b in back[:4]))
+            flags.append('逆に進む ' + ', '.join(f'{a} -> {b}' for a, b in back[:4]))
     return flags
 
 

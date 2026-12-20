@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Speed-up of the parameter read / range functions (0x296d52 value, 0x297ce4 range; used by the panel's
-display refresh 20 times a second, about 40 checked reads each, 10 % of the CPU at idle). Both are compiled
-switches: chains of 'compare the ID with K, branch' over hundreds of IDs, walked from program flash.
+"""パラメーターの読み / 範囲の関数 (0x296d52 値、0x297ce4 範囲。パネルの表示の書き直しが 1 秒に 20 回、各回
+約 40 回の検査つきの読みで使う。待機時の CPU の 10 %) を速くする。どちらもコンパイルされた
+switch で、何百もの ID について「ID を K と比べて分岐」の連なりを、プログラム・フラッシュからたどる。
 
-At each cut point (the head of such a chain, reached only with 0 <= ID < 32768 in the key register) the
-chain is replaced by a table lookup: tools/firmware/sh_dispatch.py follows the chain for every ID from a symbolic
-register state and finds where it leaves the chain (the stop) and what it has changed on the way (registers,
-T, stack-frame stores). One landing stub per distinct outcome replays those changes and jumps to the stop;
-a 32 KB byte table maps the ID to its stub. The dispatcher and the stubs use two registers whose value at
-the cut point no outcome reads (found from the walk). Nothing else in the function changes.
+切り所 (そういう連なりの頭。鍵のレジスターに 0 <= ID < 32768 のときだけ届く) のそれぞれで、
+連なりを表引きに替える: tools/firmware/sh_dispatch.py が記号のレジスターの状態から全ての ID について連なりをたどり、
+どこで連なりを出るか (止まり所) と、途中で何を変えたか (レジスター、
+T、スタックの枠への書き) を見つける。異なる結果ごとに着地のつなぎ (stub) を 1 つ置き、その変化をやり直して止まり所へ跳ぶ。
+32 KB のバイトの表が ID をそのつなぎへ写す。振り分けとつなぎは、切り所での値をどの結果も読まない
+レジスターを 2 つ使う (たどった結果から見つける)。関数のほかの所は何も変えない。
 
     local/venv/bin/python tools/custom/sc8850_fastparam.py            (summary)
     local/venv/bin/python tools/custom/sc8850_fastparam.py --lines    (xptrace progpatch lines)
@@ -23,13 +23,13 @@ import paths  # noqa: E402
 import sh_dispatch as SD  # noqa: E402
 
 BASE = 0x200000
-ORG = 0x2b8000                      # free program flash for the tables and stubs (after the Build 0004 data)
+ORG = 0x2b8000                      # 表とつなぎを置く空きのプログラム・フラッシュ (Build 0004 のデータの後)
 NKEYS = 0x8000
-# (cut pc, key register, function start, function end, known registers at the cut {reg: value}, T at the cut)
+# (切り所の pc, 鍵のレジスター, 関数の始め, 関数の終わり, 切り所で分かっているレジスター {reg: value}, 切り所の T)
 CUTS = [
-    (0x296d92, 4, 0x296d52, 0x297ce4, {}, 1),        # value read, ID >= 0 (the BT/S at 0x296d68 was taken)
-    (0x296ec8, 12, 0x296d52, 0x297ce4, {}, None),    # value read, second chain after the call at 0x296ec4
-    (0x297d24, 2, 0x297ce4, 0x297fd4, {}, 1),        # range, ID >= 0
+    (0x296d92, 4, 0x296d52, 0x297ce4, {}, 1),        # 値の読み、ID >= 0 (0x296d68 の BT/S が跳んだ)
+    (0x296ec8, 12, 0x296d52, 0x297ce4, {}, None),    # 値の読み、0x296ec4 の呼び出しの後の 2 本目の連なり
+    (0x297d24, 2, 0x297ce4, 0x297fd4, {}, 1),        # 範囲、ID >= 0
 ]
 
 
@@ -52,7 +52,7 @@ def walk_all(img, cut, key, known, t):
         pc, st, n = SD.walk(img, BASE, cut, st)
         kv = SD.s16(pid) if key != 4 else pid
 
-        def norm(v):    # a value equal to the ID is a copy of the key register (it holds the ID at the cut)
+        def norm(v):    # ID と等しい値は鍵のレジスターの写し (切り所でそこに ID がある)
             return 'R%d' % key if isinstance(v, int) and v == kv else v
         r = tuple(norm(v) for v in st['r'])
         mem = tuple(sorted((o, (sz, norm(v))) for o, (sz, v) in st['mem'].items()))
@@ -65,8 +65,8 @@ def refs(v):
 
 
 def free_regs(img, outcomes, key):
-    """Registers whose value at the cut no outcome reads: not copied or stored, and where left in place,
-    dead at the stop (written before read on every path, tools/sh_dispatch.dead_at)."""
+    """切り所での値をどの結果も読まないレジスター: 写されも蓄えられもせず、その場に残る所では
+    止まり所で死んでいる (どの経路でも読む前に書かれる、tools/sh_dispatch.dead_at)。"""
     used, cache = set(), {}
     for pc, r, t, mem, n in set(o[:4] + (0,) for o in outcomes):
         for i, v in enumerate(r):
@@ -82,7 +82,7 @@ def free_regs(img, outcomes, key):
 
 
 def branch_targets(img, lo, hi):
-    """Targets of the PC-relative branches in [lo, hi)."""
+    """[lo, hi) の中の PC 相対の分岐の跳び先。"""
     t = set()
     for pc in range(lo, hi, 2):
         w = int.from_bytes(img[pc - BASE:pc - BASE + 2], 'big')
@@ -121,10 +121,10 @@ class Asm:
 
 
 def stub(org, outcome, ra, rb):
-    """Code that turns the cut-point state into the outcome's state at its stop pc."""
+    """切り所の状態を、止まり所の pc での結果の状態に変えるコード。"""
     pc, r, t, mem, n = outcome
     a = Asm(org)
-    # stack-frame stores first (they read cut-point registers), ints through ra
+    # 先にスタックの枠への書き (切り所のレジスターを読む)、整数は ra を通す
     for off, (size, v) in mem:
         if isinstance(v, int):
             if -128 <= v < 128:
@@ -140,9 +140,9 @@ def stub(org, outcome, ra, rb):
         else:
             assert off == 0 or src == 0, 'word store needs r0'
             a.w.append(0x2f01 | (src << 4) if off == 0 else 0x81f0 | (off // 2))
-    # register copies (from cut-point values), then constants
+    # レジスターの写し (切り所の値から)、その後に定数
     copies = [(i, int(v[1:])) for i, v in enumerate(r) if isinstance(v, str) and v != 'R%d' % i]
-    # order: a copy that reads register s goes before the copy that overwrites s
+    # 順: レジスター s を読む写しは、s を上書きする写しより前に置く
     pending = list(copies)
     while pending:
         ready = [c for c in pending if not any(c[0] == p[1] for p in pending if p is not c)]
@@ -150,8 +150,8 @@ def stub(org, outcome, ra, rb):
         i, s = ready[0]
         pending.remove(ready[0])
         a.w.append(0x6003 | (i << 8) | (s << 4))
-    # the jump register: its final value must be settable in the jump's delay slot (an 8-bit constant, a copy
-    # of a register the stub leaves alone, or nothing if its final value is unused)
+    # 跳びのレジスター: 最後の値を跳びの遅延スロットで置けなければならない (8 ビットの定数、つなぎが触らない
+    # レジスターの写し、または最後の値が使われないなら何もしない)
     untouched = {k for k, v in enumerate(r) if v == 'R%d' % k and k not in (ra, rb)}
 
     def delay_for(k):
@@ -159,7 +159,7 @@ def stub(org, outcome, ra, rb):
         if isinstance(v, int):
             return 0xe000 | (k << 8) | (v & 0xff) if -128 <= v < 128 else None
         if v == 'R%d' % k:
-            return 0x0009 if k in (ra, rb) else None  # free (dead there): anything goes
+            return 0x0009 if k in (ra, rb) else None  # 空いている (そこで死んでいる): 何でもよい
         src = int(v[1:])
         return 0x6003 | (k << 8) | (src << 4) if src in untouched else None
     cands = [k for k in [rb, ra] + list(range(1, 14)) if delay_for(k) is not None]
@@ -191,12 +191,12 @@ def build(img=None):
         kinds = sorted(set(o[:4] for o in outs), key=repr)
         assert len(kinds) < 256
         index = {k: i for i, k in enumerate(kinds)}
-        # the hook overwrites [cut, cut + 6) and a 4-aligned literal: nothing may branch there or stop there
+        # 鉤 (hook) は [cut, cut + 6) と 4 バイト境界のリテラルを上書きする: そこへ分岐するものも、そこで止まるものもあってはならない
         span_end = ((cut + 6 + 3) & ~3) + 4
         bad = {x for x in branch_targets(img, f0, f1) if cut < x < span_end}
         stops_in = {o[0] for o in outs if cut <= o[0] < span_end}
         assert not bad and not stops_in, (hex(cut), bad, stops_in)
-        # layout: index table (NKEYS bytes), stub address table, stubs, dispatcher
+        # 並び: 番号の表 (NKEYS バイト)、つなぎの番地の表、つなぎ、振り分け
         idx_at = at
         tab_at = idx_at + NKEYS
         stub_at = tab_at + 4 * len(kinds)
@@ -221,7 +221,7 @@ def build(img=None):
                 0x6002 | (rb << 8) | (rb << 4),                    # mov.l @rb,rb
                 0x402b | (rb << 8), 0x0009]                        # jmp @rb ; nop
         dcode = d.finish()
-        # hook at the cut
+        # 切り所の鉤
         h = Asm(cut)
         h.lit32(ra, disp_at)
         h.w += [0x402b | (ra << 8), 0x0009]
@@ -233,9 +233,9 @@ def build(img=None):
         patches.append((cut, hcode))
         at = (disp_at + len(dcode) + 15) & ~15
         steps = [o[4] for o in outs[:1024]]
-        report.append(f'{cut:x}: key r{key}, free r{ra} r{rb}, {len(kinds)} outcomes, chain steps (IDs 0-1023) '
-                      f'mean {sum(steps) / len(steps):.0f} max {max(steps)}; stubs {len(stubs)}, '
-                      f'flash {idx_at:x}-{at:x}')
+        report.append(f'{cut:x}: 鍵 r{key}、空き r{ra} r{rb}、結果 {len(kinds)} 種、連なりの歩数 (ID 0-1023) '
+                      f'平均 {sum(steps) / len(steps):.0f} 最大 {max(steps)}、つなぎ {len(stubs)}、'
+                      f'フラッシュ {idx_at:x}-{at:x}')
     return patches, report
 
 

@@ -1,8 +1,8 @@
-"""Machine-specific locations for the tools, in one place.
+"""道具が使う、機械ごとに違う置き場を 1 か所にまとめる。
 
-Each is taken from the environment (SC8850_<NAME>), else from local/paths.json
-({"roms": "...", "emu_cli": "..."}), else the macOS default below. On Linux, put a
-local/paths.json next to the data (e.g. {"roms": "/root/SC8850_Analysis/local/roms"}).
+どれも環境変数 (SC8850_<NAME>) から取り、なければ local/paths.json
+({"roms": "...", "emu_cli": "..."}) から、それもなければ下の macOS の既定を使う。Linux では
+データの横に local/paths.json を置く (例 {"roms": "/root/SC8850_Analysis/local/roms"})。
 """
 import json
 import os

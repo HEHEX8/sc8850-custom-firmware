@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Builds a custom SC-8850 program image: the DC fix (tools/custom/sc8850_dcfix_patch.py image --no-routine: the XP0 / XP1
-DC cuts; the EFX program fixes only with --lsp, as in Builds 0004 / 0005, which broke Lo-Fi 1 on the hardware) plus every SH modification of tools/custom/sc8850_mods.py, with the updater checksum fixed, and the MIDI
-updater for it.
+"""SC-8850 の改造版のプログラムの像を作る。DC の修正 (tools/custom/sc8850_dcfix_patch.py image --no-routine: XP0 / XP1 の
+DC カット。EFX のプログラムの修正は --lsp のときだけ。Build 0004 / 0005 ではこれで実機の Lo-Fi 1 が壊れた) に tools/custom/sc8850_mods.py の SH の改造をすべて足し、アップデーターのチェックサムを直し、
+それを書く MIDI のアップデーターも作る。
 
-    local/venv/bin/python tools/custom/sc8850_build_custom.py OUT_DIR --build 6 [--no-mods]   (the image carries the time it was built; --when only to reproduce an old image)
+    local/venv/bin/python tools/custom/sc8850_build_custom.py OUT_DIR --build 6 [--no-mods]   (像は作った時刻を持つ。--when は古い像を作り直すときだけ)
         [--splash IMAGE.png|.pbm [--splash-invert]] [--splash-ms 1000]
 
 --generic: 汎用版 (Build 系列とは別の G 系列)。専用の SysEx を送らないと働かない実装 (8850SEQ のメーター出力、解析用の診断コマンド、
@@ -14,8 +14,8 @@ USB の書き換えは入れる)、起動画面は改造 ROM であることの�
 ROM の吸い出しの命令 30 10 (tools/custom/sc8850_romdump.py) は Build 系列・G 系列の両方にいつも入る (2026-10-19 から)。
 開発版はすべて Build 系列に載せる (経緯のアーカイブ)。以前の R 系列 (R0001〜R0003、113D) は local/builds/romdump/ に残すだけ。
 
-OUT_DIR gets R01678145_custom_bNNNN.bin, updater/ (erase.mid, p0000-p0015.mid) and updater_skipff/ (the same without the
-all-FF messages, about 8 minutes instead of 10).
+OUT_DIR には R01678145_custom_bNNNN.bin、updater/ (erase.mid、p0000-p0015.mid)、updater_skipff/ (同じものから
+全部 FF のメッセージを抜いたもの。10 分でなく約 8 分) ができる。
 """
 import argparse
 import datetime
@@ -69,19 +69,19 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('out')
     ap.add_argument('--build', type=int, required=True)
-    ap.add_argument('--when', help='only to reproduce an existing image bit for bit; leave it out so the VERSION screen shows the real build time')
+    ap.add_argument('--when', help='既にある像をビットまで同じに作り直すときだけ。普段は付けず、VERSION の画面に本当に作った時刻を出す')
     ap.add_argument('--no-mods', action='store_true')
-    ap.add_argument('--splash', help='start-up image (default: the text placeholder)')
+    ap.add_argument('--splash', help='起動画面の絵 (既定: 文字の仮の画面)')
     ap.add_argument('--splash-invert', action='store_true')
     ap.add_argument('--splash-ms', type=int, default=SP.SHOW_MS)
-    ap.add_argument('--diag', action='store_true', help='boot-time stamps on the play screen (tools/custom/sc8850_bootdiag.py)')
-    ap.add_argument('--lsp', action='store_true', help='also the EFX (LSP) program DC fixes (Build 0004/0005; broke Lo-Fi 1 on the hardware)')
+    ap.add_argument('--diag', action='store_true', help='起動にかかった時刻を演奏画面に出す (tools/custom/sc8850_bootdiag.py)')
+    ap.add_argument('--lsp', action='store_true', help='EFX (LSP) のプログラムの DC の修正も入れる (Build 0004/0005。実機の Lo-Fi 1 を壊した)')
     ap.add_argument('--generic', action='store_true', help='汎用版 (G 系列): 専用ソフト向けの実装を抜く、版表示 113A')
     ap.add_argument('--no-romdump', action='store_true', help='吸い出しの命令 30 10 を入れない (既定は入れる)')
     a = ap.parse_args()
     assert not (a.generic and a.diag), '--diag は汎用版には入れない'   # 起動画面は 2026-12-16 から汎用版にも (--splash local/firmware/splash/splash_generic.pbm)
     a.when = a.when or datetime.datetime.now().replace(microsecond=0).isoformat()
-    print('build time', a.when.replace('T', ' '))
+    print('作った時刻', a.when.replace('T', ' '))
     if a.generic and not a.splash:            # 汎用版の起動画面の既定: 改造 ROM であること・作った人・Claude 入り (local/firmware/splash/make_generic_splash.swift)
         a.splash = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'local', 'firmware', 'splash', 'splash_generic.pbm')
     sp = SP.load(a.splash, a.splash_invert) if a.splash else None

@@ -1,52 +1,52 @@
 #!/usr/bin/env python3
-"""Program-flash update over USB (custom firmware): only the 64 KiB blocks that change are erased and written, from data
-staged in DRAM through display SysEx messages, instead of the boot ROM's DIN updater (about 10 minutes for the whole 1 MiB
-at 31250 baud, tools/custom/sc8850_make_updater.py). The boot ROM's updater ([F2][EDIT][EXIT][MUTE] at power-on) stays the
-way back if anything goes wrong: it is in the SH7016's internal ROM and does not depend on the flash.
+"""USB 越しのプログラム・フラッシュの更新 (改造ファーム): 表示の SysEx で DRAM に置いたデータから、変わる 64 KiB のブロック
+だけを消して書く。ブート ROM の DIN のアップデーター (31250 ボーで 1 MiB 全体に約 10 分、tools/custom/sc8850_make_updater.py)
+の代わり。ブート ROM のアップデーター (電源投入時に [F2][EDIT][EXIT][MUTE]) は、何かあったときの戻り道として
+残る: SH7016 の内蔵 ROM にあり、フラッシュに依らない。
 
-Messages: Roland DT1 to model 0x45 (display, as tools/custom/sc8850_bitmapfx.py), address 30 cc 00, any device ID.
-The bitmapfx stub hands address 30 xx xx to ENTRY (r4 = the message, from F0). Data bytes are 7-bit; "n septets" is a
-number sent high septet first; payloads are packed as the boot ROM's updater packs them (a byte with bit 7 of the next
-seven, bit k for byte k, then the seven bytes' low 7 bits).
-  30 00 00 [dev]             BEGIN: forget what was staged. dev 1 = データ ROM (R01561945、2 MiB、バス 0xd00000、32 ブロック) に書く
+メッセージ: モデル 0x45 (表示、tools/custom/sc8850_bitmapfx.py と同じ) への Roland DT1、番地 30 cc 00、装置 ID は何でもよい。
+bitmapfx のつなぎ (stub) が番地 30 xx xx を ENTRY へ渡す (r4 = F0 からのメッセージ)。データ・バイトは 7 ビット。「n セプテット」は
+上位のセプテットから送る数。ペイロードはブート ROM のアップデーターと同じく詰める (次の 7 バイトのビット 7 を
+1 バイトに、バイト k はビット k、その後に 7 バイトの下位 7 ビット)。
+  30 00 00 [dev]             BEGIN: 置いたものを忘れる。dev 1 = データ ROM (R01561945、2 MiB、バス 0xd00000、32 ブロック) に書く
                              (2026-10-21、第 108 回)。無い / 0 ならプログラム ROM。STORE の番地と COMMIT はこの先を使う。
                              データ ROM の WP# は PE8 (プログラム ROM は PE9)。PE8 を上げずに書くと、命令は通っても中身は変わらない (実機)
-  30 01 00 off(3) payload    STORE: payload bytes for flash offset off (0-0xFFFFF, even, an even count, not across a
-                             64 KiB block); staged as a record (offset, count, bytes) in DRAM STAGE..STAGE_END. No reply.
-  30 02 00                   STATUS: reply 30 7F 02 version error count(3) sum(5) used(3)
-  30 03 00 blk               HASH: reply 30 7F 03 blk + 16 x hash(5), one per 4 KiB page of block blk (0-15 プログラム ROM、
-                             32-63 データ ROM のブロック 0-31): s1 = sum of the
-                             page's 2048 big-endian words, s2 = sum of s1 after each word, hash = (s2 << 16 | s1 & 0xFFFF)
+  30 01 00 off(3) payload    STORE: フラッシュのずれ off (0-0xFFFFF、偶数、数も偶数、64 KiB のブロックを
+                             またがない) へのペイロードのバイト。DRAM の STAGE..STAGE_END にレコード (ずれ, 数, バイト) として置く。返事なし。
+  30 02 00                   STATUS: 返事 30 7F 02 version error count(3) sum(5) used(3)
+  30 03 00 blk               HASH: 返事 30 7F 03 blk + 16 x hash(5)、ブロック blk の 4 KiB のページごとに 1 つ (0-15 プログラム ROM、
+                             32-63 データ ROM のブロック 0-31): s1 = ページの
+                             2048 個のビッグ・エンディアンの語の和、s2 = 語ごとの後の s1 の和、hash = (s2 << 16 | s1 & 0xFFFF)
                              mod 2^32 (sc8850_usbflash_send.page_hash)
-  30 0C 00 [x]                LSPDUMP: the LSP host space 0x000-0x1ff read through its host port into DRAM 0x1064000 (longs), or with a
-                             payload byte host address 0 read 512 times (one read waits for the ready bit, about a sample); reply
-                             30 7F 0C. Read back with PEEK (tools/firmware/sc8850_lspdump.py). Round 85.
-  30 0D 00 (addr(2) word(4))... LSPWRITE: LSP host words written as the stock firmware writes them (address 0x3fff: the
-                             word goes to the config register 0x5c0006 instead, e.g. 0x1021 stop, 0x0001 / 0x1001 run); reply 30 7F 0D.
-  30 0E 00 / 30 0F 00        METER / COUNTS: handed to tools/custom/sc8850_meterout.py (part levels, input stall counts). Round 93.
-  30 11 00 [v]               MAPSET: handed to tools/custom/sc8850_mapcap.py (ALL の INST MAP を v = 1〜4 に、返事 30 7F 11 m)。第 117 回
-  30 04 00 count(3) sum(5)   COMMIT: when count and sum (32-bit sum of every record's offset and bytes) match what was
-                             staged and no error was seen, write the flash and reboot; otherwise reply STATUS (error 0x10)
-Errors (the first one stays until BEGIN): 1 STORE too short, 2 odd / out-of-range offset or count, or across a block,
-3 staging area full, 0x10 COMMIT mismatch. Replies go out as DT1 F0 41 10 45 12 30 7F cc ... sum F7 through the MIDI parser
-0x258b50 and the output queue 2 (as the #29 fix in tools/custom/sc8850_bugfix2.py): on the hardware at USB Part A.
+  30 0C 00 [x]                LSPDUMP: LSP のホストの空間 0x000-0x1ff をホストの口から DRAM 0x1064000 へ読む (long)。ペイロードの
+                             バイトがあれば、ホストの番地 0 を 512 回読む (1 回の読みは準備のビットを待つ、約 1 標本)。返事
+                             30 7F 0C。PEEK で読み戻す (tools/firmware/sc8850_lspdump.py)。第 85 回。
+  30 0D 00 (addr(2) word(4))... LSPWRITE: LSP のホストの語を、純正のファームと同じやり方で書く (番地 0x3fff: その
+                             語は代わりに設定のレジスター 0x5c0006 へ行く。例えば 0x1021 止め、0x0001 / 0x1001 動かす)。返事 30 7F 0D。
+  30 0E 00 / 30 0F 00        METER / COUNTS: tools/custom/sc8850_meterout.py へ渡す (パートのレベル、入力の止まりの数)。第 93 回。
+  30 11 00 [v]               MAPSET: tools/custom/sc8850_mapcap.py へ渡す (ALL の INST MAP を v = 1〜4 に、返事 30 7F 11 m)。第 117 回
+  30 04 00 count(3) sum(5)   COMMIT: 数と和 (全レコードのずれとバイトの 32 ビットの和) が置いたものと
+                             合い、エラーがなければフラッシュを書いて再起動する。そうでなければ STATUS を返す (エラー 0x10)
+エラー (最初のものが BEGIN まで残る): 1 STORE が短すぎる、2 ずれか数が奇数 / 範囲外、またはブロックをまたぐ、
+3 置き場が満杯、0x10 COMMIT の不一致。返事は DT1 F0 41 10 45 12 30 7F cc ... sum F7 として MIDI の構文解析
+0x258b50 と出力のキュー 2 を通って出る (tools/custom/sc8850_bugfix2.py の #29 の直しと同じ): 実機では USB の Part A に。
 
-COMMIT, with interrupts masked and the DMAC stopped: the writer (RAM_SRC) is copied to DRAM RAMCODE and run from there
-(the flash cannot be read while it erases or programs). For each block with a record: copy the block to BUF, apply the
-records, and if it differs from the flash: clear the lock bits and erase the block (each with the flash WP# pin, port E
-bit 9, raised as the boot ROM does at 0x1df8), program every word that is not FFFF (0x40, word, status poll, 0xFF), read
-back; up to 3 tries. Then the lock bits of all 16 blocks are set again (the boot ROM's 0x1d4c) and (2026-10-18 から) the
-writer shows "* Update complete! *" / "Turn the power off and on again." with the boot ROM's own LCD routines and stops: a
-watchdog reset only sends the USB sub-MCU to its loader through INT0 (no real reset), after which USB fails 3-4 times in 10
-(local/builds/build75/README.md). Before that the watchdog reset the chip (TCSR watchdog mode, RSTCSR RSTE). The command sequences are those of the boot ROM (0x1e2e erase, 0x1f08 lock clear,
-0x1e9c lock set, 0x1f66 word program); CCR = 0 (no cache) and PE9 is an output in the running firmware (emulator).
+COMMIT は、割り込みを止め DMAC を止めて行う: 書き込み係 (RAM_SRC) を DRAM の RAMCODE へ写し、そこから動かす
+(消し・書きの間はフラッシュを読めない)。レコードのあるブロックごとに: ブロックを BUF へ写し、レコードを当て、
+フラッシュと違えば鍵のビットを消してブロックを消し (どちらもフラッシュの WP# の足、ポート E
+ビット 9 を、ブート ROM が 0x1df8 でするように上げて)、FFFF でない語をすべて書き (0x40、語、状態の見張り、0xFF)、読み
+戻す。最大 3 回試す。その後 16 ブロック全ての鍵のビットを置き直し (ブート ROM の 0x1d4c)、(2026-10-18 から)
+書き込み係はブート ROM 自身の液晶の手順で "* Update complete! *" / "Turn the power off and on again." を出して止まる:
+ウォッチドッグのリセットは INT0 で USB サブ MCU をローダーへ送るだけで (本当のリセットではない)、その後は USB が 10 回に 3-4 回失敗する
+(local/builds/build75/README.md)。それより前は、ウォッチドッグでチップをリセットしていた (TCSR のウォッチドッグのモード、RSTCSR RSTE)。命令の手順はブート ROM のもの (0x1e2e 消し、0x1f08 鍵の解除、
+0x1e9c 鍵かけ、0x1f66 語の書き)。動いているファームでは CCR = 0 (キャッシュなし) で、PE9 は出力 (エミュ)。
 
-DRAM (free in the stock firmware and every module: above 0x1063a6c, below the bitmap cache 0x1078000; RAMCODE above it):
-VARS 0x1063e00 (magic, count, write pointer, sum, error, +20 書き込む先 0 / 1, +24 その WP# のビット), REPLY 0x1063e40, the parser's items 0x1063f00, the writer's stack below 0x1063c00, STAGE
-0x1064000-0x1078000 (80 KiB of records), RAMCODE 0x1079000, BUF 0x1020000 (64 KiB, only during COMMIT: nothing runs then).
+DRAM (純正のファームとどのモジュールでも空き: 0x1063a6c より上、ビットマップのキャッシュ 0x1078000 より下。RAMCODE はその上):
+VARS 0x1063e00 (印、数、書きのポインター、和、エラー、+20 書き込む先 0 / 1、+24 その WP# のビット)、REPLY 0x1063e40、構文解析の項 0x1063f00、書き込み係のスタックは 0x1063c00 より下、STAGE
+0x1064000-0x1078000 (レコードの 80 KiB)、RAMCODE 0x1079000、BUF 0x1020000 (64 KiB、COMMIT の間だけ: そのときは何も動かない)。
 
-    local/venv/bin/python tools/custom/sc8850_usbflash.py      (prints the progpatch lines)
-The host side is tools/firmware/sc8850_usbflash_send.py.
+    local/venv/bin/python tools/custom/sc8850_usbflash.py      (progpatch の行を出す)
+ホストの側は tools/firmware/sc8850_usbflash_send.py。
 """
 import os
 import re
@@ -59,13 +59,13 @@ import paths  # noqa: E402
 import sh2asm as SA  # noqa: E402
 
 BASE = 0x200000
-ORG = 0x2dc000                  # free program flash (0x2da300-0x2dffff is 0xff in the stock image and every module)
-ENTRY = ORG                     # the bitmapfx stub jumps here for address 30 xx xx
+ORG = 0x2dc000                  # 空きのプログラム・フラッシュ (0x2da300-0x2dffff は純正の像とどのモジュールでも 0xff)
+ENTRY = ORG                     # bitmapfx のつなぎが番地 30 xx xx でここへ跳ぶ
 LIMIT = 0x2df000
 VERSION = 1
 MAGIC = 0x464c5348              # 'FLSH'
 VARS, REPLY, ITEMS, RSTACK = 0x1063e00, 0x1063e40, 0x1063f00, 0x1063c00
-METER_CMD = 0x2d7400            # tools/custom/sc8850_meterout.py CMD (commands 14 METER, 15 COUNTS)
+METER_CMD = 0x2d7400            # tools/custom/sc8850_meterout.py の CMD (命令 14 METER、15 COUNTS)
 DUMP_CMD = 0x2d2600             # tools/custom/sc8850_romdump.py DUMP (command 16、ROM 吸い出し版だけ)
 MAPCAP_CMD = 0x2dbd00           # tools/custom/sc8850_mapcap.py mapcmd (command 17、ALL の INST MAP を外から、第 117 回)
 STAGE, STAGE_END = 0x1064000, 0x1078000
@@ -91,12 +91,12 @@ entry:      sts.l   pr,@-r15
             mov.l   r14,@-r15
             mov.l   #VARS,r8
             mov     r4,r10
-            add     #8,r10              ; data
+            add     #8,r10              ; データ
             mov     r10,r11
 scan:       mov.b   @r11+,r0
             cmp/pz  r0
             bt      scan
-            add     #-2,r11             ; end = the checksum byte
+            add     #-2,r11             ; 終わり = チェックサムのバイト
             mov.b   @(6,r4),r0
             cmp/eq  #0,r0
             bt      c_begin
@@ -183,7 +183,7 @@ bg_dev:     mov.l   r1,@(20,r8)
             bra     c_status
             nop
 
-; ---- STORE: r9 offset, r12 record, r13 write pointer, r14 byte sum, r7 limit
+; ---- STORE: r9 ずれ、r12 レコード、r13 書きのポインター、r14 バイトの和、r7 限り
 c_store:    mov.l   @r8,r0
             mov.l   #MAGIC,r1
             cmp/eq  r1,r0
@@ -193,7 +193,7 @@ c_store:    mov.l   @r8,r0
             bf      out_j1
             mov     r11,r0
             sub     r10,r0
-            mov     #5,r1               ; 3 offset septets + a header byte + a data byte
+            mov     #5,r1               ; ずれのセプテット 3 個 + 頭のバイト + データのバイト
             cmp/ge  r1,r0
             bt      st_ok
             bra     st_err
@@ -216,7 +216,7 @@ st_ok:      mov.b   @r10+,r9
             mov.l   #STAGE_END,r7
 dgrp:       cmp/hs  r11,r10
             bt      ddone
-            mov.b   @r10+,r5            ; bit 7 of the next seven
+            mov.b   @r10+,r5            ; 次の 7 個のビット 7
             mov     #7,r6
 dbyte:      cmp/hs  r11,r10
             bt      ddone
@@ -238,7 +238,7 @@ st_full:    bra     st_err
             mov     #3,r1
 ddone:      mov     r13,r3
             sub     r12,r3
-            add     #-8,r3              ; r3 = count
+            add     #-8,r3              ; r3 = 数
             mov     #2,r1
             cmp/pl  r3
             bf      st_err
@@ -246,7 +246,7 @@ ddone:      mov     r13,r3
             or      r9,r0
             tst     #1,r0
             bf      st_err
-            extu.w  r9,r0               ; within one block
+            extu.w  r9,r0               ; 1 つのブロックの内
             add     r3,r0
             mov.l   #0x10000,r2
             cmp/hi  r2,r0
@@ -273,7 +273,7 @@ st_lim:     cmp/hs  r2,r9
             mov.l   r0,@(12,r8)
             bra     out
             nop
-st_err:     mov.l   @(16,r8),r0         ; r1 = error, the first one stays
+st_err:     mov.l   @(16,r8),r0         ; r1 = エラー、最初のものが残る
             tst     r0,r0
             bf      st_e1
             mov.l   r1,@(16,r8)
@@ -379,10 +379,10 @@ cm_st:      bra     c_status
             nop
 cm_go:      stc     sr,r0
             or      #0xf0,r0
-            ldc     r0,sr               ; interrupts masked for good: the writer ends in a reset
+            ldc     r0,sr               ; 割り込みは止めたまま: 書き込み係はリセットで終わる
             mov.l   #DMAOR,r1
             mov     #0,r0
-            mov.w   r0,@r1              ; DMAC off (the LCD transfers)
+            mov.w   r0,@r1              ; DMAC を切る (液晶の転送)
             mov.l   #RAMIMG,r1
             mov.l   #RAMCODE,r2
             mov.l   #RAMLONGS,r3
@@ -396,7 +396,7 @@ cm_cp:      mov.l   @r1+,r0
             nop
             .pool
 
-; ---- r5 = command: the reply's header in REPLY, r13 = where the payload goes
+; ---- r5 = 命令: 返事の頭を REPLY に、r13 = ペイロードを置く所
 rbeg:       mov.l   #REPLY,r13
             mov     #-16,r0
             mov.b   r0,@r13
@@ -417,7 +417,7 @@ rbeg:       mov.l   #REPLY,r13
             rts
             add     #8,r13
 
-; ---- r0 = value, r1 = septets: written at r13 (high first), r13 advanced; uses r0-r3
+; ---- r0 = 値、r1 = セプテットの数: r13 に書き (上位から)、r13 を進める。r0-r3 を使う
 put7:       add     r1,r13
             mov     r13,r3
 p7l:        mov     r0,r2
@@ -434,7 +434,7 @@ p7l:        mov     r0,r2
             rts
             nop
 
-; ---- r1 = septets read from r10 (advanced) -> r0; uses r1, r2
+; ---- r1 = r10 から読むセプテットの数 (進める) -> r0。r1、r2 を使う
 get7:       mov     #0,r0
 g7l:        shll8   r0
             shlr    r0
@@ -445,7 +445,7 @@ g7l:        shll8   r0
             rts
             nop
 
-; ---- r13 = the payload's end: checksum, F7, parse, post to the output queue
+; ---- r13 = ペイロードの終わり: チェックサム、F7、構文解析、出力のキューへ投函
 send:       mov.l   #REPLY,r1
             mov     r1,r2
             add     #5,r2
@@ -493,16 +493,16 @@ out:        mov.l   @r15+,r14
             mov.l   @r15+,r8
             lds.l   @r15+,pr
             rts
-            mov     #18,r0              ; no stock handler
+            mov     #18,r0              ; 純正の係なし
             .pool
 '''
 
-# BENCH (30 05 00 id N(3)): times test `id` & 63 (BENCH_TESTS) over N iterations with interrupts masked (unless flag 4) and (unless id bit 6)
-# the DMAC paused, in CPU states from MTU ch2 at phi/1 cascaded into ch1 (both unused by the firmware); reply
-# 30 7F 05 id states(5) N(3). The loops are position independent: the DRAM ones run a copy of the same bytes. Entered
-# from the handler with its registers saved (r10 = data, r11 = data end); leaves through the handler's `send`.
+# BENCH (30 05 00 id N(3)): テスト `id` & 63 (BENCH_TESTS) を N 回、割り込みを止めて (旗 4 でなければ)、(id のビット 6 でなければ)
+# DMAC を止めて時間を測る。CPU のステートは、MTU ch2 を phi/1 で ch1 へ縦続したもので数える (どちらもファームは使わない)。返事
+# 30 7F 05 id states(5) N(3)。ループは位置に依らない: DRAM のものは同じバイトの写しを動かす。係から
+# レジスターを保存した状態で入る (r10 = データ、r11 = データの終わり)。係の `send` から出る。
 BENCH_ORG, BENCH_TAB, BENCH_LOOPS, BRAM = 0x2dd000, 0x2dd400, 0x2dd800, 0x107e000
-IRAM_T, IRAM_SAVE = 0xfffffb80, 0x107e100        # on-chip RAM borrowed (saved and restored) for the flag-2 tests
+IRAM_T, IRAM_SAVE = 0xfffffb80, 0x107e100        # 旗 2 のテストのために借りるチップの中の RAM (保存して戻す)
 TSTR, TCR1, TCR2, TCNT1, TCNT2 = 0xffff8240, 0xffff8280, 0xffff82a0, 0xffff8286, 0xffff82a6
 BENCH_SRC = '''
 bench:      mov     r11,r0
@@ -519,7 +519,7 @@ b_ok:       mov.b   @r10+,r9            ; id
             mov     r0,r11              ; N
             mov     r9,r0
             and     #63,r0
-            mov     #BENCH_COUNT,r1     ; an id past the table (a newer host tool) does nothing
+            mov     #BENCH_COUNT,r1     ; 表を超えた id (新しいホストの道具) は何もしない
             cmp/hs  r1,r0
             bf      b_known
             mov.l   #H_OUT,r0
@@ -532,22 +532,22 @@ b_known:    mov     r0,r1
             add     r2,r1               ; id x 12
             mov.l   #BENCH_TAB,r0
             add     r0,r1
-            mov.l   @r1,r12             ; the loop
-            mov.l   @(4,r1),r14         ; its r1
-            mov.l   @(8,r1),r0          ; 1: run from DRAM, 2: from on-chip RAM, 4: interrupts left on
-            mov     r0,r13              ; (the loops keep r13; copy64 uses r2 / r5)
+            mov.l   @r1,r12             ; ループ
+            mov.l   @(4,r1),r14         ; その r1
+            mov.l   @(8,r1),r0          ; 1: DRAM から動かす、2: チップの中の RAM から、4: 割り込みを止めない
+            mov     r0,r13              ; (ループは r13 を保つ。copy64 は r2 / r5 を使う)
             stc     sr,r8
             tst     #4,r0
             bf      b_irq
             mov     r8,r0
             or      #0xf0,r0
-            ldc     r0,sr               ; masked from here: the on-chip RAM can be borrowed
+            ldc     r0,sr               ; ここから止める: チップの中の RAM を借りられる
 b_irq:      mov     r13,r0
             tst     #3,r0
             bt      b_flash
             tst     #2,r0
             bt      b_dram
-            mov.l   #IRAM_T,r1          ; save the on-chip RAM it takes
+            mov.l   #IRAM_T,r1          ; 使うチップの中の RAM を保存する
             mov.l   #IRAM_SAVE,r2
             mov     #16,r3
 b_sv:       mov.l   @r1+,r0
@@ -561,7 +561,7 @@ b_sv:       mov.l   @r1+,r0
 b_dram:     mov.l   #BRAM,r2
 b_copy:     mov     r12,r1
             mov     r2,r12
-            mov     #16,r3              ; 64 bytes
+            mov     #16,r3              ; 64 バイト
 b_cp:       mov.l   @r1+,r0
             mov.l   r0,@r2
             add     #4,r2
@@ -581,10 +581,10 @@ b_dma:      mov.l   #TSTR,r6
             and     #0xf9,r0
             mov.b   r0,@r6
             mov.l   #TCR1,r1
-            mov     #7,r0               ; ch1 counts ch2's overflows
+            mov     #7,r0               ; ch1 は ch2 のあふれを数える
             mov.b   r0,@r1
             mov.l   #TCR2,r1
-            mov     #0,r0               ; ch2 at phi/1, free running
+            mov     #0,r0               ; ch2 は phi/1、止めずに回す
             mov.b   r0,@r1
             mov.l   #TCNT1,r1
             mov.w   r0,@r1
@@ -593,28 +593,28 @@ b_dma:      mov.l   #TSTR,r6
             mov     r14,r1
             mov     r11,r3
             mov     r13,r4
-            shlr8   r4                  ; the test's parameter (flags >> 8)
+            shlr8   r4                  ; テストの引数 (旗 >> 8)
             mov.b   @r6,r0
             or      #6,r0
-            mov.b   r0,@r6              ; start
+            mov.b   r0,@r6              ; 始め
             jsr     @r12
             nop
             mov.b   @r6,r0
             and     #0xf9,r0
-            mov.b   r0,@r6              ; stop
+            mov.b   r0,@r6              ; 止め
             mov.l   #TCNT1,r1
             mov.w   @r1,r14
             shll16  r14
             mov.l   #TCNT2,r1
             mov.w   @r1,r0
             extu.w  r0,r0
-            or      r0,r14              ; states
+            or      r0,r14              ; ステート
             mov.l   #DMAOR,r1
             mov.w   r7,@r1
             mov     r13,r0
             tst     #2,r0
             bt      b_nores
-            mov.l   #IRAM_SAVE,r1       ; give the on-chip RAM back
+            mov.l   #IRAM_SAVE,r1       ; チップの中の RAM を返す
             mov.l   #IRAM_T,r2
             mov     #16,r3
 b_rs:       mov.l   @r1+,r0
@@ -642,7 +642,7 @@ b_nores:    ldc     r8,sr
             nop
 '''
 
-# The timed loops (r1 = the address, r3 = N; each <= 64 bytes, position independent, using r0 r1 r3 only).
+# 時間を測るループ (r1 = 番地、r3 = N。どれも 64 バイト以下、位置に依らない、r0 r1 r3 だけを使う)。
 BENCH_LOOPS_SRC = {
     'empty': 'l: dt r3\n bf l\n rts\n nop',
     'nop8': 'l: ' + ' nop\n' * 8 + ' dt r3\n bf l\n rts\n nop',
@@ -654,28 +654,28 @@ BENCH_LOOPS_SRC = {
     'stb8': 'l: ' + ' mov.b r0,@r1\n' * 8 + ' dt r3\n bf l\n rts\n nop',
     'stw8': 'l: ' + ' mov.w r0,@r1\n' * 8 + ' dt r3\n bf l\n rts\n nop',
     'mull8': 'l: ' + ' mul.l r0,r0\n' * 8 + ' dt r3\n bf l\n rts\n nop',
-    # the internal ROM's long copy 0x780 (r0 = bytes <= 64, r1 = to, r2 = from): 64 bytes from r1 + 64 to r1
+    # 内蔵 ROM の long の写し 0x780 (r0 = バイト数 <= 64、r1 = 先、r2 = 元): r1 + 64 から r1 へ 64 バイト
     'copy64': ' sts.l pr,@-r15\n mov #120,r5\n shll2 r5\n shll2 r5\n mov r1,r2\n add #64,r2\n'
               'l: jsr @r5\n mov #64,r0\n dt r3\n bf l\n lds.l @r15+,pr\n rts\n nop',
     'bra': 'l: dt r3\n bt e\n bra l\n nop\ne: rts\n nop',
     'bsr': ' sts.l pr,@-r15\nl: bsr f\n nop\n dt r3\n bf l\n lds.l @r15+,pr\n rts\n nop\nf: rts\n nop',
     'bfs': 'l: dt r3\n bf/s l\n nop\n rts\n nop',
-    # two DRAM rows in turn: r2 = r1 + 64 KiB (another row) / r1 + 64 bytes (the same row)
+    # DRAM の 2 つの行を交互に: r2 = r1 + 64 KiB (別の行) / r1 + 64 バイト (同じ行)
     'altfar': ' mov #1,r2\n shll16 r2\n add r1,r2\nl: ' + ' mov.l @r1,r0\n mov.l @r2,r0\n' * 4 + ' dt r3\n bf l\n rts\n nop',
     'altnear': ' mov r1,r2\n add #64,r2\nl: ' + ' mov.l @r1,r0\n mov.l @r2,r0\n' * 4 + ' dt r3\n bf l\n rts\n nop',
     'altd': ' mov r1,r2\n add r4,r2\nl: ' + ' mov.l @r1,r0\n mov.l @r2,r0\n' * 4 + ' dt r3\n bf l\n rts\n nop',
-    # the USB receive mailbox (r1 = 0x580000): wait for a byte (status bit 0), read it; N bytes, or give up after ~4M polls
+    # USB の受信の郵便受け (r1 = 0x580000): バイトを待ち (状態のビット 0)、読む。N バイト、または約 400 万回見て諦める
     'rxpoll': ' mov #64,r2\n shll16 r2\nl: mov.b @(1,r1),r0\n tst #1,r0\n bf g\n dt r2\n bf l\n rts\n nop\n'
               'g: mov.b @r1,r0\n dt r3\n bf l\n rts\n nop',
-    # USB transmit mailbox (r1 = 0x540000): N packets 0F FE 00 00 (cable 0, active sensing), the first byte through the
-    # A0 = 1 alias as the firmware's PutUsbMidi does, each byte once status bit 1 (the sub-MCU has not taken the last) clears
+    # USB の送信の郵便受け (r1 = 0x540000): N 個のパケット 0F FE 00 00 (ケーブル 0、アクティブ・センシング)。最初のバイトは
+    # ファームの PutUsbMidi と同じく A0 = 1 の別名を通す。各バイトは状態のビット 1 (サブ MCU が前のものを取っていない) が消えてから
     'txpoll': ' sts.l pr,@-r15\n mov #64,r2\n shll16 r2\n'
               'l: bsr w\n nop\n mov #15,r0\n mov.b r0,@(1,r1)\n bsr w\n nop\n mov #-2,r0\n mov.b r0,@r1\n'
               ' bsr w\n nop\n mov #0,r0\n mov.b r0,@r1\n bsr w\n nop\n mov #0,r0\n mov.b r0,@r1\n'
               ' dt r3\n bf l\n lds.l @r15+,pr\n rts\n nop\n'
               'w: mov.b @(1,r1),r0\n tst #2,r0\n bt d\n dt r2\n bf w\nd: rts\n nop',
-    # the receive mailbox's byte gaps (r1 = 0x580000, N bytes): per byte the MTU ch2 count since the last one, summed into
-    # DIAG + 12 (bytes that start a USB-MIDI packet, status bit 2) or DIAG + 20 (the others), with counts at + 16 / + 24
+    # 受信の郵便受けのバイトの間 (r1 = 0x580000、N バイト): バイトごとに前のものからの MTU ch2 の数を、
+    # DIAG + 12 (USB-MIDI のパケットを始めるバイト、状態のビット 2) か DIAG + 20 (ほか) に足し、数は + 16 / + 24 に
     'rxgap': ' mov.l r6,@-r15\n mov.l r7,@-r15\n mov.l #0xffff82a6,r4\n mov.l #0x100f00c,r2\n mov #0,r0\n'
              ' mov.l r0,@r2\n mov.l r0,@(4,r2)\n mov.l r0,@(8,r2)\n mov.l r0,@(12,r2)\n mov #64,r6\n shll16 r6\n'
              ' mov.w @r4,r5\n extu.w r5,r5\n'
@@ -720,78 +720,78 @@ BENCH_LOOPS_SRC = {
     'copyf': ' sts.l pr,@-r15\n mov #120,r5\n shll2 r5\n shll2 r5\n'
              'l: mov #32,r2\n shll16 r2\n jsr @r5\n mov #64,r0\n dt r3\n bf l\n lds.l @r15+,pr\n rts\n nop',
 }
-DRAM_T = 0x1064000             # the staging area (free outside a flash update)
-# id: (loop, address, flags: 1 from DRAM / 2 from on-chip RAM / 4 interrupts on, bits 8- = r4 for the loop; what)
+DRAM_T = 0x1064000             # 置き場 (フラッシュの更新の外では空き)
+# id: (ループ, 番地, 旗: 1 DRAM から / 2 チップの中の RAM から / 4 割り込みを止めない、ビット 8- = ループへの r4; 説明)
 BENCH_TESTS = [
-    ('empty', 0, 0, 'loop overhead, code in flash'),
-    ('empty', 0, 1, 'loop overhead, code in DRAM'),
-    ('nop8', 0, 0, '8 nop, code in flash'),
-    ('nop8', 0, 1, '8 nop, code in DRAM'),
-    ('ldl8', DRAM_T, 0, '8 DRAM long reads (one address), code in flash'),
-    ('ldl8', DRAM_T, 1, '8 DRAM long reads, code in DRAM'),
-    ('ldl8', 0x200000, 0, '8 flash long reads, code in flash'),
-    ('ldl8', 0xfffff000, 0, '8 on-chip RAM long reads, code in flash'),
-    ('ldb8', TSTR, 0, '8 on-chip peripheral byte reads (MTU TSTR)'),
-    ('stl8', DRAM_T, 0, '8 DRAM long writes (one address)'),
-    ('seql8', DRAM_T, 0, '8 DRAM long reads, sequential (N x 32 bytes, N <= 2560)'),
-    ('ldw8', DRAM_T, 0, '8 DRAM word reads'),
-    ('ldb8', 0x5c0003, 0, '8 LSP status byte reads (0x5c0003)'),
-    ('ldw8', 0xa83910, 0, '8 XP word reads (0xa83910)'),
-    ('nop8', 0, 2, '8 nop, code in on-chip RAM'),
-    ('ldl8', DRAM_T, 2, '8 DRAM long reads, code in on-chip RAM'),
-    ('copy64', DRAM_T, 0, 'internal ROM copy 0x780, 64 bytes DRAM to DRAM'),
-    ('bra', 0, 0, 'dt, bt (not taken), bra + nop slot'),
-    ('bsr', 0, 0, 'bsr + nop, rts + nop, dt, bf'),
-    ('bfs', 0, 0, 'dt, bf/s + nop slot'),
-    ('mull8', 0, 0, '8 mul.l'),
-    ('ldw8', 0x200000, 0, '8 flash word reads'),
-    ('stb8', DRAM_T, 0, '8 DRAM byte writes'),
-    ('nop8', 0, 2, '(repeat) 8 nop, code in on-chip RAM'),
-    # XP chip 2 (0xa80000), voice 63's pitch destination (0x1200 + 4 x voice): silent while the bench runs, written
-    # again by the firmware at that voice's next note-on
-    ('stl8', 0xa812fc, 0, '8 XP long writes (voice register)'),
-    ('stw8', 0xa812fe, 0, '8 XP word writes (voice register)'),
-    ('ldl8', 0xa83910, 0, '8 XP long reads (0xa83910)'),
-    ('empty', 0, 4, 'empty loop with interrupts on (time taken by interrupts and other tasks)'),
-    ('altfar', DRAM_T, 2, '8 DRAM long reads, two rows in turn, code in on-chip RAM'),
-    ('altnear', DRAM_T, 2, '8 DRAM long reads, two addresses of one row in turn, code in on-chip RAM'),
-    ('altfarw', DRAM_T, 2, '4 x (DRAM read row A, write row B), code in on-chip RAM'),
-    ('altfar', DRAM_T, 0, '8 DRAM long reads, two rows in turn, code in flash'),
-    ('ldl8', DRAM_T, 2, '(repeat 15) 8 DRAM long reads one address, code in on-chip RAM'),
-    ('altd', DRAM_T, 2 | 0x10000, '8 DRAM long reads, two addresses 0x100 apart in turn, on-chip RAM code'),
-    ('altd', DRAM_T, 2 | 0x20000, '8 DRAM long reads, two addresses 0x200 apart in turn, on-chip RAM code'),
-    ('altd', DRAM_T, 2 | 0x40000, '8 DRAM long reads, two addresses 0x400 apart in turn, on-chip RAM code'),
-    ('altd', DRAM_T, 2 | 0x80000, '8 DRAM long reads, two addresses 0x800 apart in turn, on-chip RAM code'),
-    ('altd', DRAM_T, 2 | 0x100000, '8 DRAM long reads, two addresses 0x1000 apart in turn, on-chip RAM code'),
-    ('ldl8', 0x107e400, 1, '8 DRAM long reads, code in DRAM 1 KiB above the data'),
-    ('ldl8', 0x107e040, 1, '8 DRAM long reads, code in DRAM 64 bytes above the data'),
-    ('stl8', 0xa812fc, 2, '8 XP long writes (voice register), code in on-chip RAM'),
-    ('stw8', 0xa812fe, 2, '8 XP word writes (voice register), code in on-chip RAM'),
-    ('ldl8', 0xa83910, 2, '8 XP long reads, code in on-chip RAM'),
-    ('ldw8', 0xa83910, 2, '8 XP word reads, code in on-chip RAM'),
-    ('xpmix', 0xa812fc, 2, '4 x (XP long write, 3 nop), code in on-chip RAM'),
-    ('rxpoll', 0x580000, 0, 'USB receive mailbox: one byte from the sub-MCU (host floods a SysEx; N = bytes)'),
-    ('txpoll', 0x540000, 0, 'USB transmit mailbox: one 4-byte packet to the sub-MCU (active sensing to the host; N = packets)'),
-    ('rxgap', 0x580000, 0, 'USB receive mailbox byte gaps by kind into DIAG (host floods; read with 30 06 00)'),
+    ('empty', 0, 0, 'ループの手間、コードはフラッシュ'),
+    ('empty', 0, 1, 'ループの手間、コードは DRAM'),
+    ('nop8', 0, 0, 'nop 8 個、コードはフラッシュ'),
+    ('nop8', 0, 1, 'nop 8 個、コードは DRAM'),
+    ('ldl8', DRAM_T, 0, 'DRAM の long の読み 8 回 (1 つの番地)、コードはフラッシュ'),
+    ('ldl8', DRAM_T, 1, 'DRAM の long の読み 8 回、コードは DRAM'),
+    ('ldl8', 0x200000, 0, 'フラッシュの long の読み 8 回、コードはフラッシュ'),
+    ('ldl8', 0xfffff000, 0, 'チップの中の RAM の long の読み 8 回、コードはフラッシュ'),
+    ('ldb8', TSTR, 0, 'チップの中の周辺のバイトの読み 8 回 (MTU TSTR)'),
+    ('stl8', DRAM_T, 0, 'DRAM の long の書き 8 回 (1 つの番地)'),
+    ('seql8', DRAM_T, 0, 'DRAM の long の読み 8 回、連続 (N x 32 バイト、N <= 2560)'),
+    ('ldw8', DRAM_T, 0, 'DRAM の語の読み 8 回'),
+    ('ldb8', 0x5c0003, 0, 'LSP の状態のバイトの読み 8 回 (0x5c0003)'),
+    ('ldw8', 0xa83910, 0, 'XP の語の読み 8 回 (0xa83910)'),
+    ('nop8', 0, 2, 'nop 8 個、コードはチップの中の RAM'),
+    ('ldl8', DRAM_T, 2, 'DRAM の long の読み 8 回、コードはチップの中の RAM'),
+    ('copy64', DRAM_T, 0, '内蔵 ROM の写し 0x780、DRAM から DRAM へ 64 バイト'),
+    ('bra', 0, 0, 'dt、bt (跳ばない)、bra + nop のスロット'),
+    ('bsr', 0, 0, 'bsr + nop、rts + nop、dt、bf'),
+    ('bfs', 0, 0, 'dt、bf/s + nop のスロット'),
+    ('mull8', 0, 0, 'mul.l 8 個'),
+    ('ldw8', 0x200000, 0, 'フラッシュの語の読み 8 回'),
+    ('stb8', DRAM_T, 0, 'DRAM のバイトの書き 8 回'),
+    ('nop8', 0, 2, '(繰り返し) nop 8 個、コードはチップの中の RAM'),
+    # XP チップ 2 (0xa80000)、ボイス 63 のピッチの書き先 (0x1200 + 4 x voice): ベンチの間は鳴らず、そのボイスの次の
+    # ノート・オンでファームが書き直す
+    ('stl8', 0xa812fc, 0, 'XP の long の書き 8 回 (ボイスのレジスター)'),
+    ('stw8', 0xa812fe, 0, 'XP の語の書き 8 回 (ボイスのレジスター)'),
+    ('ldl8', 0xa83910, 0, 'XP の long の読み 8 回 (0xa83910)'),
+    ('empty', 0, 4, '割り込みを止めない空のループ (割り込みとほかのタスクが取る時間)'),
+    ('altfar', DRAM_T, 2, 'DRAM の long の読み 8 回、2 つの行を交互に、コードはチップの中の RAM'),
+    ('altnear', DRAM_T, 2, 'DRAM の long の読み 8 回、1 つの行の 2 つの番地を交互に、コードはチップの中の RAM'),
+    ('altfarw', DRAM_T, 2, '4 x (DRAM の行 A を読み、行 B に書く)、コードはチップの中の RAM'),
+    ('altfar', DRAM_T, 0, 'DRAM の long の読み 8 回、2 つの行を交互に、コードはフラッシュ'),
+    ('ldl8', DRAM_T, 2, '(15 の繰り返し) DRAM の long の読み 8 回、1 つの番地、コードはチップの中の RAM'),
+    ('altd', DRAM_T, 2 | 0x10000, 'DRAM の long の読み 8 回、0x100 離れた 2 つの番地を交互に、コードはチップの中の RAM'),
+    ('altd', DRAM_T, 2 | 0x20000, 'DRAM の long の読み 8 回、0x200 離れた 2 つの番地を交互に、コードはチップの中の RAM'),
+    ('altd', DRAM_T, 2 | 0x40000, 'DRAM の long の読み 8 回、0x400 離れた 2 つの番地を交互に、コードはチップの中の RAM'),
+    ('altd', DRAM_T, 2 | 0x80000, 'DRAM の long の読み 8 回、0x800 離れた 2 つの番地を交互に、コードはチップの中の RAM'),
+    ('altd', DRAM_T, 2 | 0x100000, 'DRAM の long の読み 8 回、0x1000 離れた 2 つの番地を交互に、コードはチップの中の RAM'),
+    ('ldl8', 0x107e400, 1, 'DRAM の long の読み 8 回、コードはデータの 1 KiB 上の DRAM'),
+    ('ldl8', 0x107e040, 1, 'DRAM の long の読み 8 回、コードはデータの 64 バイト上の DRAM'),
+    ('stl8', 0xa812fc, 2, 'XP の long の書き 8 回 (ボイスのレジスター)、コードはチップの中の RAM'),
+    ('stw8', 0xa812fe, 2, 'XP の語の書き 8 回 (ボイスのレジスター)、コードはチップの中の RAM'),
+    ('ldl8', 0xa83910, 2, 'XP の long の読み 8 回、コードはチップの中の RAM'),
+    ('ldw8', 0xa83910, 2, 'XP の語の読み 8 回、コードはチップの中の RAM'),
+    ('xpmix', 0xa812fc, 2, '4 x (XP の long の書き、nop 3 個)、コードはチップの中の RAM'),
+    ('rxpoll', 0x580000, 0, 'USB の受信の郵便受け: サブ MCU から 1 バイト (ホストが SysEx を浴びせる。N = バイト数)'),
+    ('txpoll', 0x540000, 0, 'USB の送信の郵便受け: サブ MCU へ 4 バイトのパケット 1 個 (ホストへアクティブ・センシング。N = パケット数)'),
+    ('rxgap', 0x580000, 0, 'USB の受信の郵便受けのバイトの間を種類ごとに DIAG へ (ホストが浴びせる。30 06 00 で読む)'),
     # 2026-10-21 (Build 0093): 内蔵 ROM の上のコード (発音の処理の 64 %) の重さ。副作用のない関数と、コピー 0x780 の長さ違い
-    ('rcall', 0x9468, 0, '4 x call internal ROM 0x9468 (rts, nop)'),
-    ('rcall', 0x946c, 0, '4 x call internal ROM 0x946c (5 ALU ops: byte swap)'),
-    ('rcall', 0x9478, 0, '4 x call internal ROM 0x9478 (a PC-relative load from the ROM)'),
-    ('rcall', 0x948a, 0, '4 x call internal ROM 0x948a (a DRAM byte read)'),
-    ('copyn', DRAM_T, 0, 'internal ROM copy 0x780, 0 bytes (call, table jump, return)'),
-    ('copyn', DRAM_T, 0x400, 'internal ROM copy 0x780, 4 bytes DRAM to DRAM'),
-    ('copyn', DRAM_T, 0x1000, 'internal ROM copy 0x780, 16 bytes DRAM to DRAM'),
-    ('copyn', DRAM_T, 0x4000, 'internal ROM copy 0x780, 64 bytes DRAM to DRAM (as 16)'),
-    ('copyf', DRAM_T, 0, 'internal ROM copy 0x780, 64 bytes flash to DRAM'),
-    ('rcall', 0x9468, 2, '4 x call internal ROM 0x9468, loop in on-chip RAM'),
-    ('rcall', 0x946c, 2, '4 x call internal ROM 0x946c, loop in on-chip RAM'),
+    ('rcall', 0x9468, 0, '内蔵 ROM 0x9468 を 4 回呼ぶ (rts、nop)'),
+    ('rcall', 0x946c, 0, '内蔵 ROM 0x946c を 4 回呼ぶ (ALU の演算 5 個: バイトの入れ替え)'),
+    ('rcall', 0x9478, 0, '内蔵 ROM 0x9478 を 4 回呼ぶ (ROM からの PC 相対の読み)'),
+    ('rcall', 0x948a, 0, '内蔵 ROM 0x948a を 4 回呼ぶ (DRAM のバイトの読み)'),
+    ('copyn', DRAM_T, 0, '内蔵 ROM の写し 0x780、0 バイト (呼び出し、表の跳び、戻り)'),
+    ('copyn', DRAM_T, 0x400, '内蔵 ROM の写し 0x780、DRAM から DRAM へ 4 バイト'),
+    ('copyn', DRAM_T, 0x1000, '内蔵 ROM の写し 0x780、DRAM から DRAM へ 16 バイト'),
+    ('copyn', DRAM_T, 0x4000, '内蔵 ROM の写し 0x780、DRAM から DRAM へ 64 バイト (16 と同じ形で)'),
+    ('copyf', DRAM_T, 0, '内蔵 ROM の写し 0x780、フラッシュから DRAM へ 64 バイト'),
+    ('rcall', 0x9468, 2, '内蔵 ROM 0x9468 を 4 回呼ぶ、ループはチップの中の RAM'),
+    ('rcall', 0x946c, 2, '内蔵 ROM 0x946c を 4 回呼ぶ、ループはチップの中の RAM'),
     # 2026-12-18 (Build 0160): ボイスの状態の写しを DMA に任せられるか (DMA は DMAC を止めた状態から自分で DME を立てる)
-    ('dmacp', DRAM_T, 0x3e00, 'DMAC ch0 burst copy 62 longs DRAM to DRAM (0x400 apart), wait for TE, code in flash'),
+    ('dmacp', DRAM_T, 0x3e00, 'DMAC ch0 のバーストの写し、DRAM から DRAM へ 62 long (0x400 離れ)、TE を待つ、コードはフラッシュ'),
     # 2026-12-18 (Build 0161): まとめて読み書きする写し (Build 0160 の dmacp 16 ロングと cpucp 2 つは外した: 結果は local/analysis/serv_room/README.md)
-    ('cp4', DRAM_T, 0x1000, 'copy 16 longs DRAM to DRAM (0x400 apart), 4 reads then 4 writes, code in flash'),
-    ('cp4', DRAM_T, 0x4000, 'copy 64 longs DRAM to DRAM (0x400 apart), 4 reads then 4 writes, code in flash'),
-    ('cp8', DRAM_T, 0x4000, 'copy 64 longs DRAM to DRAM (0x400 apart), 8 reads then 8 writes, code in flash'),
-    ('cp4', DRAM_T, 0x4002, 'copy 64 longs DRAM to DRAM (0x400 apart), 4 reads then 4 writes, code in on-chip RAM'),
+    ('cp4', DRAM_T, 0x1000, 'DRAM から DRAM へ 16 long の写し (0x400 離れ)、4 回読んで 4 回書く、コードはフラッシュ'),
+    ('cp4', DRAM_T, 0x4000, 'DRAM から DRAM へ 64 long の写し (0x400 離れ)、4 回読んで 4 回書く、コードはフラッシュ'),
+    ('cp8', DRAM_T, 0x4000, 'DRAM から DRAM へ 64 long の写し (0x400 離れ)、8 回読んで 8 回書く、コードはフラッシュ'),
+    ('cp4', DRAM_T, 0x4002, 'DRAM から DRAM へ 64 long の写し (0x400 離れ)、4 回読んで 4 回書く、コードはチップの中の RAM'),
 ]
 
 
@@ -800,7 +800,7 @@ def bench_loops():
     for name, src in BENCH_LOOPS_SRC.items():
         org = BENCH_LOOPS + len(out)
         code, _ = SA.assemble(org, src)
-        assert len(code) <= 128, name          # (only loops of 64 bytes or less may run from DRAM / on-chip RAM)
+        assert len(code) <= 128, name          # (DRAM / チップの中の RAM から動かしてよいのは 64 バイト以下のループだけ)
         addrs[name] = org
         out += code + b'\x00\x09' * ((-len(code)) % 64 // 2)
     return out, addrs
@@ -820,11 +820,11 @@ def bench_code(hl):
     return [(BENCH_ORG, code), (BENCH_TAB, tab), (BENCH_LOOPS, loops)]
 
 
-# DIAG: the boot-time program transfer to the USB sub-MCU (0x27607a, called through the literal 0x2761f4 at 0x2761c6)
-# timed by MTU ch1/ch2 into DRAM DIAG (not cleared at boot: 0x1004d34-0x1013740 is untouched by the firmware): +0 states,
-# +4 'BOOT', +8 boots counted. 30 06 00 replies 30 7F 06 + the 8 longs at DIAG (5 septets each).
+# DIAG: 起動時の USB サブ MCU へのプログラムの転送 (0x27607a、0x2761c6 でリテラル 0x2761f4 を通して呼ばれる) を、
+# MTU ch1/ch2 で測って DRAM の DIAG へ (起動時に消されない: 0x1004d34-0x1013740 はファームが触らない): +0 ステート、
+# +4 'BOOT'、+8 起動の数。30 06 00 は 30 7F 06 + DIAG の 8 個の long (各 5 セプテット) を返す。
 DIAG_ORG, DIAG, DIAG_MAGIC = 0x2de000, 0x100f000, 0x424f4f54
-LSP_HOST, LSP_DUMP = 0x5c0000, 0x1064000      # 30 0C: the LSP read through its host port into the staging area
+LSP_HOST, LSP_DUMP = 0x5c0000, 0x1064000      # 30 0C: LSP をホストの口から置き場へ読む
 BOOT_POOL, BOOT_FN = 0x2761f4, 0x27607a
 BOOT_CALL = 0x2de800    # 2026-10-21: tools/custom/sc8850_bootretry.py の WAIT (時間切れとサブ MCU の立ち上げ直しのあと BOOT_FN へ)
 DIAG_SRC = '''
@@ -895,7 +895,7 @@ dr_l:       mov.l   @r9+,r0
             nop
             .pool
 
-; ---- 30 0A 00 (size, address(5))...: reads with interrupts masked, reply 30 7F 0A value(5)... (size 1 / 2 / 4, zero-extended)
+; ---- 30 0A 00 (size, address(5))...: 割り込みを止めて読む、返事 30 7F 0A value(5)... (size 1 / 2 / 4、0 で広げる)
 peek:       mov.l   #H_RBEG,r0
             jsr     @r0
             mov     #10,r5
@@ -932,7 +932,7 @@ pk_end:     ldc     r8,sr
             jmp     @r0
             nop
 
-; ---- 30 0B 00 (size, address(5), value(5))...: writes with interrupts masked, reply 30 7F 0B (nothing)
+; ---- 30 0B 00 (size, address(5), value(5))...: 割り込みを止めて書く、返事 30 7F 0B (中身なし)
 poke:       stc     sr,r8
             mov     r8,r0
             or      #0xf0,r0
@@ -968,20 +968,20 @@ po_end:     ldc     r8,sr
             jmp     @r0
             nop
 
-; ---- 30 0C 00: the LSP host space 0x000-0x1ff (ring, program) read through the host port (read address 0x5c0009 / 08,
-;      data 0x5c0002 / 01 / 00, as the emulator's model) with interrupts masked, to DRAM LSP_DUMP as longs; reply 30 7F 0C.
-;      Read it back with peek. Payload byte = mode: 1 = host address 0 read 512 times (each read waits for the ready bit, about
-;      one sample: the ring's offsets in turn), 2 tag(5) = poll address 0 until it holds the tag, then 512 reads at descending
-;      addresses = one logical ring cell (the one after the tag's) sampled every sample (round 89); polls left at [512].
+; ---- 30 0C 00: LSP のホストの空間 0x000-0x1ff (リング、プログラム) を、ホストの口から読む (読みの番地 0x5c0009 / 08、
+;      データ 0x5c0002 / 01 / 00、エミュの模型と同じ)。割り込みを止め、DRAM の LSP_DUMP へ long で。返事 30 7F 0C。
+;      peek で読み戻す。ペイロードのバイト = モード: 1 = ホストの番地 0 を 512 回読む (各回は準備のビットを待つ、約
+;      1 標本: リングのずれが順に出る)、2 tag(5) = 番地 0 がその印を持つまで見張り、その後に下がる番地を 512 回読む
+;      = 論理的なリングの 1 マス (印の次のもの) を毎標本 (第 89 回)。残りの見張りの数は [512] に。
 lspdump:    stc     sr,r8
             mov     r8,r0
             or      #0xf0,r0
             ldc     r0,sr
             mov.l   #LSP_HOST,r1
             mov.l   #LSP_DUMP,r2
-            mov     #0,r6               ; r6 = mode: 0 addresses 0-0x1ff, 1 address 0 x 512 (the ring's offsets in turn),
-            cmp/hs  r11,r10             ; 2 tag(5): poll address 0 until it holds the tag, then 512 reads at descending
-            bt      ld_m                ; addresses (0, 0x7f, 0x7e, ...) = the logical cell after the tag's, every sample
+            mov     #0,r6               ; r6 = モード: 0 番地 0-0x1ff、1 番地 0 x 512 (リングのずれが順に)、
+            cmp/hs  r11,r10             ; 2 tag(5): 番地 0 が印を持つまで見張り、その後に下がる番地を 512 回読む
+            bt      ld_m                ; (0, 0x7f, 0x7e, ...) = 印の次の論理的なマスを毎標本
             mov.b   @r10+,r6
 ld_m:       mov     r6,r0
             cmp/eq  #2,r0
@@ -990,7 +990,7 @@ ld_m:       mov     r6,r0
             jsr     @r0
             mov     #5,r1
             mov     r0,r13
-            mov.l   #LSP_HOST,r1        ; (get7 uses r0-r2)
+            mov.l   #LSP_HOST,r1        ; (get7 は r0-r2 を使う)
             mov.l   #LSP_DUMP,r2
             mov.w   #8000,r12
 ld_f:       bsr     ld_rd
@@ -1018,7 +1018,7 @@ ld_l:       bsr     ld_rd
 ld_inc:     add     #1,r3
 ld_n:       dt      r5
             bf      ld_l
-            mov.l   r12,@r2             ; mode 2: polls left (0 = tag not found)
+            mov.l   r12,@r2             ; モード 2: 残りの見張りの数 (0 = 印が見つからない)
             ldc     r8,sr
             mov.l   #H_RBEG,r0
             jsr     @r0
@@ -1026,7 +1026,7 @@ ld_n:       dt      r5
             mov.l   #H_SEND,r0
             jmp     @r0
             nop
-ld_rd:      mov     r0,r7               ; r4 = the LSP host word at address r0 (waits for 0x5c0003 bit 0, ~one sample)
+ld_rd:      mov     r0,r7               ; r4 = 番地 r0 の LSP のホストの語 (0x5c0003 のビット 0 を待つ、約 1 標本)
             shlr8   r0
             mov.b   r0,@(9,r1)
             mov     r7,r0
@@ -1051,9 +1051,9 @@ ld_r:       mov.b   @(2,r1),r0
             nop
             .pool
 
-; ---- 30 0D 00 (address(2), word(4))...: LSP host writes as the stock firmware's 0x2711f8 does them (interrupts masked,
-;      0x5c0003 bit 0 clear, data 0x5c0004 / 03 / 02, address 0x5c0001 / 00 - the low address byte commits); reply 30 7F 0D.
-;      (Round 85: test programs for the LSP, tools/firmware/sc8850_lspprobe.py.)
+; ---- 30 0D 00 (address(2), word(4))...: LSP のホストへの書きを、純正のファームの 0x2711f8 と同じやり方で (割り込みを止め、
+;      0x5c0003 のビット 0 が消えて、データ 0x5c0004 / 03 / 02、番地 0x5c0001 / 00 - 番地の下位バイトで確定する)。返事 30 7F 0D。
+;      (第 85 回: LSP の試しのプログラム、tools/firmware/sc8850_lspprobe.py。)
 lspwrite:   stc     sr,r8
             mov     r8,r0
             or      #0xf0,r0
@@ -1083,7 +1083,7 @@ lw_go:      mov     r13,r0
             mov.b   r0,@(3,r9)
             mov     r13,r0
             mov.b   r0,@(2,r9)
-            mov.w   #0x3fff,r0          ; address 0x3fff: the latched word goes to the config register (0x5c0006)
+            mov.w   #0x3fff,r0          ; 番地 0x3fff: 留めた語は設定のレジスター (0x5c0006) へ行く
             cmp/eq  r0,r12
             bf      lw_ad
             mov     #0,r0
@@ -1104,7 +1104,7 @@ lw_end:     ldc     r8,sr
             nop
             .pool
 
-; ---- 30 07 00 [n]: reset the module by the watchdog (as after a flash update)。n があれば、先にサブ MCU を n x 100 ms
+; ---- 30 07 00 [n]: ウォッチドッグで本体をリセットする (フラッシュの更新の後と同じ)。n があれば、先にサブ MCU を n x 100 ms
 ; リセットに押さえる (ゲート・アレイ 0x6c003a の bit 0 = 0: USB から離れる。抜き差しと同じ長さにする試験、2026-10-18)
 reset:      stc     sr,r0
             or      #0xf0,r0
@@ -1146,7 +1146,7 @@ def diag_code(hl):
     return code, labels
 
 
-# Runs from DRAM at RAMCODE with interrupts masked. r8 block, r12 its flash address, r13 tries.
+# RAMCODE で DRAM から、割り込みを止めて動く。r8 ブロック、r12 そのフラッシュの番地、r13 試した数。
 RAM_SRC = '''
 ram:        mov.l   #RSTACK,r15
             mov.l   #VARS,r1            ; 書き込む先 (BEGIN): r14 = フラッシュの始まり
@@ -1163,7 +1163,7 @@ blk:        mov     r14,r12
             mov     r8,r0
             shll16  r0
             add     r0,r12
-            mov     r12,r1              ; the block into BUF
+            mov     r12,r1              ; ブロックを BUF へ
             mov.l   #BUF,r2
             mov.w   #16384,r3
 cpy:        mov.l   @r1+,r0
@@ -1171,7 +1171,7 @@ cpy:        mov.l   @r1+,r0
             add     #4,r2
             dt      r3
             bf      cpy
-            mov.l   #VARS,r1            ; its records
+            mov.l   #VARS,r1            ; そのレコード
             mov.l   @(4,r1),r9
             mov.l   #STAGE,r10
             mov     #0,r11
@@ -1225,7 +1225,7 @@ try:        bsr     erase
             bt      fin
             bra     blk
             nop
-fin:        mov     #0,r8               ; lock every block again (the boot ROM's 0x1d4c)
+fin:        mov     #0,r8               ; 全てのブロックに鍵をかけ直す (ブート ROM の 0x1d4c)
 lk:         mov     r14,r12
             mov     r8,r0
             shll16  r0
@@ -1261,7 +1261,7 @@ nblk:       mov.l   #VARS,r1
 nb_p:       rts
             nop
 
-; ---- T = BUF equals the block at r12; uses r0-r3
+; ---- T = BUF が r12 のブロックと等しい。r0-r3 を使う
 same:       mov     r12,r1
             mov.l   #BUF,r2
             mov.w   #16384,r3
@@ -1276,7 +1276,7 @@ sm:         mov.l   @r1+,r0
 sm_no:      rts
             clrt
 
-; ---- clear the lock bits, then erase the block at r12
+; ---- 鍵のビットを消し、その後に r12 のブロックを消す
 erase:      sts.l   pr,@-r15
             bsr     wp_on
             nop
@@ -1310,7 +1310,7 @@ erase:      sts.l   pr,@-r15
             rts
             nop
 
-; ---- program the words of BUF that are not FFFF into the block at r12
+; ---- BUF の FFFF でない語を r12 のブロックへ書く
 prog:       sts.l   pr,@-r15
             mov.l   r9,@-r15
             mov.l   r10,@-r15
@@ -1341,7 +1341,7 @@ pw_next:    add     #2,r9
             rts
             nop
 
-; ---- r1 = a flash address: wait for the status's ready bit (bounded); uses r0, r2
+; ---- r1 = フラッシュの番地: 状態の準備のビットを待つ (限りあり)。r0、r2 を使う
 poll:       mov.l   #0x4000000,r2
 pl:         mov.w   @r1,r0
             tst     #0x80,r0
@@ -1351,7 +1351,7 @@ pl:         mov.w   @r1,r0
 pl_ok:      rts
             nop
 
-; ---- r1 = a flash address: clear the status after an error bit, back to read array
+; ---- r1 = フラッシュの番地: エラーのビットの後に状態を消し、配列の読みへ戻る
 done:       mov.w   @r1,r0
             tst     #0x3a,r0
             bt      dn_ok
@@ -1599,7 +1599,7 @@ FINISH_HALT = """            mov.l   #BOOT_LCD_INIT,r0   ; ウォッチドッグ
             jsr     @r14
             nop
 """
-FINISH_REBOOT = """            mov.l   #WDT_TCSR,r1        ; watchdog reset: TCNT 0, RSTE, watchdog mode, phi/2
+FINISH_REBOOT = """            mov.l   #WDT_TCSR,r1        ; ウォッチドッグのリセット: TCNT 0、RSTE、ウォッチドッグのモード、phi/2
             mov.w   #0x5a00,r0
             mov.w   r0,@r1
             mov.l   #WDT_RSTCSR,r1
@@ -1643,7 +1643,7 @@ def ram_code(reboot=False, screen=False):
     return code
 
 
-DIAG_READ = DIAG_PEEK = DIAG_POKE = DIAG_RESET = DIAG_LSP = DIAG_LSPW = None   # set below: the address of DIAG_SRC's `dread` (independent of the handler's labels' values)
+DIAG_READ = DIAG_PEEK = DIAG_POKE = DIAG_RESET = DIAG_LSP = DIAG_LSPW = None   # 下で置く: DIAG_SRC の `dread` の番地 (係のラベルの値に依らない)
 
 
 # 汎用版 (sc8850_build_custom.py --generic) が残す命令: BEGIN / STORE / STATUS / HASH / COMMIT (書き換えだけ)。
@@ -1757,12 +1757,12 @@ def _generic_src():
 
 
 def build(generic=False, romdump=False, screen=None):
-    """(the flash code: handler + the writer's image, the handler's labels)。書き込み部は Build 系列なら再起動、汎用版なら表示して止まる。
+    """(フラッシュのコード: 係 + 書き込み係の像, 係のラベル)。書き込み部は Build 系列なら再起動、汎用版なら表示して止まる。
     screen (書き換えの画面) は省くと開発版だけ (汎用版への反映は後で、2026-12-19)"""
     screen = (not generic) if screen is None else screen
     ram = ram_code(reboot=not generic, screen=screen)
     global DIAG_READ, DIAG_PEEK, DIAG_POKE, DIAG_RESET, DIAG_LSP, DIAG_LSPW
-    if DIAG_READ is None and not generic:       # the entries' addresses do not depend on the literal values they load
+    if DIAG_READ is None and not generic:       # 入口の番地は、それが読むリテラルの値に依らない
         dl = diag_code(dict(rbeg=0x7ffffff0, put7=0x7ffffff4, send=0x7ffffff8, get7=0x7ffffffc))[1]
         DIAG_READ, DIAG_PEEK, DIAG_POKE, DIAG_RESET, DIAG_LSP, DIAG_LSPW = dl['dread'], dl['peek'], dl['poke'], dl['reset'], dl['lspdump'], dl['lspwrite']
     hsrc = handler_src(generic, romdump, screen)
@@ -1807,7 +1807,7 @@ OLD_WRITERS = {'7997596a315ca3756ed89f8624689d86771a28df', '7997596a315ca3756ed8
 
 
 def present(img):
-    """True when the image carries this writer (what the USB update needs on the module): the full one or the generic one."""
+    """この書き込み係を載せた像なら True (実機で USB の更新に要るもの): 完全なものか汎用版のもの。"""
     import hashlib
     if hashlib.sha1(img[ORG - BASE:ORG - BASE + 0x1000]).hexdigest() in OLD_WRITERS:
         return True

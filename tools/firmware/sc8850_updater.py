@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Decodes the SC-8850 MIDI updater (erase.mid + p0000.mid .. p0015.mid) into the 1 MiB program
-flash image, the way the internal (SH7016) boot ROM's updater (0x33d8) takes it.
+"""SC-8850 の MIDI のアップデーター (erase.mid + p0000.mid .. p0015.mid) を、内蔵 (SH7016) の起動 ROM のアップデーター (0x33d8)
+が受け取るとおりに解き、1 MiB のプログラムのフラッシュの像にする。
 
     local/venv/bin/python tools/firmware/sc8850_updater.py DIR OUT.bin [--compare sc8850_program.bin]
 
-Power-on keys [F2][EDIT][EXIT][MUTE] start "Program Updater" ([F3][EDIT][EXIT][MUTE]: "Parameter").
-erase.mid is the unlock message the boot ROM checks (0x32be):
+電源投入時のキー [F2][EDIT][EXIT][MUTE] で "Program Updater" が始まる ([F3][EDIT][EXIT][MUTE]: "Parameter")。
+erase.mid は、起動 ROM が確かめる鍵を外すメッセージ (0x32be):
     F0 41 10 45 00 12 7F 01 00 00 00 00 01 00 7F F7
-The data files carry DT1 messages to device 00, model 45 00:
+データのファイルは、デバイス 00、モデル 45 00 への DT1 のメッセージを運ぶ:
     F0 41 00 45 00 12 a3 a2 a1 a0 <packed data> sum F7
-address = a3 << 21 | a2 << 14 | a1 << 7 | a0, the bus address (0x200000-0x2FFFFF = program flash);
-data in groups of 8: a byte carrying bit 7 of the next seven (bit k for byte k), then the seven
-bytes' low 7 bits (boot ROM 0x3392); 256 packed bytes = 224 data bytes per message. Roland
-checksum over address + packed data.
+番地 = a3 << 21 | a2 << 14 | a1 << 7 | a0、バスの番地 (0x200000-0x2FFFFF = プログラムのフラッシュ)。
+データは 8 バイトの組: 次の 7 バイトのビット 7 を運ぶ 1 バイト (バイト k にはビット k)、次にその 7
+バイトの下位 7 ビット (起動 ROM 0x3392)。詰めた 256 バイト = メッセージ 1 つにデータ 224 バイト。Roland の
+チェックサムは番地 + 詰めたデータにかかる。
 """
 import argparse
 import glob
@@ -60,12 +60,12 @@ def main():
             last_t = sec
         last_t = None
     open(a.out, 'wb').write(img)
-    print(f'{n} messages, {bad} bad checksums, {covered} bytes, md5 {hashlib.md5(img).hexdigest()}')
+    print(f'メッセージ {n} 個、チェックサムの誤り {bad} 個、{covered} バイト、md5 {hashlib.md5(img).hexdigest()}')
     if gaps:
-        print(f'message spacing: min {min(gaps) * 1000:.0f} ms, median {sorted(gaps)[len(gaps) // 2] * 1000:.0f} ms')
+        print(f'メッセージの間隔: 最小 {min(gaps) * 1000:.0f} ms、中央値 {sorted(gaps)[len(gaps) // 2] * 1000:.0f} ms')
     if a.compare:
         ref = open(a.compare, 'rb').read()
-        print('differing bytes vs', a.compare, sum(1 for x, y in zip(ref, img) if x != y))
+        print('違うバイトの数 (比べる相手と):', a.compare, sum(1 for x, y in zip(ref, img) if x != y))
 
 
 if __name__ == '__main__':

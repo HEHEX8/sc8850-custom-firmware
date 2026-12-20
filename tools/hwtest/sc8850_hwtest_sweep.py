@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Hardware sweep (round 91): every EFX type x stimulus through tools/hwtest/sc8850_hwtest_tail.py (the shared stimulus,
-USB Part A), one result line per take in OUTDIR/results.txt: 'TYPE SEED sil|RES|INVALID last=... rms=...'. Takes already
-in results.txt are skipped (resume after a stop); an INVALID take (the chord never sounded: the module did not answer)
-is retaken once. Only the WAVs of residual takes are kept.
+"""実機の総当たり (第 91 回): EFX のすべての種類 x 刺激を tools/hwtest/sc8850_hwtest_tail.py (共通の刺激、
+USB の Part A) に通し、1 回の録りごとに結果を 1 行 OUTDIR/results.txt へ: 'TYPE SEED sil|RES|INVALID last=... rms=...'。すでに
+results.txt にある録りは飛ばす (止めた後の再開)。INVALID の録り (和音が鳴らなかった: 本体が答えなかった)
+は 1 回だけ録り直す。残りのある録りの WAV だけを残す。
 
     local/venv/bin/python tools/hwtest/sc8850_hwtest_sweep.py OUTDIR [--seeds 0-11] [--only 0157,0402] [--max 25]
 """
@@ -75,7 +75,7 @@ def main():
                 time.sleep(5)
             with open(res, 'a') as f:
                 f.write(f'{t:04x} {s} {kind} {info}\n')
-            print(f'{t:04x} s{s} {kind} {info}  ({(time.time() - t0) / 60:.0f} min)', flush=True)
+            print(f'{t:04x} s{s} {kind} {info}  ({(time.time() - t0) / 60:.0f} 分)', flush=True)
 
 
 if __name__ == '__main__':

@@ -21,7 +21,7 @@ SR = 32000
 
 
 def parts():
-    """(port, ch) of the 63 parts other than D16, rhythm channels (ch 10) skipped: 60 melodic parts"""
+    """D16 以外の 63 パートの (port, ch)。リズムのチャンネル (ch 10) は飛ばす: メロディーのパート 60 個"""
     return [(p, c) for p in range(4) for c in range(16) if (p, c) != (3, 15) and c != 9]
 
 
@@ -37,7 +37,7 @@ def script(n, reps, mode, prog, hold, gap=0.5):
         at(0.5 + 0.002 * i, f'midip {p} {0xb0 | c:02x} 07 64')
     at(0.7, 'midip 3 cf 00')
     t = 1.0
-    if mode == 'steal':                     # every part holds HOLD notes: more voices than 128 with a 2-partial tone
+    if mode == 'steal':                     # どのパートも HOLD 個の音を伸ばす: 2 パーシャルの音色で、ボイスが 128 を超える
         for i, (p, c) in enumerate(ps):
             for k in range(hold):
                 at(t + 0.003 * i, f'midip {p} {0x90 | c:02x} {36 + 2 * k + (i % 12):02x} 50')
@@ -72,9 +72,9 @@ def main():
     ap.add_argument('--n', type=int, default=32)
     ap.add_argument('--reps', type=int, default=8)
     ap.add_argument('--mode', choices=['steal', 'free'], default='steal')
-    ap.add_argument('--prog', type=int, default=48, help='tone of the 60 parts (default 48 = Strings, 2 partials)')
+    ap.add_argument('--prog', type=int, default=48, help='60 パートの音色 (既定 48 = Strings、2 パーシャル)')
     ap.add_argument('--hold', type=int, default=2)
-    ap.add_argument('--gap', type=float, default=0.5, help='seconds between bursts (2 with --prog 0: voices really free)')
+    ap.add_argument('--gap', type=float, default=0.5, help='塊の間の秒数 (--prog 0 なら 2: ボイスが本当に空く)')
     a = ap.parse_args()
     if a.image:
         import sc8850_bench as B

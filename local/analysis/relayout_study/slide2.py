@@ -1,4 +1,4 @@
-"""slide with ERAM address digits re-stamped by position (digits = bits 16-18, a positional layer)."""
+"""ずらし (slide) に、ERAM の番地の桁を位置で付け直す版 (桁 = ビット 16-18、位置で決まる層)。"""
 import sys,os,random,time
 n=sys.argv[1]; NT=int(sys.argv[2]); ks=[int(x,16) for x in sys.argv[3:]]
 sys.argv=['x',n,'0']
@@ -25,10 +25,10 @@ def slide2(p,z):
             if k in prot and m(q)!=q: return 'eram-param'
     new=img[:p]+[img[z]&~0x070000]+img[p:z]+img[z+1:]
     new=[ (x & ~0x070000) | (req[i]<<16 if i in req else (x & 0x070000)) for i,x in enumerate(new)]
-    # an instruction-free slot whose digit is now nonzero is harmless only if it is still zero otherwise; non-window digit bits
-    # on a word that is not in any window: keep them (they have no effect)
-    # accumulator seams (from slide.py)
-    r=g['static_ok'].__code__  # reuse the acc check by calling with eram windows disabled
+    # 命令のない枠の桁が 0 でなくなっても、ほかで 0 のままなら害はない。どの窓にも入らない語の、窓の外の桁のビットは
+    # そのまま残す (効かない)
+    # アキュムレーターの継ぎ目 (slide.py から)
+    r=g['static_ok'].__code__  # ERAM の窓を外して呼び、アキュムレーターの検査を使い回す
     g['wins']=[]; res=g['static_ok'](p,z); g['wins']=WINS
     if isinstance(res,str) and res!='param': return res
     return 'ok',new
@@ -42,9 +42,9 @@ st={}; okp={}
 for p,z in pairs:
     r=slide2(p,z); k=r if isinstance(r,str) else 'ok'; st[k]=st.get(k,0)+1
     if k=='ok': okp.setdefault(p,[]).append((z,r[1]))
-print(g['name'],'static',st,'insertion points',len(okp))
-for k in ks: print('  site %x: points in k+2..k+40:'%k,' '.join('%x(%d)'%(p,len(v)) for p,v in sorted(okp.items()) if k+2<=p<=k+40))
+print(g['name'],'静的な検査',st,'差し込める所',len(okp))
+for k in ks: print('  場所 %x: k+2..k+40 の差し込める所:'%k,' '.join('%x(%d)'%(p,len(v)) for p,v in sorted(okp.items()) if k+2<=p<=k+40))
 items=[(p,z,new) for p,v in okp.items() for z,new in v]; random.shuffle(items); bad=0
 for p,z,new in items[:NT]:
-    if run(new)!=ref: bad+=1; print('  differs', hex(p), hex(z))
-print('  sim check', min(NT,len(items)), 'accepted slides, differing:', bad)
+    if run(new)!=ref: bad+=1; print('  違う', hex(p), hex(z))
+print('  動かして確かめ', min(NT,len(items)), '個の通ったずらしのうち、結果が違う:', bad)

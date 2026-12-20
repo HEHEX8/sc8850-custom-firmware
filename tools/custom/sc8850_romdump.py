@@ -608,7 +608,7 @@ def image_patches(img=None, generic=False):
     """吸い出しの本体。振り分けの 16 番は usbflash.image_patches(..., romdump=True) が足す"""
     img = img or open(os.path.join(paths.ROMS, 'sc8850_program.bin'), 'rb').read()
     c, _ = code(UF.build(generic, True)[1])
-    assert all(b == 0xff for b in img[ORG - BASE:ORG - BASE + len(c)]), 'romdump area not free'
+    assert all(b == 0xff for b in img[ORG - BASE:ORG - BASE + len(c)]), 'romdump の置き場が空いていない'
     return [(ORG - BASE, c)]
 
 

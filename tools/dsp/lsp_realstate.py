@@ -1,6 +1,6 @@
-"""Run an EFX program in the LSP model from the state the emulator really has after loading it (xptrace
-dumplsp / lspring) with the emulator's own LSP input (XPTRACE_LSPIO): catches what a model run from a zero
-state misses."""
+"""エミュが読み込んだ後に実際に持つ状態 (xptrace dumplsp / lspring) から、エミュ自身の LSP の入力 (XPTRACE_LSPIO) で
+EFX のプログラムを LSP の模型で動かす: 0 の状態から動かす模型が
+見落とすものを捉える。"""
 import sys,os,subprocess,tempfile,numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import toolpath  # noqa: E402,F401
@@ -33,5 +33,5 @@ def run(live,ring,accs,io,w,prog,both=False):
     img=list(fwh)+p+[0]*(0x170-10-len(p))+list(fwt); img+= [0]*(384-len(img))
     f=Fast(img); f.load_ring(ring,accs); o,oR=f.run(len(io),io[:,0],io[:,1])
     if both:
-        return np.concatenate([o,oR])   # min / max over both channels
+        return np.concatenate([o,oR])   # 両チャンネルの最小 / 最大
     return o

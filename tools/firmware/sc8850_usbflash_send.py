@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Updates the SC-8850's program flash over USB through the custom firmware's writer (tools/custom/sc8850_usbflash.py):
-reads the module's page hashes, sends only what differs from the new image, commits, and checks the hashes after the
-reboot. Needs a build with the writer on the module (Build 0033 and later); the first one goes in with the DIN updater.
+"""改造ファームの書き込み部 (tools/custom/sc8850_usbflash.py) を通して、USB で SC-8850 のプログラムのフラッシュを更新する:
+本体のページのハッシュを読み、新しい像と違う所だけを送り、確定させ、再起動の後にハッシュを確かめる。本体に書き込み部の
+入ったビルド (Build 0033 以降) が要る。最初の 1 つは DIN のアップデーターで入れる。
 
-    local/venv/bin/python tools/firmware/sc8850_usbflash_send.py hash [IMAGE]          (the module's pages vs IMAGE)
+    local/venv/bin/python tools/firmware/sc8850_usbflash_send.py hash [IMAGE]          (本体のページと IMAGE を比べる)
     local/venv/bin/python tools/firmware/sc8850_usbflash_send.py send IMAGE [--base OLD.bin] [--dry-run]
     local/venv/bin/python tools/firmware/sc8850_usbflash_send.py recover            (開発機: 中のハブをつなぎ直させて待つ)
     ... hash|send DATA.bin --device data     データ ROM (2 MiB、512 ページ) を書く (Build 0107 から、第 108 回)。元の像は
                                              local/rom/stock/sc8850_data.bin と local/builds/xgdata/*.bin から探す
 
-The module talks through local/bin/sysexio on "Part A" (rear switch at USB, the class-compliant ports of Build 0019+).
-What is on the module is found from its hashes: a build under local/builds/ whose 256 page hashes all match is the base,
-and only the words that differ from it are sent; otherwise (or for the pages that do not match) whole 4 KiB pages.
+本体とは local/bin/sysexio で "Part A" を通して話す (背面のスイッチは USB、Build 0019 以降のクラス準拠 / class-compliant のポート)。
+本体に何が入っているかはハッシュで探す: local/builds/ の下で 256 ページのハッシュがすべて合うビルドを元とし、それと違う語
+だけを送る。見つからなければ (または合わないページは) 4 KiB のページをまるごと送る。
 """
 import argparse
 import glob
@@ -31,10 +31,10 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 SYSEXIO = os.path.join(ROOT, 'local', 'bin', 'sysexio')
 PORT = 'Part A'
 PAGE, PAGES, BLOCK = 0x1000, 256, 0x10000
-MAXDATA = 224                       # payload bytes a STORE (256 packed + 12)
-GAP = 16                            # unchanged bytes merged into a record rather than starting a new one
+MAXDATA = 224                       # STORE 1 つの中身のバイト数 (詰めて 256 + 12)
+GAP = 16                            # この数までの変わらないバイトは、新しい記録を始めずに前の記録へまとめる
 BEGIN, STORE, STATUS, HASH, COMMIT = range(5)
-ERRORS = {0: 'none', 1: 'STORE too short', 2: 'bad offset / count', 3: 'staging area full', 0x10: 'COMMIT mismatch'}
+ERRORS = {0: 'なし', 1: 'STORE が短すぎる', 2: '位置 / 数がおかしい', 3: '仮置きの場所がいっぱい', 0x10: 'COMMIT が合わない'}
 
 
 def dt1(cmd, data=b''):
@@ -75,7 +75,7 @@ def hashes(img):
 
 
 def replies(lines):
-    """[(command, payload)] from the module's DT1 replies (30 7F cc) in sysexio / xptrace output."""
+    """sysexio / xptrace の出力の中の本体の DT1 の返事 (30 7F cc) から [(命令, 中身)]。"""
     out = []
     for line in lines:
         m = re.search(r'F0 41 [0-9A-F]{2} 45 12 30 7F ([0-9A-F ]+?) F7', line.upper())
@@ -101,7 +101,7 @@ def module_hashes(rep, data=False):
 
 
 def records(new, pages, base=None):
-    """(offset, bytes) records that turn the pages into new's: word differences against base, or whole pages."""
+    """ページを new のものにする (位置, バイト列) の記録: base との語の違いか、ページまるごと。"""
     out = []
     for p in sorted(pages):
         lo, hi = p * PAGE, (p + 1) * PAGE
@@ -155,13 +155,13 @@ def find_base(got):
     return None, None
 
 
-# --- the module through sysexio -------------------------------------------------------------------------------------
+# --- sysexio を通した本体 -----------------------------------------------------------------------------------------
 
-STAGE_LIMIT = 76000                 # bytes of records the module's staging area takes (80 KiB with headers)
+STAGE_LIMIT = 76000                 # 本体の仮置きの場所に入る記録のバイト数 (頭を含めて 80 KiB)
 
 
 def talk(msgs, listen=1.5, gap_ms=0):
-    """Sends the messages (sysexio waits 50 ms after each, plus gap_ms) and returns the module's replies."""
+    """メッセージを送り (sysexio は 1 つごとに 50 ms と gap_ms 待つ)、本体の返事を返す。"""
     args = [SYSEXIO, PORT] + sum([[m.hex(' ')] + ([f'wait:{gap_ms}'] if gap_ms else []) for m in msgs], []) + [f'listen:{listen}']
     p = subprocess.run(args, capture_output=True, text=True)
     if p.returncode:
@@ -203,10 +203,10 @@ def read_hashes(tries=1, data=False):
     n = 512 if data else PAGES
     for _ in range(tries):
         try:
-        # one block at a time: 16 replies at once overflow the output (emulator: 8 of 16 at 10 ms, all at 100 ms)
+        # 1 ブロックずつ: 16 個の返事を一度に求めると出力があふれる (エミュ: 10 ms では 16 のうち 8、100 ms なら全部)
             blocks = [32 + b for b in range(32)] if data else list(range(16))
             got = module_hashes(talk([dt1(HASH, bytes([b])) for b in blocks], listen=1.0, gap_ms=50), data)
-        except RuntimeError:            # the USB ports come and go while the module reboots
+        except RuntimeError:            # 本体が再起動する間、USB のポートは消えたり現れたりする
             got = {}
         if len(got) == n:
             return got
@@ -218,7 +218,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('mode', choices=['hash', 'send', 'recover'])
     ap.add_argument('image', nargs='?')
-    ap.add_argument('--base', help='the image on the module (default: found from its hashes under local/builds/)')
+    ap.add_argument('--base', help='本体に入っている像 (既定: local/builds/ の下からハッシュで探す)')
     ap.add_argument('--dry-run', action='store_true')
     ap.add_argument('--device', choices=['program', 'data'], default='program')
     a = ap.parse_args()
@@ -230,37 +230,37 @@ def main():
         print('成功' if hub_reset() and len(wait_module(tries=20, hub_after=1e9)) == PAGES else '失敗')
         return
     try:
-        got = read_hashes(tries=3, data=data)   # a reply now and then gets lost: ask again
+        got = read_hashes(tries=3, data=data)   # 返事がときどき落ちる: 聞き直す
     except RuntimeError as e:
         sys.exit(str(e))
     if len(got) != NP:
-        sys.exit(f'the module answered {len(got)} of {NP} page hashes: no USB writer on it (or not on USB / Part A'
-                 + (', or no data-ROM writer: Build 0107 and later)' if data else ')'))
+        sys.exit(f'本体は {NP} ページのハッシュのうち {len(got)} しか答えなかった: USB の書き込み部が入っていない (または USB / Part A でない'
+                 + (' か、データ ROM の書き込み部がない: Build 0107 以降)' if data else ')'))
     path, base = (a.base, open(a.base, 'rb').read()) if a.base else find_base(got)
-    print('on the module:', os.path.relpath(path, ROOT) if path else 'no build under local/builds/ matches')
+    print('本体に入っているもの:', os.path.relpath(path, ROOT) if path else 'local/builds/ の下に合うビルドがない')
     if not a.image:
         return
     new = open(a.image, 'rb').read()
     assert len(new) == size()
     diff = [p for p in range(NP) if got[p] != page_hash(new, p)]
-    print(f'{len(diff)} pages differ from {a.image}:', ' '.join(f'{p * PAGE + (0xd00000 if data else 0x200000):x}' for p in diff))
+    print(f'{a.image} と違うページが {len(diff)}:', ' '.join(f'{p * PAGE + (0xd00000 if data else 0x200000):x}' for p in diff))
     if a.mode == 'hash' or not diff:
         return
     if not data and not UF.present(new) and not a.dry_run:
-        sys.exit(f'{a.image} has no USB writer: after it the module could only be updated over DIN. Not sent.')
+        sys.exit(f'{a.image} には USB の書き込み部がない: 入れると、その後は DIN でしか更新できない。送らなかった。')
     if base is not None and any(page_hash(base, p) != got[p] for p in diff):
         base = None
     recs = records(new, diff, base)
     blocks = sorted({o >> 16 for o, _ in recs})
     while len(blocks) > 1 and sum(len(d) + 16 for o, d in recs) > STAGE_LIMIT:
-        blocks.pop()                    # the staging area holds 80 KiB: the other blocks go with the next send
+        blocks.pop()                    # 仮置きの場所は 80 KiB: ほかのブロックは次の send で送る
         recs = [(o, d) for o, d in recs if o >> 16 in blocks]
     if len(blocks) < len({o >> 16 for o, _ in records(new, diff, base)}):
-        print(f'the staging area cannot hold every difference: this time blocks {blocks} only; run send again for the rest')
+        print(f'仮置きの場所に違いが全部は入らない: 今回はブロック {blocks} だけ。残りはもう一度 send する')
     msgs, count, total = stage_messages(recs)
     nbytes = sum(len(d) for _, d in recs)
-    print(f'{count} records, {nbytes} bytes ({"word differences" if base is not None else "whole pages"}), '
-          f'blocks {sorted({o >> 16 for o, _ in recs})}')
+    print(f'記録 {count}、{nbytes} バイト ({"語の違い" if base is not None else "ページまるごと"})、'
+          f'ブロック {sorted({o >> 16 for o, _ in recs})}')
     if a.dry_run:
         return
     t0 = time.time()
@@ -269,22 +269,22 @@ def main():
     except RuntimeError as e:
         sys.exit(str(e))
     if not st or st[-1]['error'] or st[-1]['count'] != count or st[-1]['sum'] != total:
-        sys.exit(f'staging failed: {st[-1] if st else "no STATUS reply"} (want count {count}, sum {total:#x}); nothing written')
-    print(f'staged in {time.time() - t0:.1f} s; committing')
+        sys.exit(f'仮置きに失敗: {st[-1] if st else "STATUS の返事がない"} (数 {count}、和 {total:#x} のはず)。何も書いていない')
+    print(f'{time.time() - t0:.1f} 秒で仮置きした。確定させる')
     talk([dt1(COMMIT, sept(count, 3) + sept(total, 5))], listen=0.5)
     # 2026-10-18 からの書き込み部は再起動しない: 画面に "* Update complete! *" と "Turn the power off and on again." を出して止まる
     # (ウォッチドッグの再起動ではサブ MCU が本当にはリセットされず、3〜4 割で USB が戻らないため、local/builds/build75/README.md)。
     # それより前の書き込み部は自分で再起動する。どちらも、本体が答えるようになるまで待ってから照合する
-    time.sleep(3 + len({o >> 16 for o, _ in recs}))   # erase about 1 s a block
+    time.sleep(3 + len({o >> 16 for o, _ in recs}))   # 消去は 1 ブロック約 1 秒
     print('書き込んだ。本体が答えるまで待つ (開発版は自分で再起動する。答えなければ recover)')
     after = wait_module()
     if data:                                # 本体が答えたら、データ ROM のページを読み直す
         after = read_hashes(tries=5, data=True)
     bad = [p for p in range(NP) if after.get(p) != page_hash(new, p)]
     if bad:
-        sys.exit(f'after the update {len(bad)} pages differ (or did not answer): {bad[:16]}. '
-                 'Power the module off and on, then run hash; send again, or the DIN updater if it does not start.')
-    print(f'done in {time.time() - t0:.1f} s: all {NP} pages match')
+        sys.exit(f'更新の後で {len(bad)} ページが違う (または答えない): {bad[:16]}。'
+                 '本体の電源を入れ直してから hash を走らせる。もう一度 send するか、起動しなければ DIN のアップデーターで。')
+    print(f'{time.time() - t0:.1f} 秒で終わった: {NP} ページすべて合う')
 
 
 if __name__ == '__main__':

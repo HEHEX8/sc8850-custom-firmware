@@ -1,14 +1,14 @@
-"""scattered DC-blocker correction search (round 89): T = R[y] at g; V = 2 at f1; V += R[s] at f2; jmp.nonneg T at J ->
-dest; R[s] <- V at S (skipped when taken). Any zero word may hold a word (its ERAM address digit kept); only skipped words
-must lie outside ERAM windows. The accumulators only need to be unwritten by the program between the load and the use.
-Final judge: the Python model vs stock + ideal correction, exact equality.   usage: fixsearch2.py PROG Y S FROM [LOOKBACK]"""
+"""散らばった DC ブロッカーの補正の置き場を探す (第 89 回): g で T = R[y]、f1 で V = 2、f2 で V += R[s]、J で jmp.nonneg T ->
+dest、S で R[s] <- V (跳んだときは飛ばす)。0 の語ならどれにも語を置ける (その ERAM の番地の桁は残す)。ERAM の窓の外に
+なければならないのは飛ばす語だけ。アキュムレーターは、読み込みから使うまでの間にプログラムが書かなければよい。
+最後の判定: Python の模型と、純正 + 理想の補正が、ちょうど同じか。   使い方: fixsearch2.py PROG Y S FROM [LOOKBACK]"""
 import sys, random, time
 sys.path.insert(0,'tools'); import toolpath; sys.path.insert(0,'tools/custom'); sys.path.insert(0,'tools/dsp')
 import lsp_blockfix as B
 from lsp_sim import Lsp
 import os
 n=int(sys.argv[1]); yc=int(sys.argv[2],16); sc=int(sys.argv[3],16); lo=int(sys.argv[4],16); LB=int(sys.argv[5]) if len(sys.argv)>5 else 40
-PRE=os.environ.get('PRE')          # "y,s,T,V,g,f1,f2,J,S,dest" (hex): a correction already placed, its oracle in the reference
+PRE=os.environ.get('PRE')          # "y,s,T,V,g,f1,f2,J,S,dest" (16 進): もう置いた補正。その oracle を基準に入れる
 nn,name,w=[p for p in B.programs() if p[0]==n][0]
 img=[0]*(B.LAST+1); img[B.BASE:B.BASE+len(w)]=w
 prot=B.protected(n); acc=B.eram_accesses(img)
@@ -31,7 +31,7 @@ if PRE:
     img=place(list(img), *pre)
     free=[pc for pc in range(lo, B.LAST+1) if zero(img[pc]) and pc not in prot]; fs=set(free)
     skipok=set(pc for pc in free if pc not in win)
-def writes(x, a):                      # does the program word write accumulator a (A/B)?
+def writes(x, a):                      # プログラムの語がアキュムレーター a (A/B) に書くか
     if zero(x): return False
     d=__import__('lsp_sim').decode(x & 0xffffff)
     if d.op=='sp': return bool(d.writes or d.slot in (0x0d,0x0e,0x0f)) and (d.accB==(a=='B'))
@@ -58,7 +58,7 @@ for S in free:
                     if any(writes(img[k],V) for k in range(f1+1, f2)): continue
                     for g in free + [None]:
                         if g is None:
-                            cands.append((T,V,None,f1,f2,J,S,dest)); continue      # the program may already hold the test value
+                            cands.append((T,V,None,f1,f2,J,S,dest)); continue      # プログラムがもう試しの値を持っていることがある
                         if not (J-3-LB <= g <= J-3) or g in (f1,f2): continue
                         if any(writes(img[k],T) for k in range(g+1, J-2)): continue
                         cands.append((T,V,g,f1,f2,J,S,dest))
@@ -73,7 +73,7 @@ def run(p, oracle):
         if oracle and pre and L.rr(pre[0]+1) < 0: L.wr(pre[1]+1, L.rr(pre[1]+1)+2)
     return out, [L.rr(m) for m in range(128)]
 ref=run(img, True)
-MAXF=int(os.environ.get('MAXFOUND','6'))      # MAXFOUND=0: every match (a list to pair two corrections from)
+MAXF=int(os.environ.get('MAXFOUND','6'))      # MAXFOUND=0: 合うものすべて (2 つの補正を組にするための一覧)
 def test(c):
     return c if run(mk(*c), False)==ref else None
 found=[]
@@ -84,4 +84,4 @@ with __import__('multiprocessing').get_context('fork').Pool(int(os.environ.get('
         if c:
             found.append(c); print('OK  %s %s g=%s f1=%x f2=%x J=%x S=%x dest=%x'%(c[0],c[1],'-' if c[2] is None else '%x'%c[2],*c[3:])); sys.stdout.flush()
             if MAXF and len(found)>=MAXF: pool.terminate(); break
-print('found', len(found), 'of', i+1, 'tried in', round(time.time()-t0), 's')
+print(i+1, '通り試して', len(found), '個見つけた、', round(time.time()-t0), '秒')

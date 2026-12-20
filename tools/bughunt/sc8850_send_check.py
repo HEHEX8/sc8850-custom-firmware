@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Individual data send check (bug hunt): [DEC]+[INC] sends the parameter under the cursor as a GS DT1 message
-(manual p.135-136, edit / edit all / drum / effects screens). Moves every one-byte parameter of part A01 and the system
-away from its power-on value (as tools/bughunt/sc8850_reset_check.py does), then on every tab of those screens sends
-each item in turn (send, cursor down, ...) and checks each message captured from MIDI OUT: checksum, an address the
-parameter ID table knows, and for one-byte parameters the value against the firmware's getter (rangescan all).
+"""個別のデータ送信を確かめる (不具合探し): [DEC]+[INC] は、カーソルの下のパラメーターを GS の DT1 で送る
+(説明書 p.135-136、エディット / エディット・オール / ドラム / エフェクトの画面)。パート A01 とシステムの 1 バイトのパラメーターをすべて
+電源投入時の値から動かし (tools/bughunt/sc8850_reset_check.py と同じく)、それらの画面の全てのタブで
+項目を順に送り (送る、カーソルを下へ、…)、MIDI OUT から取った各メッセージを確かめる: チェックサム、番地が
+パラメーター ID の表にあるか、1 バイトのパラメーターでは値をファームの読み出しの関数 (getter) と照らす (rangescan all)。
 
     local/venv/bin/python tools/bughunt/sc8850_send_check.py OUT.json
 """
@@ -41,7 +41,7 @@ def tabs():
 
 
 def lookup(ids, addr):
-    """Parameter ID entry for a message address, and its sub (part 0-15 or drum key)."""
+    """メッセージの番地に当たるパラメーター ID の項と、その副番号 (パート 0-15 かドラムの鍵)。"""
     by = {int(e['address'], 16): e for e in ids if e['address'] != 'FFFFFF'}
     if addr in by and by[addr]['scope'] in (0, 1, 3):
         return by[addr], 0
@@ -110,7 +110,7 @@ def main():
                     problems.append((name, row))
                 rows.append(row)
             out[name] = rows
-            print(f'{name}: {len(rows)} distinct messages, {sum("problem" in r for r in rows)} problems', flush=True)
+            print(f'{name}: 異なるメッセージ {len(rows)} 個、問題 {sum("problem" in r for r in rows)} 個', flush=True)
     json.dump({'tabs': out, 'problems': problems}, open(a.out, 'w'), indent=1)
     for name, row in problems:
         print(name, row)

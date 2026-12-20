@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Disassembler for the SC-8850 effect DSP (Fujitsu MB87837 "LSP") microcode, following the
-instruction decode of gearmulator's lspLib (custom_chips/lsp/lsp_program.h, lsp_interpreter.h).
+"""SC-8850 のエフェクト DSP (富士通 MB87837「LSP」) のマイクロコードの逆アセンブラー。gearmulator の lspLib の
+命令の解き方に従う (custom_chips/lsp/lsp_program.h、lsp_interpreter.h)。
 
-    local/venv/bin/python tools/dsp/lsp_dis.py local/rom/unpacked/lsp/25_Reverb.bin        # listing
-    local/venv/bin/python tools/dsp/lsp_dis.py --summary local/rom/unpacked/lsp/index.json  # one line per program
+    local/venv/bin/python tools/dsp/lsp_dis.py local/rom/unpacked/lsp/25_Reverb.bin        # 一覧
+    local/venv/bin/python tools/dsp/lsp_dis.py --summary local/rom/unpacked/lsp/index.json  # プログラムごとに 1 行
 
-A program word is 24 bits: ii (opcode / write control), rr (memory offset, scaler, slot), cc (coefficient).
-  ii & 0xe0: 0x80 MUL, 0xc0/0xe0 special (slot = rr & 0x1f), 0xa0 MAC with |x|, else MAC
-  ii & 0x18: the accumulator history value stored to ring[memOffs] before the op (A sat, B sat, A raw)
-  ii & 0x07: three ERAM address bits; six of them before an ERAM access build its address
-  rr & 0x7f: ring offset (1-4 select an immediate of 1 << 7/12/17/22 instead), rr & 0x80: shift 5 (else 7)
-The SC-8850 loader (program ROM 0x271088) writes program word k to LSP host address 0x8a + k, i.e.
-program slot 0x0a + k; slots 0-9 and the zero fill are not part of the ROM programs.
+プログラムの語は 24 ビット: ii (命令 / 書きの制御)、rr (メモリーのずれ、倍率、スロット)、cc (係数)。
+  ii & 0xe0: 0x80 MUL、0xc0/0xe0 特殊 (slot = rr & 0x1f)、0xa0 |x| つきの MAC、それ以外は MAC
+  ii & 0x18: 演算の前に ring[memOffs] へ蓄えるアキュムレーターの履歴の値 (A 飽和、B 飽和、A 生)
+  ii & 0x07: ERAM の番地の 3 ビット。ERAM のアクセスの前の 6 個がその番地を作る
+  rr & 0x7f: リングのずれ (1-4 は代わりに 1 << 7/12/17/22 の即値を選ぶ)、rr & 0x80: シフト 5 (でなければ 7)
+SC-8850 の読み込み係 (プログラム ROM 0x271088) は、プログラムの語 k を LSP のホストの番地 0x8a + k に書く。つまり
+プログラムの枠 0x0a + k。枠 0-9 と 0 の埋めは ROM のプログラムの一部ではない。
 """
 import argparse
 import json
@@ -22,13 +22,13 @@ SLOTS = {0x0d: 'jmp.neg', 0x0e: 'jmp.nonneg', 0x0f: 'jmp', 0x10: 'eram.write', 0
          0x15: 'coef2', 0x18: 'audio.out', 0x1a: 'eram.read0', 0x1b: 'eram.read1', 0x1c: 'eram.read2',
          0x1d: 'eram.read3', 0x1e: 'audio.in'}
 SRC = {0: None, 0x08: 'A', 0x10: 'B', 0x18: 'Araw'}
-RATE = 32000.0          # assumed LSP sample rate (the XP output rate in this emulator)
+RATE = 32000.0          # 仮定した LSP の標本化の頻度 (このエミュの XP の出力の頻度)
 SLOTS_TOTAL, BASE = 384, 0x0a
 
 
 def load(path):
     b = open(path, 'rb').read()
-    if len(b) == 0x200 * 3:      # a whole LSP host image (xptrace dumplsp): program = host 0x80-0x1ff
+    if len(b) == 0x200 * 3:      # LSP のホストの像まるごと (xptrace dumplsp): プログラム = ホスト 0x80-0x1ff
         return [int.from_bytes(b[3 * a:3 * a + 3], 'big') for a in range(0x80, 0x200)]
     words = [0] * SLOTS_TOTAL
     for k in range(len(b) // 4):
@@ -62,7 +62,7 @@ def decode(w):
 
 
 def eram(words, pc):
-    """(kind, base address, second tap) of the ERAM access at pc, or None (lsp_program.h decodeEram)."""
+    """pc での ERAM のアクセスの (種類, 基点の番地, 2 つ目のタップ)、または None (lsp_program.h の decodeEram)。"""
     d = decode(words[pc])
     if d['op'] != 'special' or d['src'] is None:
         return None
@@ -77,8 +77,8 @@ def eram(words, pc):
     def write_start(k):
         e = decode(words[k])
         return e['op'] == 'special' and e['slot'] == 0x10 and e['src'] is None and (words[k] >> 16) & 7 != 0
-    # a write's address run follows its start word (slot 0x10, no source), normally 8 back; GTR Multi 3
-    # has one instruction more (hardware: no 448 ms delay offset), so take the start word 9 back then
+    # 書きの番地の連なりは、その始めの語 (スロット 0x10、源なし) に続き、普通は 8 つ前。GTR Multi 3 は
+    # 命令が 1 つ多い (実機: 448 ms のディレイのずれはない) ので、そのときは 9 つ前の始めの語を取る
     if wr and start >= 1 and not write_start(start) and write_start(start - 1):
         start -= 1
     ctrl = lambda i: (words[start + i] >> 16) & 7
@@ -113,8 +113,8 @@ def text(words, pc):
         src = d['src'] or '-'
         s = f"{name} {src}"
         if d['slot'] == 0x10 and d['src'] is None and d['cc'] and pc:
-            # also the low byte of the previous word's coefficient (lspLib imm50d0): + ring[prev] * ucc / 2^(8 + shift),
-            # so a coefficient is 16 bit = (signed high byte, unsigned low byte) across the two words
+            # 前の語の係数の下位バイトも (lspLib の imm50d0): + ring[prev] * ucc / 2^(8 + shift)。
+            # なので係数は 2 つの語にまたがる 16 ビット = (符号つきの上位バイト、符号なしの下位バイト)
             p = decode(words[pc - 1])
             fine = (d['cc'] & 0xff) / (1 << (8 + d['shift']))
             s = f"{acc} += ring[{p['mem']:02x}] * {fine:+.6f} (low byte"

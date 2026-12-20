@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Follows a compiled switch (a chain of compares and branches on one register) for each case value with a
-small SH-2 interpreter, from a cut point to the first instruction that is not part of the dispatch
-(a memory access other than a PC-relative constant, a call, anything on an unknown value).
+"""コンパイルされた switch (1 つのレジスターについての比べと分岐の連なり) を、場合の値ごとに、小さな
+SH-2 の解釈器でたどる。切った所から、振り分けの一部でない最初の命令まで
+(PC 相対の定数以外のメモリーの読み書き、呼び出し、分からない値の上での何か)。
 
     walk(rom, base, start, state) -> (stop pc, final state, steps)
 
-state: {'r': [16 values], 't': value}; a value is an int (known) or a str (a symbol: the register's value
-at the cut point, e.g. 'R5', or 'X' = garbage). Used by tools/custom/sc8850_fastparam.py.
+state: {'r': [16 個の値], 't': 値}。値は int (分かっている) か str (記号: 切った所でのそのレジスターの値、
+例 'R5'、または 'X' = ごみ)。tools/custom/sc8850_fastparam.py が使う。
 """
 
 M32 = 0xffffffff
@@ -38,7 +38,7 @@ def known(*vals):
 
 
 def step(rom, base, pc, st):
-    """One instruction at pc. Returns ('next', pc') or raises Stop. Delay slots run inside branches."""
+    """pc の命令を 1 つ。('next', pc') を返すか Stop を投げる。遅延スロットは分岐の中で走らせる。"""
     w = int.from_bytes(rom[pc - base:pc - base + 2], 'big')
     r = st['r']
     n, m = (w >> 8) & 15, (w >> 4) & 15
@@ -55,8 +55,8 @@ def step(rom, base, pc, st):
 
     if w == 0x0009:
         return pc + 2
-    # stack-frame stores / loads (r15 is the frame pointer, unchanged by the dispatch): recorded in st['mem']
-    # as {byte offset: (size, value)} and replayed by the landing stub
+    # スタックの枠への格納 / 読み込み (r15 は枠の指し手で、振り分けでは変わらない): st['mem'] に
+    # {バイトの位置: (大きさ, 値)} で記録し、着いた先の stub が繰り返す
     mem = st.setdefault('mem', {})
     if hi == 0x1 and n == 15:                      # mov.l rm,@(4d,r15)
         mem[lo4 * 4] = (4, r[m])
@@ -197,12 +197,12 @@ def walk(rom, base, start, state, limit=4000):
             state['r'], state['t'], state['mem'] = snap['r'], snap['t'], snap['mem']
             return pc, state, steps
         pc, steps = pc2, steps + 1
-    raise RuntimeError('dispatch did not end')
+    raise RuntimeError('振り分けが終わらなかった')
 
 
 def defuse(w):
-    """(registers read, registers written, kind) of an instruction word; kind: 'seq', 'br' (cond branch,
-    disp), 'bras' (delayed cond), 'bra', 'ret' (rts), 'jmp' / 'call' (register jumps / calls), None unknown."""
+    """命令の語の (読むレジスター, 書くレジスター, 種類)。種類: 'seq'、'br' (条件つきの分岐、
+    変位 / disp)、'bras' (遅延つきの条件分岐)、'bra'、'ret' (rts)、'jmp' / 'call' (レジスターでの跳び / 呼び出し)、None は分からない。"""
     n, m = (w >> 8) & 15, (w >> 4) & 15
     hi, lo4, lo8 = w >> 12, w & 15, w & 0xff
     if w == 0x0009 or w in (0x0008, 0x0018):
@@ -288,7 +288,7 @@ def dead_at(rom, base, pc, reg, depth=200, seen=None):
         if kind is None:
             return False
         if kind in ('bras', 'bra', 'ret', 'jmp', 'call'):
-            # the delay slot runs first
+            # 遅延スロットが先に走る
             w2 = int.from_bytes(rom[pc + 2 - base:pc + 4 - base], 'big')
             rd2, wr2, k2 = defuse(w2)
             if k2 != 'seq':
@@ -300,7 +300,7 @@ def dead_at(rom, base, pc, reg, depth=200, seen=None):
             if kind == 'ret':
                 if reg in wr2 and reg not in rd2:
                     return True
-                return reg not in rd2 and 1 <= reg <= 7   # caller-saved; r8-r14 must survive, r0 is the result
+                return reg not in rd2 and 1 <= reg <= 7   # 呼び出し側が退避する。r8-r14 は残らなければならず、r0 は結果
             if reg in rd2:
                 return False
             if reg in wr2:

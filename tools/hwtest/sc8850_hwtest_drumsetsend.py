@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Hardware test for bug candidate #28 (in the DRUM screen, [DEC]+[INC] on the drum set number sends part A01's own
-tone number as 40 11 00 (bank, program) instead of the drum part's set): an SMF that puts part A01 on Detuned EP 2
-(bank 8, program 6) and part A10 on TR-808 (program 26), to play into MIDI IN A / USB port A; then by hand:
-[EXIT] (part screen, any part), [DRUM], [VAR.] once (cursor on the set number 026), [DEC]+[INC] together, with
-MIDI OUT (or USB) recorded by a MIDI monitor.
+"""不具合候補 #28 (DRUM の画面で、ドラム・セットの番号の上で [DEC]+[INC] を押すと、ドラム・パートのセットでなく、パート A01 自身の
+音色の番号を 40 11 00 (バンク、プログラム) として送る) の実機の試験: パート A01 を Detuned EP 2 (バンク 8、プログラム 6) に、
+パート A10 を TR-808 (プログラム 26) にする SMF。MIDI IN A / USB ポート A へ鳴らす。その後は手で:
+[EXIT] (パートの画面、どのパートでも)、[DRUM]、[VAR.] を 1 回 (カーソルをセットの番号 026 に)、[DEC]+[INC] を一緒に押し、
+MIDI OUT (か USB) を MIDI モニターで記録する。
 
     local/venv/bin/python tools/hwtest/sc8850_hwtest_drumsetsend.py OUTDIR
 
-Expected from the firmware (0x289dba takes the SubNum from the screen's item table 0x278414): F0 41 10 42 12 40 11 00 08 05 22 F7
-(part 1 = Detuned EP 2). Correct would be F0 41 10 42 12 40 10 00 00 19 17 F7 (part 10 = TR-808).
+ファームから予想されるもの (0x289dba は SubNum を画面の項目の表 0x278414 から取る): F0 41 10 42 12 40 11 00 08 05 22 F7
+(パート 1 = Detuned EP 2)。正しくは F0 41 10 42 12 40 10 00 00 19 17 F7 (パート 10 = TR-808)。
 """
 import os
 import sys

@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""All program-ROM modifications of the custom firmware beyond the DC fix, applied together:
-  speed-ups (tools/custom/sc8850_speedup.py), SERV's hot code run from on-chip RAM (tools/custom/sc8850_servram.py),
-  XG mode kept during panel use (tools/custom/sc8850_xgkeep.py),
-  system mode shown on the play screen (tools/custom/sc8850_modedisp.py), lighter meter refresh (tools/custom/sc8850_dispfast.py),
-  table-based x / 6 in the LCD drawing primitives (tools/custom/sc8850_drawfast.py), row-wise rectangles
-  (tools/custom/sc8850_rectfast.py), a custom start-up screen after the stock logo (tools/custom/sc8850_splash.py), level meters at 40
-  updates a second (tools/custom/sc8850_meterfps.py), fixes for bugs #10, #4, #17, #20, #25, #26 and the XG-mode bugs #31-#33 (tools/custom/sc8850_bugfix.py), ALL-screen meter bars written
-  directly (tools/custom/sc8850_allmeter.py) and its title redrawn only when changed (tools/custom/sc8850_hdrskip.py), play-screen
-  meter bars drawn in one pass (tools/custom/sc8850_playmeter.py), PRON's request handling without its pointless copies
-  (tools/custom/sc8850_pronfast.py), extra display SysEx addresses for partial / compressed bitmap updates
-  (tools/custom/sc8850_bitmapfx.py), class-compliant USB MIDI descriptors in the USB sub-MCU's program (tools/custom/sc8850_usbmidi.py), cheaper USB-MIDI
-  input (tools/custom/sc8850_usbfast.py), the voice-stealing hang fix (tools/custom/sc8850_notefix.py), the XG -> GS bridge for the XG
-  parameters the firmware ignores (tools/custom/sc8850_xgbridge.py: Variation / Insertion effects onto the EFX, chorus / reverb / EQ parameters, sends), and the XG extras without a GS counterpart (tools/custom/sc8850_xgextra.py: Velocity Limit, Pitch EG, drum per-key Pitch Fine / Cutoff / Resonance / EG),
-  the round 70 fixes for #22 / #24 (EFX order) and #35 (a boot-time post to a queue that does not exist) (tools/custom/sc8850_bugfix2.py),
-  the parametric EQ records regenerated for the displayed frequencies (#19, tools/custom/sc8850_peqfix.py),
-  the program-flash update over USB (tools/custom/sc8850_usbflash.py, display SysEx 30 xx xx through the bitmapfx stub),
-  part level meters and input stall counts out over USB (tools/custom/sc8850_meterout.py, 30 0E / 30 0F through that handler),
-  cheaper USB-MIDI output (tools/custom/sc8850_usbout.py),
-  a faster GS reset (tools/custom/sc8850_resetfast.py: long copies in place of the ROM's byte copy, the drum-set copy cloned,
-  the 0xff fill and the part clear in longs),
-  chorus and delay both on ports C / D (tools/custom/sc8850_sendlend.py: idle part cells lent to parts that need both, #41),
+"""改造ファームの、DC の直し以外のプログラム ROM の改造をすべてまとめて当てる:
+  速くする直し (tools/custom/sc8850_speedup.py)、SERV のよく走るコードを内蔵 RAM から走らせる (tools/custom/sc8850_servram.py)、
+  パネルを使っている間も XG モードを保つ (tools/custom/sc8850_xgkeep.py)、
+  演奏画面にシステムのモードを出す (tools/custom/sc8850_modedisp.py)、メーターの書き換えを軽く (tools/custom/sc8850_dispfast.py)、
+  液晶の描画の基本の処理の x / 6 を表で (tools/custom/sc8850_drawfast.py)、四角を行ごとに
+  (tools/custom/sc8850_rectfast.py)、純正のロゴの後の自前の起動画面 (tools/custom/sc8850_splash.py)、レベルメーターを 1 秒に
+  40 回書き換え (tools/custom/sc8850_meterfps.py)、バグ #10、#4、#17、#20、#25、#26 と XG モードのバグ #31-#33 の直し (tools/custom/sc8850_bugfix.py)、ALL の画面のメーターの棒を
+  じかに書く (tools/custom/sc8850_allmeter.py) とその題を変わったときだけ描き直す (tools/custom/sc8850_hdrskip.py)、演奏画面の
+  メーターの棒を 1 回でまとめて描く (tools/custom/sc8850_playmeter.py)、PRON の要求の処理から無駄な写しを除く
+  (tools/custom/sc8850_pronfast.py)、部分 / 圧縮のビットマップの更新のための表示の SysEx の番地の追加
+  (tools/custom/sc8850_bitmapfx.py)、USB のサブ MCU のプログラムにクラス準拠の USB MIDI の記述子 (tools/custom/sc8850_usbmidi.py)、USB-MIDI の
+  入力を安く (tools/custom/sc8850_usbfast.py)、ボイスの奪い合いで止まるのの直し (tools/custom/sc8850_notefix.py)、ファームが無視する XG の
+  パラメーターのための XG -> GS の橋渡し (tools/custom/sc8850_xgbridge.py: Variation / Insertion のエフェクトを EFX へ、コーラス / リバーブ / EQ のパラメーター、送り)、GS に対応するもののない XG の追加 (tools/custom/sc8850_xgextra.py: Velocity Limit、Pitch EG、ドラムの鍵ごとの Pitch Fine / Cutoff / Resonance / EG)、
+  第 70 回の #22 / #24 (EFX の順番) と #35 (起動時に、ないキューへ送る) の直し (tools/custom/sc8850_bugfix2.py)、
+  パラメトリック EQ の記録を、表示する周波数に合わせて作り直す (#19、tools/custom/sc8850_peqfix.py)、
+  USB でのプログラムのフラッシュの書き換え (tools/custom/sc8850_usbflash.py、表示の SysEx 30 xx xx を bitmapfx の stub を通して)、
+  パートのレベルメーターと入力の詰まりの回数を USB で出す (tools/custom/sc8850_meterout.py、その処理を通して 30 0E / 30 0F)、
+  USB-MIDI の出力を安く (tools/custom/sc8850_usbout.py)、
+  GS リセットを速く (tools/custom/sc8850_resetfast.py: ROM の 1 バイトずつの写しの代わりに long で写し、ドラムセットの写しを複製し、
+  0xff の埋めとパートの消去を long で)、
+  ポート C / D でもコーラスとディレイを両方 (tools/custom/sc8850_sendlend.py: 空いたパートのセルを、両方要るパートに貸す、#41)、
   EFX の切り替えを速く (tools/custom/sc8850_efxwait.py: 設定の空ループを実時間で打ち切る、tools/custom/sc8850_efxswitch.py: 切り替え中は
   待ちを飛ばし、上げ下げを一気に (出力は 4 ずつ)、段階 1 / 5 の刻みを 1 に。厚い曲で EFX の切り替えが 1 秒ほど無音になる),
   ASGN のスタックを内蔵 RAM に戻す (tools/custom/sc8850_stackfit.py: 内蔵 RAM の PRON / SERV のスタックを測った量に詰める)、
@@ -29,8 +29,8 @@
   XG の Chorus を MU1000 に合わせる (tools/custom/sc8850_xgcho.py: 種類ごとの値、P1〜P4 の換算の表、Return の倍率、XG On で CHORUS1。開発版だけ)。
   ALL モードの INST MAP をその機種として鳴らす (tools/custom/sc8850_mapcap.py: CC#32 = 1〜4 が TONE MAP-0 より大きければ TONE MAP-0 に下げる。開発版だけ)。
 
-    local/venv/bin/python tools/custom/sc8850_mods.py --lines > patch.txt      (xptrace progpatch lines)
-    local/venv/bin/python tools/custom/sc8850_mods.py IN.bin OUT.bin            (e.g. on the Build 0004 image)
+    local/venv/bin/python tools/custom/sc8850_mods.py --lines > patch.txt      (xptrace の progpatch の行)
+    local/venv/bin/python tools/custom/sc8850_mods.py IN.bin OUT.bin            (例: Build 0004 の像に)
 """
 import os
 import sys
@@ -96,8 +96,8 @@ BASE = 0x200000
 
 
 def patches(img, splash=None, splash_ms=SP.SHOW_MS, generic=False, romdump=False):
-    """splash: 160 x 64 bool image (None: the text placeholder of tools/custom/sc8850_splash.py); splash_ms: shown until this
-    many ms after the program's first LCD flush.
+    """splash: 160 x 64 の真偽の絵 (None: tools/custom/sc8850_splash.py の文字の仮の絵)。splash_ms: プログラムの最初の液晶への転送から
+    この ms まで出す。
     generic: 汎用版 (専用ソフト向けの実装を抜く)。8850SEQ 用のメーター・回数の出力 (sc8850_meterout.py) を入れず、
     USB 書き換えは書き換えの 5 命令だけ (解析の道具用の BENCH・DIAG・PEEK / POKE・LSP の読み書きと起動計時を入れない)。
     液晶ビットマップの差分表示 (sc8850_bitmapfx.py の 20 1n / 21 / 22) も入れない。2026-12-16 からの方針 (ユーザー): 専用の SysEx を送らないと
@@ -111,7 +111,7 @@ def patches(img, splash=None, splash_ms=SP.SHOW_MS, generic=False, romdump=False
     F1 + F4 で液晶を止める・書き換えと吸い出しの画面も汎用版に。開発版だけに残すのは、専用ソフト向け (メーター出力 30 0E / 0F・
     解析の命令) と開発機の配線が前提のもの (起動の立ち上げ直し・書き換え後の自動の再起動) だけ。"""
     out = list(SU.patches(img))
-    su = bytearray(img)                      # SERV's hot code is relocated from the speed-up-patched image
+    su = bytearray(img)                      # SERV のよく走るコードは、速くする直しを当てた像から移す
     for a, d in out:
         su[a - BASE:a - BASE + len(d)] = d
     sr = [(BASE + o, d) for o, d in SR.image_patches(bytes(su))]
@@ -124,7 +124,7 @@ def patches(img, splash=None, splash_ms=SP.SHOW_MS, generic=False, romdump=False
     out += [(BASE + o, d) for o, d in RF.image_patches(bytes(img))]
     if not os.environ.get('MODS_NO_DEV'):   # 起動画面 (2026-12-16 から汎用版にも: 改造 ROM であることの表示、local/firmware/splash/splash_generic.pbm)。MODS_NO_DEV=1: 開発用の常駐分を抜いて比べる (2026-10-21)
         out += [(BASE + o, d) for o, d in SP.image_patches(bytes(img), splash, splash_ms)]
-    tmp = bytearray(img)                     # the meter-rate stub calls the play-screen meter through the mode display hook
+    tmp = bytearray(img)                     # メーターの速さの stub は、モードの表示のフックを通して演奏画面のメーターを呼ぶ
     for a, d in out:
         tmp[a - BASE:a - BASE + len(d)] = d
     out += [(BASE + o, d) for o, d in MF.image_patches(bytes(tmp))]
@@ -143,8 +143,8 @@ def patches(img, splash=None, splash_ms=SP.SHOW_MS, generic=False, romdump=False
     spans = lambda ps: [(o, o + len(d)) for o, d in ps]
     hit = lambda o, d, sp: any(o < e and o + len(d) > s for s, e in sp)
     out += [(BASE + o, d) for o, d in xg]
-    out += [(BASE + o, d) for o, d in bf if not hit(o, d, spans(xb) + spans(xe) + spans(xg))]   # the bridge replaces the #31 stepper pool words and the
-    out += [(BASE + o, d) for o, d in xb if not hit(o, d, spans(xe) + spans(xd))]                # direct-entry skip block; the extras the bridge's XG On pools
+    out += [(BASE + o, d) for o, d in bf if not hit(o, d, spans(xb) + spans(xe) + spans(xg))]   # 橋渡しは #31 の進め役の pool 語と
+    out += [(BASE + o, d) for o, d in xb if not hit(o, d, spans(xe) + spans(xd))]                # 直の入口の読み飛ばしのブロックを置き換える。追加は橋渡しの XG On の pool を置き換える
     out += [(BASE + o, d) for o, d in xe]
     out += [(BASE + o, d) for o, d in xd]
     if True:                                 # ALL モードの INST MAP をその機種として鳴らす (2026-10-25。2026-12-16 から汎用版にも、ただし外からの切り替え 30 11 は汎用版の振り分けにない)
@@ -182,7 +182,7 @@ def patches(img, splash=None, splash_ms=SP.SHOW_MS, generic=False, romdump=False
     tmp = bytearray(img)
     for a, d in out:
         tmp[a - BASE:a - BASE + len(d)] = d
-    out = [(a, d) for a, d in out if not (a in SR.DRAW_LITERALS and len(d) == 4)]   # the '!' overlay chains behind the mode display's stubs
+    out = [(a, d) for a, d in out if not (a in SR.DRAW_LITERALS and len(d) == 4)]   # '!' の重ね描きはモードの表示の stub の後ろにつながる
     sf = [(BASE + o, d) for o, d in SF.image_patches(bytes(img))]   # ASGN のスタックを内蔵 RAM に戻す (servram の表の値を差し替え、2026-10-21)
     sfa = {a for a, _ in sf}
     out = [(a, d) for a, d in out if a not in sfa] + sf
@@ -201,7 +201,7 @@ def patches(img, splash=None, splash_ms=SP.SHOW_MS, generic=False, romdump=False
         out += [(BASE + o, d) for o, d in OB.image_patches(bytes(tmp_ob))]
     late = [(BASE + o, d) for o, d in SR.late_patches(bytes(tmp))]
     out = [(a, d) for a, d in out if not any(a == la and len(d) == len(ld) for la, ld in late)] + late   # 内蔵 RAM の像は最後の像で作り直したものに
-    tmp = bytearray(img)                     # the USB output's SCRX flag chains behind usbfast's flag stub
+    tmp = bytearray(img)                     # USB の出力の SCRX の旗は usbfast の旗の stub の後ろにつながる
     for a, d in out:
         tmp[a - BASE:a - BASE + len(d)] = d
     uo = [(BASE + o, d) for o, d in UO.image_patches(bytes(tmp))]
@@ -224,7 +224,7 @@ def patches(img, splash=None, splash_ms=SP.SHOW_MS, generic=False, romdump=False
         lits = {a for a, d in lo if len(d) == 4}
         out = [(a, d) for a, d in out if not (a in lits and len(d) == 4)] + lo
     if not generic and not os.environ.get('MODS_NO_DEV'):
-        tmp = bytearray(img)                 # the level / count output chains behind the meter-rate stub on MAIN's tick
+        tmp = bytearray(img)                 # レベル / 回数の出力は、MAIN の刻みでメーターの速さの stub の後ろにつながる
         for a, d in out:
             tmp[a - BASE:a - BASE + len(d)] = d
         mo = [(BASE + o, d) for o, d in MO.image_patches(bytes(tmp), romdump)]

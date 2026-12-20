@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Hardware: how a system effect's tail ends (decays to digital silence, or settles into a residual). Records the module's
-digital output (ffmpeg, avfoundation device "SC-8850 Capture", 32 kHz 24-bit) while sending a setup and a 1.5 s piano chord
-over USB Part A (the shared stimulus tools/common/sc8850_stimulus.py, the emulator tools send the same), and stops as soon as the output has been exactly 0 for SILENT seconds after the release (or at MAX).
-Writes a 24-bit WAV and prints rms / nonzero / DC per 10 s.
+"""実機: システム・エフェクトの尾がどう終わるか (デジタルの無音まで減衰するか、残りに落ち着くか)。本体の
+デジタル出力を録り (ffmpeg、avfoundation の装置 "SC-8850 Capture"、32 kHz 24 ビット)、その間に USB の Part A で設定と 1.5 s のピアノの和音を
+送る (共通の刺激 tools/common/sc8850_stimulus.py。エミュの道具も同じものを送る)。リリースの後に出力が SILENT 秒ちょうど 0 になったらすぐ止める (または MAX で)。
+24 ビットの WAV を書き、10 s ごとに rms / 0 でない割合 / DC を出す。
 
     local/venv/bin/python tools/hwtest/sc8850_hwtest_tail.py OUT.wav --delay-macro 2 --delay-fb 127 [--max 300] [--silent 5]
     local/venv/bin/python tools/hwtest/sc8850_hwtest_tail.py OUT.wav --chorus-macro 6 --chorus-fb 127
@@ -27,7 +27,7 @@ SR = 32000
 
 
 def setup(a):
-    """the shared stimulus (tools/common/sc8850_stimulus.py), the same one the emulator tools send"""
+    """共通の刺激 (tools/common/sc8850_stimulus.py)。エミュの道具が送るものと同じ"""
     params = [tuple(int(x) for x in pv.split('=')) for pv in a.efx_param or []]
     return S.efx_tail(efx_type=int(a.efx_type, 16) if a.efx_type is not None else None, efx_params=params, seed=a.seed,
                       sys0=a.sys0, delay=(a.delay_macro, a.delay_fb) if a.delay_macro is not None else None,
@@ -45,14 +45,14 @@ def write_wav(path, frames):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('out')
-    ap.add_argument('--efx-type', help='insertion effect type, hex MSB LSB (e.g. 0122)')
-    ap.add_argument('--efx-param', action='append', help='n=v: EFX parameter n set to v (repeatable)')
+    ap.add_argument('--efx-type', help='インサーション・エフェクトの種類、16 進の MSB LSB (例 0122)')
+    ap.add_argument('--efx-param', action='append', help='n=v: EFX のパラメーター n を v に (繰り返せる)')
     ap.add_argument('--delay-macro', type=int)
     ap.add_argument('--delay-fb', type=int)
     ap.add_argument('--chorus-macro', type=int)
     ap.add_argument('--chorus-fb', type=int)
-    ap.add_argument('--seed', type=int, default=0, help='stimulus variant 0-11 (sc8850_stimulus.SEEDS)')
-    ap.add_argument('--sys0', action='store_true', help='reverb / chorus / delay levels 0')
+    ap.add_argument('--seed', type=int, default=0, help='刺激の変種 0-11 (sc8850_stimulus.SEEDS)')
+    ap.add_argument('--sys0', action='store_true', help='リバーブ / コーラス / ディレイのレベルを 0 に')
     ap.add_argument('--max', type=float, default=300)
     ap.add_argument('--silent', type=float, default=5)
     a = ap.parse_args()
@@ -63,7 +63,7 @@ def main():
     def play():
         time.sleep(0.5)
         subprocess.run([H.SYSEXIO, H.PORT] + setup(a) + ['listen:0.1'], capture_output=True)
-        released[0] = sum(len(c) for c in chunks) // 6        # frames recorded when the release went out
+        released[0] = sum(len(c) for c in chunks) // 6        # リリースを送ったときに録れていたフレームの数
     threading.Thread(target=play, daemon=True).start()
     zeros, total, stop = 0, 0, 'max'
     while total < a.max * SR:
@@ -92,7 +92,7 @@ def main():
     nz = np.nonzero(np.any(v != 0, axis=1))[0]
     last = nz[-1] / SR - rel if len(nz) else None
     peak = int(np.abs(v).max()) if len(v) else 0
-    if peak < 10000:            # the chord never sounded: the module did not take the setup (round 90: it stalled)
+    if peak < 10000:            # 和音が鳴らなかった: 本体が設定を受けなかった (第 90 回: 止まっていた)
         stop = 'INVALID (no sound, peak %d)' % peak
     print(f'{a.out}: stopped by {stop} at {len(v) / SR - rel:.1f} s after the release; last nonzero '
           + (f'{last:.2f} s after the release' if last is not None else 'none'))
@@ -100,7 +100,7 @@ def main():
     for t in range(0, int((len(v) - r0) / SR), 10):
         seg = v[r0 + t * SR:r0 + (t + 10) * SR].astype(float)
         if len(seg):
-            print(f'  {t:4d} s: rms {np.sqrt((seg ** 2).mean()):10.1f}  nonzero {(seg != 0).mean():.2f}  dc {seg.mean():+.1f}')
+            print(f'  {t:4d} s: rms {np.sqrt((seg ** 2).mean()):10.1f}  0 でない割合 {(seg != 0).mean():.2f}  dc {seg.mean():+.1f}')
 
 
 if __name__ == '__main__':

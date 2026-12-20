@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""A 160 x 64 image as the SC-8850's stock full-screen bitmap SysEx (no firmware change needed), for trying a start-up
-image on the hardware.
+"""160 x 64 の像を、SC-8850 の純正の全画面ビットマップの SysEx にする (ファームの変更は要らない)。実機で起動の
+画面を試すため。
 
-Stock handler (program ROM 0x20d09c / 0x20cf4a): Roland model ID 0x45 (display), DT1 to address 20 0n 00, n = 0..15,
-108 data bytes each = 1728 bytes = 64 rows x 27 bytes, 6 pixels per byte (bit 5 = leftmost, 1 = dark; the last 2 of the
-162 columns are off screen). 0x21f084 copies page n into the display buffer; page 15 raises the "show" flag, and the
-image then covers the whole screen for a few seconds before the play screen returns (emulator: shown 0.2-1.2 s after the
-last page, gone at 5 s). Other addresses of model 0x45: 10 00 00 = text in the title line, 10 01 00 = 16 x 16 dots in
-the meter frame (SC-55 style).
+純正の係 (プログラム ROM 0x20d09c / 0x20cf4a): Roland のモデル ID 0x45 (表示)、番地 20 0n 00 への DT1、n = 0..15、
+各 108 データ・バイト = 1728 バイト = 64 行 x 27 バイト、1 バイトに 6 画素 (ビット 5 = 左端、1 = 暗。162 列のうち
+最後の 2 列は画面の外)。0x21f084 がページ n を表示のバッファーに写す。ページ 15 で「出す」旗が立ち、
+像は数秒間画面全体を覆ってから演奏の画面に戻る (エミュ: 最後のページの 0.2-1.2 s 後に出て、
+5 s で消える)。モデル 0x45 のほかの番地: 10 00 00 = 題の行の文字、10 01 00 = メーターの枠の 16 x 16 ドット
+(SC-55 の流儀)。
 
     local/venv/bin/python tools/custom/sc8850_bitmap_sysex.py IMAGE.png OUT.mid [--invert] [--repeat SECONDS] [--dev 10]
 """
@@ -24,7 +24,7 @@ ROWS, ROW_BYTES, PAGES, PAGE_BYTES = 64, 27, 16, 108
 
 
 def pack(img):
-    """img: (64, 160) bool, True = dark -> 1728 bytes."""
+    """img: (64, 160) の bool、True = 暗 -> 1728 バイト。"""
     out = []
     for y in range(ROWS):
         for b in range(ROW_BYTES):
@@ -51,7 +51,7 @@ if __name__ == '__main__':
     ap.add_argument('image')
     ap.add_argument('out')
     ap.add_argument('--invert', action='store_true')
-    ap.add_argument('--repeat', type=float, default=0, help='send again every N seconds for 30 s (keeps it on screen)')
+    ap.add_argument('--repeat', type=float, default=0, help='30 s の間、N 秒ごとに送り直す (画面に出し続ける)')
     ap.add_argument('--dev', type=lambda s: int(s, 16), default=0x10)
     a = ap.parse_args()
     msgs = messages(SP.load(a.image, a.invert), a.dev)
@@ -60,6 +60,6 @@ if __name__ == '__main__':
         for m in msgs:
             ev.append((t, m)); t += 0.04
         t += a.repeat - 0.04 * len(msgs) if a.repeat else 0
-    ev.append((t + 6.0, bytes([0xB0, 0x07, 100])))          # the last event marks the end
+    ev.append((t + 6.0, bytes([0xB0, 0x07, 100])))          # 最後のイベントが終わりの印
     open(a.out, 'wb').write(smf(ev, 'SC-8850 bitmap: ' + os.path.basename(a.image)))
-    print(a.out, len(msgs), 'messages of', len(msgs[0]), 'bytes')
+    print(a.out, len(msgs), '通、1 通', len(msgs[0]), 'バイト')

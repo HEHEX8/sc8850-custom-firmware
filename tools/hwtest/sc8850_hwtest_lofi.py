@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Hardware test for the stuck tone heard on Build 0005 (2026-10-03): demo song 01 WALL FIVE MIX sent over DIN left
-a saturated 2823 Hz tone (L = R, about -9 dBFS RMS) that started right after the song switched the insertion EFX to
-Lo-Fi 1 (101.9 s) and never stopped. The emulator does not reproduce it.
+"""Build 0005 で聞こえた張り付いた音 (2026-10-03) の実機の試験: デモ曲 01 WALL FIVE MIX を DIN で送ると、
+飽和した 2823 Hz の音 (L = R、RMS 約 -9 dBFS) が残った。曲が挿入 EFX を Lo-Fi 1 に切り替えた直後 (101.9 秒) に
+始まり、止まらなかった。エミュでは再現しない。
 
-The SMF repeats only that part: GS reset; the song's EFX SysEx at 101.911-101.941 s (Lo-Fi 1, Pre Filter 5,
-Lo-Fi Type 6, Post Filter 5, sends 0x4c / 0x4c, part 10 EFX on); drums on part 10 for 6 s; 12 s of silence; GS reset;
-5 s of silence. A stuck tone shows as sound in the silent parts.
+SMF はその部分だけを繰り返す: GS リセット。101.911-101.941 秒の曲の EFX の SysEx (Lo-Fi 1、Pre Filter 5、
+Lo-Fi Type 6、Post Filter 5、送り 0x4c / 0x4c、パート 10 の EFX を入れる)。パート 10 のドラムを 6 秒。12 秒の無音。GS リセット。
+5 秒の無音。張り付いた音は、無音の部分の音として見える。
 
     local/venv/bin/python tools/hwtest/sc8850_hwtest_lofi.py local/hwtest/SC8850_LOFI1_STUCK.mid
 """
@@ -30,7 +30,7 @@ def events():
         for key, at in ((36, 0.0), (42, 0.125), (38, 0.25), (42, 0.375)):
             ev += [(t + at, bytes([0x99, key, 127])), (t + at + 0.1, bytes([0x89, key, 0]))]
         t += 0.5
-    ev += [(20.0, GS_RESET), (25.0, bytes([0xb0, 0x07, 100]))]   # the last event marks the end
+    ev += [(20.0, GS_RESET), (25.0, bytes([0xb0, 0x07, 100]))]   # 最後の事象が終わりの印
     return ev
 
 

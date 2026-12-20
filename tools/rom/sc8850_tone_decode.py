@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Decodes the SC-8850 tone partial parameters (0x6e bytes each) by changing one byte at a
-time in the data ROM and reading what the firmware then programs into the XP voices
-(tools/common/xp_probe.py). Nothing is fitted to audio: each byte is identified by the register it
-moves (pitch, filter cutoff/Q, amplitude, amp modulation, mixer/pan, wave address).
+"""SC-8850 の音色のパーシャルのパラメーター (各 0x6e バイト) を、データ ROM の 1 バイトずつを
+変えて、ファームが XP のボイスに書く値を読んで解く (tools/common/xp_probe.py)。音には何も
+合わせない: 各バイトは、それが動かすレジスターで見分ける
+(ピッチ、フィルターのカットオフ / Q、振幅、振幅の変調、ミキサー / パン、波形の番地)。
 
     local/venv/bin/python tools/rom/sc8850_tone_decode.py sweep  --tone 81 > local/definitions/partial_sweep.txt
 """
@@ -19,12 +19,12 @@ import xp_probe as X  # noqa: E402
 
 DATA = X.ROMS + '/sc8850_data.bin'
 MAP = os.path.join(X.ROOT, 'local', 'rom', '8850map.json')
-QUAD = 0xa5100          # 4-partial tones: name, 0x24 header, 4 partials (0x1e8 each); 128 of them up to 0xb4500
+QUAD = 0xa5100          # 4 パーシャルの音色: 名前、0x24 の頭、4 パーシャル (各 0x1e8)。0xb4500 まで 128 個
 QUAD_SIZE = 0x1e8
-PROGRAMS = 0xfc4ce      # program tables: 0x100 each, a u16 per program (see program_entry)
-SELECT = 0x109dce       # 128 bytes: LSB -> map id; then 128 bytes per map id: MSB -> program table (FF = none)
+PROGRAMS = 0xfc4ce      # プログラムの表: 各 0x100、プログラムごとに u16 (program_entry を見る)
+SELECT = 0x109dce       # 128 バイト: LSB -> マップの id。その後にマップの id ごとに 128 バイト: MSB -> プログラムの表 (FF = なし)
 FIELDS = ['pitch', 'tvfF', 'tvfQ', 'amp', 'ampMod', 'tvaGain', 'mix0', 'mix1', 'wave', 'filter', 'addr']
-TIMES = (0.005, 0.02, 0.05, 0.1, 0.2, 0.4, 0.7, 0.95)      # after note-on (s); plus the same after note-off
+TIMES = (0.005, 0.02, 0.05, 0.1, 0.2, 0.4, 0.7, 0.95)      # ノート・オンの後 (s)。ノート・オフの後にも同じ
 HOLD, TAIL, SNAP = 1.0, 0.6, 64
 
 
@@ -33,9 +33,9 @@ def rom():
 
 
 def program_entry(d, lsb, msb, program):
-    """The firmware's tone reference for a bank select + program change: < 0x4000 a 2-partial record
-    (0x100 + 0x100 n), 0x4000|n the 4-partial record at QUAD + QUAD_SIZE n, 0x6000|n a legato pair,
-    FFFF none (the program table path the firmware follows, checked on the emulator)."""
+    """バンク・セレクト + プログラム・チェンジに対するファームの音色の参照: < 0x4000 は 2 パーシャルのレコード
+    (0x100 + 0x100 n)、0x4000|n は QUAD + QUAD_SIZE n の 4 パーシャルのレコード、0x6000|n はレガートの組、
+    FFFF はなし (ファームがたどるプログラムの表の経路。エミュで確かめた)。"""
     t = d[SELECT + 0x80 * (1 + d[SELECT + lsb]) + msb]
     if t == 0xff:
         return 0xffff
@@ -44,11 +44,11 @@ def program_entry(d, lsb, msb, program):
 
 
 def live_partials(d, tone):
-    """Data ROM offsets of the partials the firmware plays for a tone of local/rom/8850map.json."""
+    """local/rom/8850map.json の音色でファームが鳴らすパーシャルの、データ ROM のずれ。"""
     v = program_entry(d, tone['lsb'], tone['msb'], tone['program'])
     if v & 0xe000 == 0x4000:
-        # a 4-partial tone: the firmware reads only this record (its 0x100-table namesakes are
-        # never read); partials at +0x30, 0x6e apart, FFFF multisample = unused
+        # 4 パーシャルの音色: ファームはこのレコードだけを読む (0x100 の表の同名のものは
+        # 一度も読まれない)。パーシャルは +0x30 から 0x6e おき、マルチサンプル FFFF = 使わない
         a = QUAD + (v & 0x1fff) * QUAD_SIZE
         return [p for p in (a + 0x30 + k * 0x6e for k in range(4)) if d[p + 2:p + 4] != b'\xff\xff']
     if tone['records'] == 1:
@@ -61,7 +61,7 @@ def live_partials(d, tone):
         parts = [a + 0x30 + k * 0x6e for k in range(4)]
         if d[a:a + 12] == name and [int.from_bytes(d[p + 2:p + 4], 'big') for p in parts][:len(ms)] == ms:
             return parts
-    # not in the 4-partial table: the record pair of the 0x100 table
+    # 4 パーシャルの表にない: 0x100 の表のレコードの組
     out = []
     for rec in (tone['record'], tone['record'] + 1):
         base = X.TONES + rec * X.TONE_SIZE
@@ -70,8 +70,8 @@ def live_partials(d, tone):
 
 
 def tone_header(d, tone):
-    """The 0x18-byte tone header (tone level, LFO1...) of the record the tone's partials are in: 0x0c
-    after the start of a 2-partial record (0x100 + 0x100 n) or of a 4-partial one (QUAD + QUAD_SIZE n)."""
+    """音色のパーシャルがあるレコードの 0x18 バイトの音色の頭 (音色のレベル、LFO1...): 2 パーシャルの
+    レコード (0x100 + 0x100 n) か 4 パーシャルのもの (QUAD + QUAD_SIZE n) の始めから 0x0c 後。"""
     a = live_partials(d, tone)[0]
     if QUAD <= a < 0xb4500:
         base = QUAD + (a - QUAD) // QUAD_SIZE * QUAD_SIZE
@@ -96,7 +96,7 @@ def experiment(tone, patches, key=60, vel=100, hold=HOLD, tail=TAIL):
 
 
 def features(seg):
-    """Per voice (in voice order): the registers at TIMES after note-on and after note-off."""
+    """ボイスごとに (ボイスの順で): ノート・オンの後とノート・オフの後の TIMES でのレジスター。"""
     out = []
     on, off = seg['on'], seg['off']
     for kv in sorted(seg['snaps']):
@@ -111,7 +111,7 @@ def features(seg):
 
 
 def diff(fa, fb):
-    """Fields that differ between two feature sets (any voice, any time)."""
+    """2 つの特徴の組で違う欄 (どのボイス、どの時刻でも)。"""
     if len(fa) != len(fb):
         return {'voices': (len(fa), len(fb))}
     changed = {}
@@ -161,7 +161,7 @@ if __name__ == '__main__':
 
 
 def probe(tone, patches, key=60, vel=100, hold=1.0, tail=0.5, snap=False):
-    """One note with the write log on (snapshots only if asked)."""
+    """書きの記録を入れて 1 音 (頼まれたときだけ一瞬の値も)。"""
     s = experiment(tone, patches, key=key, vel=vel, hold=hold, tail=tail)
     s.lines.insert(len(s.lines) - 5, 'writes 1')
     if not snap:
@@ -170,6 +170,6 @@ def probe(tone, patches, key=60, vel=100, hold=1.0, tail=0.5, snap=False):
 
 
 def env_after(seg, bank, voice=None):
-    """(t after note-on, value) plus the note-off time (s)."""
+    """(ノート・オンの後の t, 値) とノート・オフの時刻 (s)。"""
     t, v = X.envelope(seg, bank, voice)
     return t, v, (seg['off'] - seg['on']) / X.SR

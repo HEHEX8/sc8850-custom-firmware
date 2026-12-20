@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""All SH speed-ups together (tools/custom/sc8850_fastcopy.py: SERV state copies and idle slots;
-tools/custom/sc8850_fastparam.py: table dispatch for the parameter read / range switches), as xptrace progpatch
-lines or applied to a program ROM image. Free flash used: 0x2b4000-0x2b41bf and 0x2b8000-0x2d0a6f.
+"""SH の速くする改造をまとめて当てる (tools/custom/sc8850_fastcopy.py: SERV の状態のコピーと空きの枠、
+tools/custom/sc8850_fastparam.py: パラメーターの読み取りと範囲の switch を表で振り分ける)。xptrace の progpatch の行で出すか、
+プログラム ROM の像に当てる。使う空きのフラッシュ: 0x2b4000-0x2b41bf と 0x2b8000-0x2d0a6f。
 
     local/venv/bin/python tools/custom/sc8850_speedup.py --lines > patch.txt
     local/venv/bin/python tools/custom/sc8850_speedup.py IN.bin OUT.bin
@@ -18,13 +18,13 @@ BASE = 0x200000
 
 
 def patches(img):
-    """[(bus address, bytes)] for a program ROM image (the param tables are walked on that image)."""
+    """プログラム ROM の像に当てる [(バスの番地, バイト列)] (パラメーターの表はその像の上でたどる)。"""
     out = [(BASE + off, data) for off, data in FC.image_patches()]
     fp, _ = FP.build(bytearray(img))
     out += fp
-    for a, d in out:     # the free areas must really be free in the input image
+    for a, d in out:     # 空きの場所は、入力の像で本当に空いていなければならない
         if 0x2b4000 <= a < 0x2e0000:
-            assert all(b == 0xff for b in img[a - BASE:a - BASE + len(d)]), f'{a:x} not free'
+            assert all(b == 0xff for b in img[a - BASE:a - BASE + len(d)]), f'{a:x} が空いていない'
     return out
 
 

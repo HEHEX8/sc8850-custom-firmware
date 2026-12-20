@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""User Settings round-trip check (bug hunt): the manual (p.137-138) says WRITE in the EDIT ALL screen saves every sound
-parameter except the user instruments / drums and the system (utility) parameters, and LOAD (or power-on with
-Startup = User) brings them back. Moves every one-byte parameter of the parameter ID table away from its power-on value
-(as tools/bughunt/sc8850_reset_check.py does), writes the User Settings from the panel, and compares the firmware's own
-getter values (rangescan all, parts 0-15) in four runs:
-  changed        right after the changes
-  reset          WRITE, GS reset                         (control: what the reset alone puts back)
-  load           WRITE, GS reset, LOAD (SHIFT + DRUM, ENTER)
-  boot           WRITE, Startup = User saved in UTIL SYSTEM, reboot
-Reports the parameters whose value after 'load' / 'boot' differs from 'changed'.
+"""ユーザー設定 (User Settings) の書いて戻す検査 (バグ探し / bug hunt): 説明書 (p.137-138) によると、EDIT ALL の画面の WRITE は、
+ユーザーの楽器 / ドラムとシステム (ユーティリティー) のパラメーターを除く、音のパラメーターをすべて保存し、LOAD (または
+Startup = User での電源投入) でそれを戻す。パラメーター ID の表の 1 バイトのパラメーターをすべて電源投入時の値から動かし
+(tools/bughunt/sc8850_reset_check.py と同じように)、パネルからユーザー設定を書き、ファーム自身の読み出し関数 (getter)
+の値 (rangescan all、パート 0〜15) を 4 つの実行で比べる:
+  changed        変えた直後
+  reset          WRITE、GS リセット                       (対照: リセットだけで戻るもの)
+  load           WRITE、GS リセット、LOAD (SHIFT + DRUM、ENTER)
+  boot           WRITE、UTIL SYSTEM で Startup = User を保存、再起動
+'load' / 'boot' の後の値が 'changed' と違うパラメーターを報告する。
 
     local/venv/bin/python tools/bughunt/sc8850_usersettings_check.py OUT.json
 """
@@ -27,7 +27,7 @@ from sc8850_ui import BTN, SR  # noqa: E402
 
 
 def press(*names, hold=0.1, after=0.4):
-    """Buttons down at the same instant (ALL / UTIL need it), up in reverse."""
+    """ボタンを同じ時刻に押し (ALL / UTIL にはそれが要る)、逆の順で離す。"""
     return [f'button {BTN[n]} 1' for n in names] + [f'wait {int(hold * SR)}'] + \
            [f'button {BTN[n]} 0' for n in reversed(names)] + [f'wait {int(after * SR)}']
 
@@ -70,9 +70,9 @@ def main():
         diff = sorted((k, base[k], res[r].get(k)) for k in base if res[r].get(k) != base[k])
         byid = {}
         for (pid, sub), x, y in diff:
-            byid.setdefault(pid, []).append(f'{sub}: {x}->{y}' + (' (power-on value)' if y == pw.get((pid, sub)) else ''))
+            byid.setdefault(pid, []).append(f'{sub}: {x}->{y}' + (' (電源投入時の値)' if y == pw.get((pid, sub)) else ''))
         out[r] = {str(pid): {'address': names.get(pid, '?'), 'parts': v} for pid, v in byid.items()}
-        print(f'{r}: {len(byid)} parameters differ from the changed state ({len(diff)} values)', flush=True)
+        print(f'{r}: 変えた状態と違うパラメーター {len(byid)} 個 (値 {len(diff)} 個)', flush=True)
     json.dump(out, open(a.out, 'w'), indent=1)
 
 

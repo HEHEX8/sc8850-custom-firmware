@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-"""Builds the app's sound module definition of the SC-8850 from the ROM analysis.
+"""ROM の解析から、アプリ向けの SC-8850 の音源の定義を作る。
 
   tools/rom/make_module_definition.py [out]
 
-Reads local/definitions/sc8850_maps_all.json and sc8850_kits_all.json (decoded from the
-module's data ROM and checked on the firmware emulation) and writes SC-8850.module: every tone
-of the four maps (LSB 1-4), the hidden XG-layout map (LSB 119), the GM2 bank (MSB 121 / LSB 122),
-the drum kits with their sounding keys, the user instruments' and user drum sets' factory
-contents, and the selection rules the firmware follows (a program change to a tone or kit that
-does not exist is ignored; LSB 0 selects the part's map; MSB is ignored on a drum part ...).
+local/definitions/sc8850_maps_all.json と sc8850_kits_all.json (本体のデータ ROM から読み解き、ファームのエミュで確かめたもの) を
+読み、SC-8850.module を書く: 4 つのマップ (LSB 1-4) の全音色、隠れた XG の並びのマップ (LSB 119)、GM2 のバンク
+(MSB 121 / LSB 122)、鳴るキー付きのドラムキット、ユーザー音色とユーザー・ドラムセットの工場出荷の中身、
+ファームが従う選び方の決まり (ない音色やキットへのプログラム・チェンジは無視、LSB 0 はパートのマップを選ぶ、
+ドラムパートでは MSB を無視 ...)。
 
-The output is data from the module's ROM: it stays on this machine (default: the app's
-instruments folder) and is not part of the repository.
+出力は本体の ROM から取ったデータなので、この機械の中だけに置き (既定: アプリの音色のフォルダー)、倉庫には入れない。
 """
 import json
 import os
@@ -28,7 +26,7 @@ def main():
     kits = json.load(open(os.path.join(DEFS, "sc8850_kits_all.json")))
     extra = maps["extra"]
 
-    tones = []          # [lsb (map), msb, program 1-128, name]
+    tones = []          # [lsb (マップ), msb, プログラム 1-128, 名前]
     for m, entries in maps["maps"].items():
         for t in entries:
             tones.append([int(m), t["msb"], t["program"], t["name"]])
@@ -38,13 +36,13 @@ def main():
     def keys(k):
         return {str(x["key"]): x["name"] for x in k["keys"]}
 
-    drum_kits = []      # [lsb (map), program 1-128, name, {key: name}]
+    drum_kits = []      # [lsb (マップ), プログラム 1-128, 名前, {キー: 名前}]
     for m, entries in kits["kits"].items():
         for k in entries:
             drum_kits.append([int(m), k["program"], k["name"], keys(k)])
     for k in extra["hiddenMapLsb119"]["kits"]:
         drum_kits.append([119, k["program"], k["name"], keys(k)])
-    # user drum sets 65 / 66 (maps 2-4): their factory contents are ROM kits (SC-88 STANDARD 1,
+    # ユーザー・ドラムセット 65 / 66 (マップ 2-4): 工場出荷の中身は ROM のキット (SC-88 STANDARD 1、
     # SC-55 STANDARD)
     by = {(m, p): (n, ks) for m, p, n, ks in drum_kits}
     factory = {65: by[(2, 1)], 66: by[(1, 1)]}
@@ -53,7 +51,7 @@ def main():
             name, ks = factory[s["program"]]
             drum_kits.append([int(m), s["program"], s["default_name"], ks])
 
-    gm2 = [[t["lsb"], t["program"], t["name"]] for t in extra["gm2"]]           # [variation, program, name]
+    gm2 = [[t["lsb"], t["program"], t["name"]] for t in extra["gm2"]]           # [バリエーション, プログラム, 名前]
     gm2_kits = [[k["program"], k["name"], keys(k)] for k in extra["gm2Kits"]]
     user = {msb: [[u["program"], u["default_name"]] for u in extra["userInstruments"][f"msb{msb}"]] for msb in (64, 65)}
 
@@ -64,28 +62,28 @@ def main():
         "source": "SC-8850 data ROM R01561945 (tone maps, kits, display names), selection rules observed on the "
                   "firmware emulation (control program R01678145); built by tools/rom/make_module_definition.py",
         "rules": {
-            "maps": [1, 2, 3, 4, 119],          # LSB values that select a map
-            "partMapDefault": 4,                # LSB 0: the part's map (40 4x 01), SC-8850 map at power-on
-            "gm2Lsb": 122,                      # LSB 122: GM2 map, MSB = variation
-            "gm2Msb": 121,                      # MSB 121: GM2 tone, LSB = variation (any map); makes a drum part melodic
-            "gm2DrumMsb": 120,                  # MSB 120: GM2 kit with these programs (makes the part a drum part)
+            "maps": [1, 2, 3, 4, 119],          # マップを選ぶ LSB の値
+            "partMapDefault": 4,                # LSB 0: パートのマップ (40 4x 01)、電源投入時は SC-8850 のマップ
+            "gm2Lsb": 122,                      # LSB 122: GM2 のマップ、MSB = バリエーション
+            "gm2Msb": 121,                      # MSB 121: GM2 の音色、LSB = バリエーション (どのマップでも)。ドラムパートをメロディーにする
+            "gm2DrumMsb": 120,                  # MSB 120: これらのプログラムの GM2 のキット (パートをドラムパートにする)
             "gm2DrumPrograms": [1, 9, 17, 25, 26, 33, 41, 49, 57],
-            "userInstrumentMsbs": [64, 65],     # user instruments: maps 2-4 (map 1: ignored)
-            "missing": "ignore",                # a program change to nothing: the part keeps its tone
+            "userInstrumentMsbs": [64, 65],     # ユーザー音色: マップ 2-4 (マップ 1 では無視)
+            "missing": "ignore",                # 何もない所へのプログラム・チェンジ: パートは音色を保つ
             "drumIgnoresMsb": True,
-            # hidden XG mode (emulator, xgtest/xgmap/xgparam in sc8850-dev:/root/domino_work/maps): XG System On
-            # (43 1n 4C 00 00 7E 00) switches the firmware to XG bank rules over the LSB 119 map, until a GS reset or
-            # GM / GM2 System On; XG parameter SysEx (part mode 08 pp 07, bank / program 08 pp 01-03) work only then.
-            # MSB 127: kit = program (programs 121-128: standard kit, others without a kit ignored); MSB 126: SFX kits
-            # (program 1-2 = kits 121-122), programs 9 and up the GM2 kit of program - 8 (9 = GM2 STANDARD ... 65 = GM2 SFX;
-            # every program probed with a sentinel kit, xg126.py), others ignored; MSB 64: the SFX tones
-            # (variation 125, LSB ignored); any other MSB: LSB = variation (missing: ignored, LSB 101 and up: variation 0 -
-            # the table has variation-101 entries and the SFX tones as 125, but those LSBs play variation 0; the SFX tones
-            # only through MSB 64).
-            # Part 10 starts as the standard kit, the others as variation 0; MSB 0 on part 10 makes it melodic.
-            # LSB 64 / 65: the user instruments (MSB 64 / 65), only for the programs XG has those variations for
-            # (emulator xg6465.py: every program with a sentinel tone before it, program 81 rechecked with another sentinel
-            # in xg81.py; names = the user instruments' contents)
+            # 隠れた XG モード (エミュ、sc8850-dev:/root/domino_work/maps の xgtest/xgmap/xgparam): XG System On
+            # (43 1n 4C 00 00 7E 00) で、ファームは LSB 119 のマップの上で XG のバンクの決まりに切り替わる。GS リセットか
+            # GM / GM2 System On まで続く。XG のパラメーターの SysEx (パート・モード 08 pp 07、バンク / プログラム 08 pp 01-03) はその間だけ効く。
+            # MSB 127: キット = プログラム (プログラム 121-128: 標準のキット、キットのないほかのものは無視)。MSB 126: SFX のキット
+            # (プログラム 1-2 = キット 121-122)、プログラム 9 から上はプログラム - 8 の GM2 のキット (9 = GM2 STANDARD ... 65 = GM2 SFX。
+            # 全プログラムを番兵のキットで探った、xg126.py)、ほかは無視。MSB 64: SFX の音色
+            # (バリエーション 125、LSB は無視)。ほかの MSB: LSB = バリエーション (ないものは無視、LSB 101 から上はバリエーション 0。
+            # 表にはバリエーション 101 の項目と、125 としての SFX の音色があるが、その LSB ではバリエーション 0 が鳴る。SFX の音色は
+            # MSB 64 からだけ)。
+            # パート 10 は標準のキット、ほかはバリエーション 0 で始まる。パート 10 で MSB 0 にするとメロディーになる。
+            # LSB 64 / 65: ユーザー音色 (MSB 64 / 65)。XG にそのバリエーションがあるプログラムだけ
+            # (エミュの xg6465.py: 全プログラムを、前に番兵の音色を置いて試した。プログラム 81 は xg81.py で別の番兵で確かめ直した。
+            # 名前 = ユーザー音色の中身)
             "xg": {"map": 119, "drumMsb": 127, "sfxKitMsb": 126, "sfxKitBase": 120, "sfxToneMsb": 64,
                    "sfxVariation": 125, "variationFallbackFrom": 101, "kitFallbackFrom": 121, "sfxKitGM2Offset": 8,
                    "userVariations": {"64": [5, 8, 11, 13, 17, 19, 20, 24, 28, 32, 34, 39, 40, 50, 51, 53, 54, 55, 56, 60, 63, 64, 67, 76, 81, 83, 84, 85, 86, 88, 89, 90, 91, 92, 93, 94, 96, 97, 98, 99, 100, 101, 102, 103, 104, 109, 112, 118, 119, 120], "65": [8, 17, 19, 20, 32, 34, 39, 50, 51, 53, 56, 81, 83, 85, 88, 90, 91, 92, 93, 94, 96, 97, 98, 99, 100, 102, 103, 104, 118, 119]}},
@@ -99,7 +97,7 @@ def main():
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w") as f:
         json.dump(definition, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"{out}: {len(tones)} tones, {len(drum_kits)} kits, {len(gm2)} GM2 tones, {len(gm2_kits)} GM2 kits")
+    print(f"{out}: 音色 {len(tones)}、キット {len(drum_kits)}、GM2 の音色 {len(gm2)}、GM2 のキット {len(gm2_kits)}")
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
-"""Puts every tools/ subfolder on sys.path, so a tool in one folder imports modules from the others by name.
-Each tool starts with
+"""tools/ の下のフォルダーをすべて sys.path に載せる。あるフォルダーの道具が、ほかのフォルダーのモジュールを名前だけで import できる。
+道具はどれも頭で次を書く
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
     import toolpath  # noqa: E402,F401
-and toolpath.script('name.py') gives the path of another tool (for subprocess calls)."""
+toolpath.script('name.py') はほかの道具のパスを返す (subprocess で呼ぶとき用)。"""
 import os
 import sys
 

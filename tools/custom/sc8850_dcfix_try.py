@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Try DSP patches against the idle-DC limit cycle (bug candidate #14) in the emulator: apply host
-writes to an XP chip (CRAM 0x2c00 + 2 x slot, PRAM 0x3400 + 4 x slot hi/lo) right after the effect
-setup, play a note through reverb / chorus / delay, and report the idle DC 20 s later plus how much
-the effect sound changed against the unpatched run (residual of the difference during the note and
-its tail, dB re the signal).
+"""無音時の DC のリミットサイクル (limit cycle、バグ候補 #14) に効く DSP の当て物をエミュで試す。エフェクトの設定の直後に
+XP チップへホストから書き (CRAM 0x2c00 + 2 x 枠、PRAM 0x3400 + 4 x 枠 の上と下)、リバーブ / コーラス / ディレイを通して音を 1 つ鳴らし、
+20 秒後の無音時の DC と、当てない時と比べてエフェクトの音がどれだけ変わったか (音の間と余韻での差の残り、
+信号に対する dB) を出す。
 
     from sc8850_dcfix_try import trial
     trial([(0, 'cram', 95, 0x1fe0)])
@@ -26,7 +25,7 @@ def writes(patches):
     for chip, kind, slot, value in patches:
         if kind == 'cram':
             out.append(f'xpwrite {chip} {0x2c00 + 2 * slot:x} {value & 0xffff:x}')
-        else:   # pram: high half first (latched), then low half commits
+        else:   # pram: 先に上の半分 (ラッチされる)、下の半分で確定する
             out += [f'xpwrite {chip} {0x3400 + 4 * slot:x} {(value >> 16) & 0xffff:x}',
                     f'xpwrite {chip} {0x3402 + 4 * slot:x} {value & 0xffff:x}']
     return out

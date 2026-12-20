@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Coverage-guided front-panel fuzzing of the SC-8850 firmware in the emulator (bug hunt): random sequences of button
-presses, SHIFT combinations, macros into the user instrument / user drum write screens, encoder turns / pushes and previews, after a random MIDI set-up (GS / XG / GM2, drum
-parts, user drum sets, EFX), judged by the firmware's own error reports, CPU exceptions and the parameter range scan
-(tools/bughunt/sc8850_errwatch.py), with the code trace mapped to the function map: runs that reach functions no run
-has reached yet are kept and their tails mutated.
+"""エミュで SC-8850 のファームの前面パネルを、網羅を手がかりに (coverage-guided) でたらめに叩く (fuzzing、バグ探し)。でたらめな MIDI の
+下準備 (GS / XG / GM2、ドラムのパート、ユーザーのドラムセット、EFX) のあと、ボタンの押下、SHIFT との組み合わせ、ユーザー音色・ユーザードラムの書き込み画面への
+決まった手順 (マクロ)、エンコーダーの回し・押し、試聴をでたらめに並べて送る。判定はファーム自身のエラーの報告、CPU の例外、パラメーターの範囲の
+走査 (tools/bughunt/sc8850_errwatch.py) で行い、コードのトレースを関数の地図に当てる: まだどの走りも届いていない関数に
+届いた走りは残し、その後ろの部分を変えて (mutate) 試す。
 
     local/venv/bin/python tools/bughunt/sc8850_panel_fuzz.py OUTDIR [--runs 400] [--jobs 9] [--actions 120] [--seed 1]
 
-OUTDIR gets log.jsonl (one line per run: set-up, new functions, findings), findings/*.txt (the xptrace script of every
-run with a finding, replayable with the driver) and coverage.json (functions reached, with the never-executed ones of
-local/analysis/funcmap.json marked).
+OUTDIR には log.jsonl (走り 1 つに 1 行: 下準備、新しい関数、見つけたもの)、findings/*.txt (見つけたもののある走りの
+xptrace のスクリプト。ドライバーで再現できる)、coverage.json (届いた関数。local/analysis/funcmap.json で
+一度も実行されていなかったものに印) ができる。
 """
 import argparse
 import collections
@@ -29,9 +29,9 @@ from sc8850_errwatch import ALERTS, TEMPLATES, WRITEPC, classify, watch_writes  
 SR = 32000
 BTN = {n: i for i, n in enumerate('Edit PartLeft PartRight Drum Variation Instrument Effects Exit Enter Shift Solo '
                                       'Mute Dec Inc F1 F2 F3 F4 InstMap ValuePush PreviewPush'.split())}
-NAMES = list(BTN)                                                        # each physical button once
-BTN |= {'CursorDown': BTN['Variation'], 'CursorUp': BTN['Instrument']}   # VAR. / INST: on the part screen they move the
-# cursor to the VAR. / INST field, in lists VAR. is down and INST is up (manual p.159-166; docs/パネル操作.md)
+NAMES = list(BTN)                                                        # 実物のボタンを 1 つずつ
+BTN |= {'CursorDown': BTN['Variation'], 'CursorUp': BTN['Instrument']}   # VAR. / INST: パートの画面では
+# カーソルを VAR. / INST の欄へ動かし、一覧では VAR. が下、INST が上 (説明書 p.159-166、docs/パネル操作.md)
 TOP = ['Edit', 'Effects', 'Drum', 'Instrument', 'InstMap', 'Variation', 'Solo', 'Mute', 'PartLeft', 'PartRight']
 GSR = 'f0 41 10 42 12 40 00 7f 00 41 f7'
 SETUPS = {
@@ -41,19 +41,19 @@ SETUPS = {
     'gm2': ['f0 7e 7f 09 03 f7'],
     'gm1': ['f0 7e 7f 09 01 f7'],
     'drum2': [GSR, 'f0 41 10 42 12 40 11 15 02 18 f7'],
-    'userdrum': [GSR, 'b9 00 40', 'c9 00'],      # bank 64 on the drum part (not a user drum set)
-    'udrumset': [GSR, 'c9 40'],                  # user drum set (program 65)
+    'userdrum': [GSR, 'b9 00 40', 'c9 00'],      # ドラムのパートでバンク 64 (ユーザーのドラムセットではない)
+    'udrumset': [GSR, 'c9 40'],                  # ユーザーのドラムセット (プログラム 65)
     'userbank': [GSR, 'b0 00 40', 'c0 00'],
     'efx': [GSR, 'f0 41 10 42 12 40 03 00 01 23 19 f7', 'f0 41 10 42 12 40 41 22 01 5c f7'],
     'notes': [GSR, '90 3c 64', '99 24 64'],
     'mapsel': [GSR, 'b0 00 00', 'b0 20 01', 'c0 10'],
 }
-MACROS = {                                    # paths random presses practically never find (round 52)
-    'uinst': ['Edit', 'F4', 'F4', 'F3'],      # U.INST: Write User Inst? -> Enter writes
+MACROS = {                                    # でたらめな押下ではまず見つからない道 (第 52 回)
+    'uinst': ['Edit', 'F4', 'F4', 'F3'],      # U.INST: Write User Inst? -> Enter で書く
     'udrum': ['Drum', 'F2'],                  # Write User Drum?
     'udset': ['Drum', 'F3'],                  # Write User Drum Set?
-    'dlist': ['Drum'] + ['CursorDown'] * 18,  # drum edit list down to Assign Group / Rx Note On / Off
-    'all': [('PartLeft', 'PartRight')],       # ALL screen (both down at the same instant)
+    'dlist': ['Drum'] + ['CursorDown'] * 18,  # ドラムの編集の一覧を Assign Group / Rx Note On / Off まで下る
+    'all': [('PartLeft', 'PartRight')],       # ALL 画面 (両方を同じ瞬間に押す)
     'editall': [('PartLeft', 'PartRight'), 'Edit'],
     'util': [('Edit', 'PartLeft')],           # UTILITY: SYSTEM / BULK / INIT / DEMO
 }
@@ -171,11 +171,11 @@ def main():
             return spans[i][2]
         return None
     never = {s[2] for s in spans if s[3]}
-    base_code, base_kinds, _ = run(lines_for('none', []))       # what a run with no actions reports anyway
+    base_code, base_kinds, _ = run(lines_for('none', []))       # 何も操作しない走りでも出てくるもの
     base_k = set(base_kinds)
     seen = {func_of(x) for x in base_code} - {None}
     rng = random.Random(a.seed)
-    corpus = []                                                  # (setup, actions) that reached new functions
+    corpus = []                                                  # 新しい関数に届いた (setup, actions)
     log = open(os.path.join(a.out, 'log.jsonl'), 'w')
     batch_no = 0
     done = 0
@@ -199,7 +199,7 @@ def main():
             seen |= funcs
             agg = collections.defaultdict(lambda: [0, set()])
             for k, n in kinds.items():
-                if k in base_k or k[0] == 'alert':     # 'alert' = the alert table's header, read for every ordinary popup
+                if k in base_k or k[0] == 'alert':     # 'alert' = 警告の表の頭。普通の吹き出し (popup) のたびに読まれる
                     continue
                 key = f'{k[0]}: {k[1]}' if k[0] in ('range', 'exception', 'hang', 'driver exit', 'popup') else k[0]
                 agg[key][0] += n
@@ -219,7 +219,7 @@ def main():
                 print(f'run {done} [{setup}] FINDINGS {findings}', flush=True)
         batch_no += 1
         reached_never = len(seen & never)
-        print(f'{done} runs, functions reached {len(seen)}, of the never-executed {reached_never}/{len(never)}, corpus {len(corpus)}',
+        print(f'走り {done} 回、届いた関数 {len(seen)}、一度も実行されていなかったもののうち {reached_never}/{len(never)}、残した走り (corpus) {len(corpus)}',
               flush=True)
     json.dump({'reached': sorted(seen), 'neverReached': sorted(seen & never)}, open(os.path.join(a.out, 'coverage.json'), 'w'), indent=1)
 

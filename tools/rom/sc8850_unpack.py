@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
-"""Unpacks the SC-8850 wave ROM into playable files: every sample of the data ROM's sample table,
-FCE-DPCM-decoded (tools/rom/sc8850_wave.py), as a 24-bit mono WAV with a smpl chunk (root key, loop),
-plus index.json (sample -> address, root, loop, the multisamples that use it) and
-multisamples.json (key zones).
+"""SC-8850 の波形 ROM を鳴らせるファイルにほどく。データ ROM のサンプルの表のサンプルをすべて
+FCE-DPCM で解き (tools/rom/sc8850_wave.py)、smpl チャンク (基準の鍵、ループ) つきの 24 ビットのモノラルの WAV にする。
+ほかに index.json (サンプル -> 番地、基準の鍵、ループ、それを使うマルチサンプル) と
+multisamples.json (鍵の範囲) を書く。
 
     local/venv/bin/python tools/rom/sc8850_unpack.py DATA.bin local/rom/unpacked [--rate 32000]
 
-The 18-bit accumulator is written left-aligned in 24 bits (x << 6), so no level is lost. The
-samples are stored at 32 kHz. Each sample record carries a fine pitch (+4-5, 0.1 cent, 1024 = 0) the
-firmware adds on playback: it corrects the loop length's rounding (single-cycle loops land within
-1 cent of the root once it is added), so the raw data at 32 kHz is off by that much (Piano 1: the
-data is 4-25 cents sharp). The smpl chunk carries root + fine pitch (unity note and fraction); the
-loop's own fine pitch (+14-15, added once the voice enters the loop) has no place in it and is in
-index.json only.
+18 ビットの累算器 (accumulator) は 24 ビットに左詰めで書く (x << 6) ので、レベルは失わない。
+サンプルは 32 kHz で蓄えてある。サンプルの記録はどれも、ファームが再生のときに足す細かい音高 (+4-5、0.1 セント単位、1024 = 0) を持つ。
+これはループの長さの丸めを直すもので (足すと 1 周期のループは基準の 1 セント以内に収まる)、32 kHz の生のデータは
+その分ずれている (Piano 1: データは 4-25 セント高い)。smpl チャンクには基準 + 細かい音高 (unity note と端数) を入れる。
+ループ自身の細かい音高 (+14-15、ボイスがループに入ると足す) は入れる場所がないので、
+index.json にだけ書く。
 """
 import argparse
 import json
@@ -30,13 +29,13 @@ import sc8850_wave  # noqa: E402
 
 
 def wav24(path, x, rate, root, loop, fine=0.0):
-    """x: int array (18-bit signed). loop: (start, end) frame indices inclusive, or None."""
+    """x: int の配列 (18 ビット符号付き)。loop: (start, end) のフレームの番号 (両端を含む)、または None。"""
     v = (x.astype(np.int32) << 6)
     b = v.astype('<i4').view(np.uint8).reshape(-1, 4)[:, :3].tobytes()
     smpl = b''
     if loop is not None:
         period = round(1e9 / rate)
-        # the data sounds -fine cents off the root: unity note + upward fraction of a semitone
+        # データは基準から -fine セントずれて鳴る: unity note + 半音の上向きの端数
         p = root - fine / 100
         unity = int(np.floor(p))
         frac = min(int(round((p - unity) * 2 ** 32)), 2 ** 32 - 1)
@@ -74,8 +73,8 @@ def main():
         e = {'sample': n, 'bank': b0, 'start': start, 'loop': lp, 'end': end, 'root': s['root'],
              'raw': rom.d[rom.samples_at + n * 22:rom.samples_at + (n + 1) * 22].hex(),
              'usedBy': users.get(n, [])}
-        # two MT_VIO2 samples loop back to a little before their start: decode from the earlier
-        # address; startFrame says where the note begins
+        # MT_VIO2 の 2 つのサンプルは、始まりより少し前へループで戻る: 前の番地から解き、
+        # 音の始まりは startFrame で示す
         first = min(start, lp)
         if not (first <= start <= end and lp <= end) or end - first > 0x100000:
             e['skipped'] = 'address range out of order'
@@ -97,8 +96,8 @@ def main():
               open(os.path.join(a.out, 'index.json'), 'w'), indent=1)
     json.dump(mss, open(os.path.join(a.out, 'multisamples.json'), 'w'), indent=1)
     written = sum(1 for e in index if 'file' in e)
-    print(f'{written}/{rom.sample_count} samples, {frames} frames ({frames / a.rate / 60:.1f} min at {a.rate} Hz), '
-          f'{len(mss)} multisamples, unused samples {sum(1 for e in index if not e["usedBy"])}')
+    print(f'サンプル {written}/{rom.sample_count}、{frames} フレーム ({a.rate} Hz で {frames / a.rate / 60:.1f} 分)、'
+          f'マルチサンプル {len(mss)}、使われないサンプル {sum(1 for e in index if not e["usedBy"])}')
 
 
 if __name__ == '__main__':

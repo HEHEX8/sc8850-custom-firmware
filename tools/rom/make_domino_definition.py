@@ -1,72 +1,72 @@
 #!/usr/bin/env python3
-"""Domino instrument definition (音源定義ファイル) for the Roland SC-8850, built from this project's own analysis.
+"""Roland SC-8850 の Domino の音源定義ファイル。このプロジェクト自身の解析から作る。
 
-Domino (Takabo Soft) reads one ModuleData XML file per module, in Shift_JIS (CP932). This writes one for the
-SC-8850 from the project's data only; the official Takabo file (local/instruments/SC-8850.domino.xml) was used
-as a format reference and to cross-check, not as a source. Inputs (all repo-local):
+Domino (TAKABO SOFT) は音源ごとに 1 つの ModuleData の XML ファイルを Shift_JIS (CP932) で読む。これは SC-8850 用の 1 つを
+プロジェクトのデータだけから書く。Takabo の公式のファイル (local/instruments/SC-8850.domino.xml) は書式の手本と
+突き合わせに使っただけで、元にはしていない。入力 (どれも倉庫の中):
 
-- local/definitions/SC-8850_MIDI.json (tools/rom/make_sc8850_definition.py): the EFX type table of the program ROM
-  (0x26E60, 65 types with Thru), the firmware's SysEx parameter table (every address a macro sends is checked
-  against it), universal SysEx
-- local/definitions/sc8850_efx.json: the owner's manual EFX numbers and names
-- local/definitions/sc8850_efx_domino.json: the EFX parameter pages re-read from the program ROM R01678145 with
-  the display-format-0 items that tools/rom/extract_sc8850_program.py drops (28 parameters of 2V/FB P.Shifter,
-  Lo-Fi 1/2, Kbd Multi), the ROM value-label lists, the per-type defaults read back from the firmware RAM on the
-  88emu emulation, and the EFX type names the LCD shows (data ROM 0x197998)
-- local/definitions/sc8850_maps_all.json: the four tone maps (LSB 1 SC-55, 2 SC-88, 3 SC-88Pro, 4 SC-8850,
-  with the CM-64 banks MSB 126/127 in all four), decoded from the data ROM selector tables (0x109DCE, 0xFC4CE)
-  and checked on the emulation (81,920 selections); names = the LCD display list (data ROM 0x14C78C); plus the
-  GM2 bank, the user instruments and the undocumented LSB 119 map
-- local/definitions/sc8850_kits_all.json: every kit of every map with the keys that sound (every key of every
-  kit played on the emulation), key names from the LCD list (data ROM 0x15C398); kit names = the kit record
-  name the LCD shows. Two kits reuse a ROM kit whose keys have no name of their own in that map, and there the
-  LCD shows another kit's names or '--------' (emulated LCD, all 128 keys of all 155 kits): CM-64/32L (PC 128)
-  is ROM kit 37 in every map, so its keys take the SC-55 map names ('CM Kick', 'CM Snare', ...); the SC-88Pro
-  TR-808 is ROM kit 11 like the SC-8850 TR-808, so its keys 97-127 take the SC-8850 map names
+- local/definitions/SC-8850_MIDI.json (tools/rom/make_sc8850_definition.py): プログラム ROM の EFX のタイプの表
+  (0x26E60、Thru を含む 65 タイプ)、ファームの SysEx のパラメーターの表 (マクロが送るアドレスはすべてこれと
+  突き合わせる)、ユニバーサル SysEx
+- local/definitions/sc8850_efx.json: 取扱説明書の EFX の番号と名前
+- local/definitions/sc8850_efx_domino.json: プログラム ROM R01678145 から読み直した EFX のパラメーターのページ。
+  tools/rom/extract_sc8850_program.py が落とす表示書式 0 の項目 (2V/FB P.Shifter、Lo-Fi 1/2、Kbd Multi の 28 パラメーター)、
+  ROM の値の名前の並び、88emu のエミュでファームの RAM から読み戻したタイプごとの既定、
+  液晶に出る EFX のタイプの名前 (データ ROM 0x197998) を含む
+- local/definitions/sc8850_maps_all.json: 4 つの音色マップ (LSB 1 SC-55、2 SC-88、3 SC-88Pro、4 SC-8850。
+  4 つすべてに CM-64 のバンク MSB 126/127)。データ ROM の選び手の表 (0x109DCE、0xFC4CE) から解き、
+  エミュで確かめた (81,920 通りの選択)。名前 = 液晶の表示の並び (データ ROM 0x14C78C)。ほかに
+  GM2 のバンク、ユーザー音色、説明書にない LSB 119 のマップ
+- local/definitions/sc8850_kits_all.json: すべてのマップのすべてのキットと鳴る鍵 (エミュで全キットの全鍵を
+  鳴らした)。鍵の名前は液晶の並び (データ ROM 0x15C398) から。キットの名前 = 液晶に出るキットの記録の
+  名前。2 つのキットは、そのマップに自分の鍵の名前がない ROM のキットを使い回し、そこでは
+  液晶がほかのキットの名前か '--------' を出す (エミュの液晶、155 キットの 128 鍵すべて): CM-64/32L (PC 128)
+  はどのマップでも ROM のキット 37 なので、鍵は SC-55 マップの名前 ('CM Kick'、'CM Snare'、...) を取る。SC-88Pro の
+  TR-808 は SC-8850 の TR-808 と同じ ROM のキット 11 なので、鍵 97-127 は SC-8850 マップの名前を取る
 
-Facts from emulator runs that decide ranges and defaults (sc8850-dev:/root/domino_work/dm_mapping, xc_cc, maps):
-- only device ID 10H is accepted (7FH broadcast too is ignored), so every Roland message uses 41 10 42 12
-- 40 1x/2x/4x address the part of the port the message arrives on; Domino sends a track's events to the
-  track's port, so #1RCH/#2RCH/#4RCH reach all 64 parts A01-D16
-- 00 00 7F 01 gives the same state as GS Reset: there is no SC-88 mode; SC-88 compatibility = tone maps
-- out-of-range values: clamped (Pre-LPF, key shift, CC1/2 numbers, assign mode, output) or ignored
-  (delay time 00/74-7F, ratio 00/79-7F, part mode > 2, LSB-0 map 00/> 4, EFX assign > 1): Min/Max follow that
-- drum instrument settings (41 m? rr, NRPN 18-1F rr) return to the kit's values on a Program Change
-- 41 mF rr (undocumented) selects chorus (0) or delay (1) send per drum instrument (audio test)
-- a program change to a variation that does not exist is ignored (the part keeps its tone), in every map
-- the reverb/chorus/delay levels at 0 (40 01 33/3A/58) are the only way to get digital silence
-- 40 4x 00 (TONE MAP NUMBER) is stored but never used to pick a tone (any order with PC, emulator audio), so no
-  macro sends it; 40 4x 01 (the map of LSB 0) works
-- 0C 10 00 (panel M.Tune) is clamped to 0018H-07E8H (+-100.0 cent, linear), also writes 40 00 00, and is what a
-  GS Reset / GM On puts back into 40 00 00
-- GM2 controller destination (7F 7F 09 0x) values are stored unclamped (pitch/cutoff/amp neutral = 40H), and
-  the CC form reuses the part's CC2 slot (40 1x 20, 40 2x 50-5A)
-- an EFX type value outside the type table selects Thru
+範囲と既定を決めたエミュの走りでの事実 (sc8850-dev:/root/domino_work/dm_mapping、xc_cc、maps):
+- 受けるのはデバイス ID 10H だけ (7FH のブロードキャストも無視する) なので、Roland のメッセージはどれも 41 10 42 12
+- 40 1x/2x/4x はメッセージが届いたポートのパートを指す。Domino はトラックのイベントを
+  トラックのポートへ送るので、#1RCH/#2RCH/#4RCH で 64 パート A01-D16 のすべてに届く
+- 00 00 7F 01 は GS Reset と同じ状態にする: SC-88 モードはない。SC-88 との互換 = 音色マップ
+- 範囲の外の値: 丸め込む (Pre-LPF、キーシフト、CC1/2 の番号、アサインモード、出力) か無視する
+  (ディレイ時間 00/74-7F、比 00/79-7F、パートのモード > 2、LSB 0 のマップ 00/> 4、EFX のアサイン > 1): Min/Max はそれに従う
+- ドラムの楽器の設定 (41 m? rr、NRPN 18-1F rr) はプログラムチェンジでキットの値に戻る
+- 41 mF rr (説明書にない) はドラムの楽器ごとにコーラス (0) かディレイ (1) のセンドを選ぶ (音で試した)
+- ないバリエーションへのプログラムチェンジは無視する (パートは音色を保つ)。どのマップでも
+- リバーブ・コーラス・ディレイのレベルを 0 (40 01 33/3A/58) にするのが、デジタルの無音を得る唯一の方法
+- 40 4x 00 (TONE MAP NUMBER) は蓄えるが音色の選択には一度も使わない (PC とどの順でも、エミュの音) ので、
+  これを送るマクロは置かない。40 4x 01 (LSB 0 のマップ) は働く
+- 0C 10 00 (パネルの M.Tune) は 0018H-07E8H (+-100.0 セント、線形) に丸め込み、40 00 00 も書き、
+  GS Reset / GM On が 40 00 00 へ戻す値でもある
+- GM2 のコントローラーの行き先 (7F 7F 09 0x) の値は丸め込まずに蓄え (ピッチ・カットオフ・音量の中立 = 40H)、
+  CC の形はパートの CC2 の枠 (40 1x 20、40 2x 50-5A) を使い回す
+- タイプの表の外の EFX のタイプの値は Thru を選ぶ
 
-Sync (MIDI機器の状態を合わせる): one synced macro per parameter. Channel messages (CC, RPN, NRPN) and the SysEx
-parameters without a channel-message route are synced; SysEx copies of a CC/RPN parameter, universal copies of
-a GS parameter, type selectors, and the per-type EFX macros (many macros per address, send order undocumented)
-are not. The generic EFX parameters 1-19 and the shared Level/sends are synced instead.
+Sync (MIDI機器の状態を合わせる): パラメーターごとに同期するマクロを 1 つ。チャンネルメッセージ (CC、RPN、NRPN) と、
+チャンネルメッセージの道のない SysEx のパラメーターを同期する。CC/RPN のパラメーターの SysEx の写し、GS のパラメーターの
+ユニバーサルの写し、タイプの選び手、タイプごとの EFX のマクロ (1 アドレスに多くのマクロ、送る順は説明書にない)
+は同期しない。代わりに汎用の EFX のパラメーター 1-19 と共通の Level・センドを同期する。
 
-EFX: every type folder holds its type-set macro and one macro per parameter of that type (name, range, default
-and control-source mark of that type), so a macro's memo is right wherever it is inserted from and this repo's
-MIDI monitor (which reads the type from the folder) labels every parameter. Only the parameters that mean the
-same in every type are shared through links: Level (40 03 16) and the three sends (40 03 17-19).
+EFX: タイプのフォルダーはどれも、そのタイプを選ぶマクロと、そのタイプのパラメーターごとに 1 つのマクロ (そのタイプでの名前・範囲・既定・
+コントロールの源の印) を持つ。だからマクロのメモはどこから挿しても正しく、この倉庫の
+MIDI モニター (フォルダーからタイプを読む) はどのパラメーターにも名前を付けられる。どのタイプでも同じ意味のパラメーターだけを
+リンクで共有する: Level (40 03 16) と 3 つのセンド (40 03 17-19)。
 
-Display language (the user's rule): Japanese everywhere, except where English reads better than katakana
-(effect and synth terms: Reverb, Chorus, Delay, EQ, EFX, Pan, Expression, Cutoff, LFO, TVF, Pitch Bend, ...,
-MIDI message names). Tone, kit and drum instrument names stay as the module shows them.
+表示の言語 (ユーザーの決まり): どこでも日本語。ただしカタカナより英語のほうが読みやすい所は除く
+(エフェクトとシンセの用語: Reverb、Chorus、Delay、EQ、EFX、Pan、Expression、Cutoff、LFO、TVF、Pitch Bend、...、
+MIDI のメッセージの名前)。音色・キット・ドラムの楽器の名前は音源の表示のまま。
 
-    python3 tools/rom/make_domino_definition.py                  # writes local/instruments/SC-8850_analysis.domino.xml
+    python3 tools/rom/make_domino_definition.py                  # local/instruments/SC-8850_analysis.domino.xml を書く
     python3 tools/rom/make_domino_definition.py -o OUT.xml
-    python3 tools/rom/make_domino_definition.py --check FILE.xml # only check an existing file
+    python3 tools/rom/make_domino_definition.py --check FILE.xml # 既にあるファイルを確かめるだけ
 
-The checks (always run after writing): Shift_JIS (CP932, JIS X 0208 only) round trip, strict XML parse, unique
-IDs and resolvable links/tables/templates, Data grammar, Roland checksum brackets exactly around address + data,
-every Roland address present in the firmware parameter table, value ranges fit the bytes sent, (MSB, LSB, PC)
-unique across maps, table-valued defaults/links/template values are table entries, no two synced macros with
-the same Data, no link to a type-specific EFX macro, no '\\n' in folder memos, no katakana for the effect terms
-the user wants in English.
+確かめ (書いたあと必ず走る): Shift_JIS (CP932、JIS X 0208 だけ) で行って戻れること、XML の厳密な解釈、ID が
+重ならずリンク・表・テンプレートが引けること、Data の文法、Roland のチェックサムの角かっこがちょうどアドレス + データを囲むこと、
+Roland のアドレスがどれもファームのパラメーターの表にあること、値の範囲が送るバイトに収まること、(MSB, LSB, PC) が
+マップをまたいで重ならないこと、表の値を取る既定・リンク・テンプレートの値が表の項目であること、同じ Data を送る同期する
+マクロが 2 つないこと、タイプ固有の EFX のマクロへのリンクがないこと、フォルダーのメモに '\\n' がないこと、ユーザーが英語にしたい
+エフェクトの用語にカタカナがないこと。
 """
 import argparse
 import collections

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Order-dependence check of the insertion EFX parameters (bug hunt): for each EFX type, sets all 20 parameters to
-spread values P (only the parameters its panel page documents, inside each one's range from the display strings),
-then changes one parameter B at a time to another value (setting the previous one back), dumping the
-LSP program after each; compares every dump with a fresh run that sets P with B's new value from the start. A
-difference means a parameter's DSP state depends on what was sent before it.
+"""挿入 EFX のパラメーターの順番への依存の検査 (バグ探し / bug hunt): EFX の種類ごとに、20 個のパラメーターをすべて
+ばらけた値 P にし (パネルのページに載っているパラメーターだけ、表示の文字列から求めたそれぞれの範囲の中で)、
+次にパラメーター B を 1 つずつ別の値に変え (前のものは戻す)、そのたびに LSP のプログラムを吸い出す。
+どの吸い出しも、最初から P と B の新しい値を置いた新しい実行と比べる。
+違いがあれば、そのパラメーターの DSP の状態が、前に送られたものに依存している。
 
     local/venv/bin/python tools/bughunt/sc8850_efx_order_check.py OUT.json [--jobs 9] [--only 0100,...]
 """
@@ -22,8 +22,8 @@ import xp_probe as X  # noqa: E402
 from sc8850_efx_tables import gs, rom_types  # noqa: E402
 
 SETTLE = 6400
-P = [(17 + 37 * k) % 128 for k in range(20)]          # spread starting values
-Q = [(P[k] + 64) % 128 for k in range(20)]            # the changed values
+P = [(17 + 37 * k) % 128 for k in range(20)]          # ばらけた始めの値
+Q = [(P[k] + 64) % 128 for k in range(20)]            # 変えた後の値
 DISPLAY = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'local', 'definitions', 'efx_panel_display.json')
 
 
@@ -31,9 +31,9 @@ PROGRAM = os.path.join(os.path.dirname(DISPLAY), 'sc8850_program.json')
 
 
 def ranges(t):
-    """Per SysEx parameter (40 03 03 + p) of type t: the largest value it accepts, from the panel display strings of
-    its page entry as (lowest, highest) (the display stops changing outside them), or None when the type's page has no such parameter
-    (undocumented for this type; left at its default)."""
+    """種類 t の SysEx パラメーター (40 03 03 + p) ごとに、受け付ける値の範囲 (最小, 最大) を、そのページの項目の
+    パネルの表示の文字列から求める (範囲の外では表示が変わらなくなる)。その種類のページにそのパラメーターがなければ None
+    (この種類では説明書になく、既定値のまま置く)。"""
     d = json.load(open(DISPLAY))
     e = next((v for v in d.values() if (v['msb'] << 8 | v['lsb']) == t), None)
     page = next((x for x in json.load(open(PROGRAM))['effectTypes'] if x.get('type') == f'{t:04X}'), None)
@@ -42,7 +42,7 @@ def ranges(t):
     out = []
     for p in range(20):
         a = 0x400303 + p
-        if a not in names or not e or names[a] not in labels:   # matched by name: some pages list only part of a type
+        if a not in names or not e or names[a] not in labels:   # 名前で突き合わせる: ページによっては種類の一部しか載せない
             out.append(None)
             continue
         s = e['params'][labels.index(names[a])]
@@ -56,13 +56,13 @@ def ranges(t):
         while lo < hi and s[lo + 1] == s[lo]:
             lo += 1
         if hi - lo == 24 and 'dB' in s[lo] and 'dB' in s[hi]:
-            lo, hi = 52, 76                          # the display lists are panel values; -12..+12 dB gains are SysEx 34H-4CH
+            lo, hi = 52, 76                          # 表示の一覧はパネルの値。-12..+12 dB の利得は SysEx の 34H〜4CH
         out.append((lo, hi))
     return out
 
 
 def values(t):
-    """Starting and changed values per parameter; None for the ones the type does not document."""
+    """パラメーターごとの始めの値と変えた後の値。その種類の説明書にないものは None。"""
     r = ranges(t)
     p, q = [], []
     for v, m in zip(P, r):
@@ -135,9 +135,9 @@ def main():
         for t, name, res in ex.map(lambda x: check_type(x[0], x[1], tmpd), types):
             out[f'{t:04x}'] = {'name': name, 'orderDependent': res}
             if res:
-                print(f'{t:04x} {name}: params {[r["param"] for r in res]} e.g. {res[0]["slots"][:3]}', flush=True)
+                print(f'{t:04x} {name}: パラメーター {[r["param"] for r in res]} 例 {res[0]["slots"][:3]}', flush=True)
     json.dump(out, open(a.out, 'w'), indent=1)
-    print(f'{len(types)} types, {sum(1 for v in out.values() if v["orderDependent"])} with order-dependent parameters')
+    print(f'{len(types)} 種類、うち順番に依存するパラメーターがあるもの {sum(1 for v in out.values() if v["orderDependent"])}')
 
 
 if __name__ == '__main__':

@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Note-on latency of the SC-8850 under load, in the emulator: a song plays on USB port A while a probe
-note (port B part 1, key 108, Piano 1) is struck every --every seconds; the latency of each probe is the
-time from its MIDI message to the XP chip's key-on of the probe voice (the first pitch write 0x3a510 to
-bank 0x1200, followed by the key-on write to bank 0x0000 of that voice). Also prints the SERV voice
-control pass intervals (nominal 10 ms) around each probe.
+"""負荷のかかった SC-8850 のノート・オンの遅れをエミュで測る。USB のポート A で曲を鳴らしながら、--every 秒ごとに探り音
+(ポート B のパート 1、キー 108、Piano 1) を弾く。探り音ごとの遅れは、その MIDI のメッセージから、XP チップが探り音のボイスを
+キー・オンするまでの時間 (バンク 0x1200 への最初の音程の書き込み 0x3a510、その後にそのボイスのバンク 0x0000 へのキー・オンの書き込み)。
+探り音の前後の、SERV のボイスの見回りの間隔 (公称 10 ms) も出す。
 
     local/venv/bin/python tools/firmware/sc8850_latency.py SONG.mid [--every 0.25] [--to SECONDS]
     local/venv/bin/python tools/firmware/sc8850_latency.py --idle 10
-    ... [--image IMAGE.bin]   (a program image instead of the stock one)
-    ... [--probe P,C]         (the probe part; a part the song uses is taken over: its notes dropped, Piano 1)
+    ... [--image IMAGE.bin]   (純正の代わりに使うプログラムの像)
+    ... [--probe P,C]         (探り音のパート。曲が使うパートなら乗っ取る: そのノートを捨て、Piano 1 にする)
 """
 import argparse
 import os
@@ -24,16 +23,16 @@ import xp_probe as X  # noqa: E402
 import smf_to_xptrace as S  # noqa: E402
 
 SR = 32000
-BOOT = 10 * SR          # xptrace runs 10 s of power-on before the script
+BOOT = 10 * SR          # xptrace は台本の前に電源投入から 10 秒走らせる
 PROBE_KEY, PROBE_PITCH = 0x6c, 0x3a510
-SERV_MARK = '21f67a'    # the SERV task writes RAM 0x1004cf8 here once per voice control pass
+SERV_MARK = '21f67a'    # SERV のタスクはボイスの見回りの 1 巡に 1 回、ここで RAM 0x1004cf8 に書く
 
 
-PREFIX = []  # script lines before everything (e.g. progpatch lines from tools/custom/sc8850_fastcopy.py)
+PREFIX = []  # 何よりも前に置く台本の行 (例: tools/custom/sc8850_fastcopy.py の progpatch の行)
 
 
 def timed(lines):
-    """[(sample, line)] of a script made of 'wait n' and other lines."""
+    """'wait n' とほかの行でできた台本の [(サンプル, 行)]。"""
     t, out = 0, []
     for line in lines:
         if line.startswith('wait '):
@@ -43,7 +42,7 @@ def timed(lines):
     return out, t
 
 
-PROBE_PORT, PROBE_CH = 1, 0   # --probe P,C: the probe's USB port (0-3) and channel (0-15)
+PROBE_PORT, PROBE_CH = 1, 0   # --probe P,C: 探り音の USB のポート (0-3) とチャンネル (0-15)
 FIRST = 0.5                   # --first: 最初の探り音の時刻 (秒、曲の拍に合わせるとき)
 
 
@@ -51,7 +50,7 @@ def merge(song_lines, every, to=None):
     evs, end = timed(song_lines)
     if (PROBE_PORT, PROBE_CH) != (1, 0) or any(l.startswith(f'midip {PROBE_PORT} ') and
                                                int(l.split()[2], 16) & 0x0f == PROBE_CH for _, l in evs):
-        # the song uses the probe's part: drop its channel messages there and make it Piano 1 (bank 0) once settled
+        # 曲が探り音のパートを使う: そこでのチャンネルのメッセージを捨て、落ち着いたら Piano 1 (バンク 0) にする
         own = lambda l: l.startswith(f'midip {PROBE_PORT} ') and int(l.split()[2], 16) & 0x0f == PROBE_CH and \
             int(l.split()[2], 16) < 0xf0
         evs = [e for e in evs if not own(e[1])]
@@ -79,7 +78,7 @@ def merge(song_lines, every, to=None):
     return out, probes
 
 
-ROMS = None    # --image: a ROM folder with that program image (sc8850_bench.emu_roms)
+ROMS = None    # --image: そのプログラムの像を入れた ROM のフォルダー (sc8850_bench.emu_roms)
 
 
 def run(lines, prefix=None):
@@ -128,10 +127,10 @@ if __name__ == '__main__':
     ap.add_argument('--every', type=float, default=0.25)
     ap.add_argument('--to', type=float)
     ap.add_argument('--idle', type=float)
-    ap.add_argument('--patch', help='file of xptrace script lines put first (progpatch ...)')
-    ap.add_argument('--image', help='program image (e.g. a custom build) instead of the stock one')
+    ap.add_argument('--patch', help='先頭に置く xptrace の台本の行のファイル (progpatch ...)')
+    ap.add_argument('--image', help='純正の代わりに使うプログラムの像 (改造のビルドなど)')
     ap.add_argument('--first', type=float, default=0.5, help='最初の探り音の時刻 (秒)')
-    ap.add_argument('--probe', help='P,C: the probe part (USB port 0-3, channel 0-15; default 1,0 = B01)')
+    ap.add_argument('--probe', help='P,C: 探り音のパート (USB のポート 0-3、チャンネル 0-15。既定 1,0 = B01)')
     a = ap.parse_args()
     FIRST = a.first
     if a.probe:

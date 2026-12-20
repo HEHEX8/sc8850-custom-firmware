@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""One definition of everything the SC-8850 does on MIDI input, put together from:
-- the firmware's own tables (tools/rom/extract_sc8850_program.py): every SysEx address the handler
-  accepts, panel names, insertion effects with their parameters and choices
-- probing the firmware on the emulation (tools/firmware/sc8850_midi_probe.py): which messages act, and
-  what the undocumented ones do
-- the data ROM (tools/rom/sc8850_rom.py): tones, their multisamples, drum kits
-- the owner's manual's MIDI implementation (local/definitions/sc8850_address_map.txt, facts only) for the
-  documented names, ranges and receive switches
+"""SC-8850 が MIDI の入力でするすべてを 1 つの定義にまとめる。元にするもの:
+- ファーム自身の表 (tools/rom/extract_sc8850_program.py): 処理が受ける SysEx の番地すべて、パネルの名前、
+  インサーション・エフェクトとそのパラメーター・選択肢
+- エミュでファームを探った結果 (tools/firmware/sc8850_midi_probe.py): どのメッセージが効くか、
+  説明書にないものが何をするか
+- データ ROM (tools/rom/sc8850_rom.py): 音色、そのマルチサンプル、ドラムキット
+- 取扱説明書の MIDI インプリメンテーション (local/definitions/sc8850_address_map.txt、事実だけ): 載っているものの
+  名前、範囲、受信のスイッチ
 
-Names of what the manual leaves out come from the analysis (marked "source": "analysis").
+説明書が載せていないものの名前は解析から付ける ("source": "analysis" の印)。
 
     local/venv/bin/python tools/rom/make_sc8850_definition.py -o local/definitions/SC-8850_MIDI.json
 """
@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 LOCAL = os.path.join(ROOT, 'local')
 
-# ---- channel messages (manual, P.226-229; checked on the emulation where marked) ----
+# ---- チャンネル・メッセージ (説明書 P.226-229。印のあるものはエミュで確かめた) ----
 
 REL = 'relative: 40H = as programmed, 00H-7FH = -64..+63'
 CONTROL_CHANGES = [
@@ -110,7 +110,7 @@ UNIVERSAL = [
     ('7F 7F 09 03 0n cc pp rr', 'Controller Destination: Control Change', 'cc 01-1F, 40-5F; pp as above [8850]'),
     ('7F 7F 0A 01 0n kk nn vv', 'Key-Based Instrument Control', 'drum instruments only; nn 07 level, 0A pan, 5B reverb, 5D chorus [8850]'),
 ]
-# universal messages probed on the emulation that the manual does not list
+# 説明書に載っていない、エミュで探ったユニバーサルのメッセージ
 UNIVERSAL_PROBED = [
     ('7F 7F 09 02 0n pp rr', 'Controller Destination: Polyphonic Key Pressure', True,
      'acted on (pp 0 = pitch shifted the sound like the channel pressure form); not in the manual'),
@@ -119,7 +119,7 @@ UNIVERSAL_PROBED = [
     ('7E 7F 08 09 ...', 'Scale/Octave Tuning (2-byte)', False, 'ignored'),
 ]
 
-# SysEx addresses the firmware accepts that the manual does not list, with what they did
+# 説明書に載っていないがファームが受ける SysEx の番地と、それが何をしたか
 UNDOCUMENTED_ADDRESSES = {
     '0C1000': {'name': 'SYSTEM MASTER TUNE', 'size': 4, 'range': '0000-0400-07FF (nibbles; -100..+100 cents, higher values act as 07FF)',
                'function': 'the panel\'s M.Tune: tunes the whole module like 40 00 00, but a GS Reset does not reset it',
@@ -156,8 +156,8 @@ def manual_map(path):
 
 
 def generic(address, scope):
-    """The manual map's notation for a firmware address: 40 1x/2x/4x for parts, 41 m? rr for the
-    drum maps, 20 b? pp for user tones, 21 d? rr for user drum sets."""
+    """ファームの番地を説明書の地図の書き方にする: パートは 40 1x/2x/4x、ドラムのマップは 41 m? rr、
+    ユーザー音色は 20 b? pp、ユーザー・ドラムセットは 21 d? rr。"""
     a = address
     if scope == 'part' and a.startswith('40'):
         return f'40{a[2]}X{a[4:]}'
@@ -170,7 +170,7 @@ def generic(address, scope):
     return a
 
 
-# families the manual describes as blocks (names and ranges from its MIDI implementation)
+# 説明書がブロックで書いている一群 (名前と範囲はその MIDI インプリメンテーションから)
 USER_TONE = ['SOURCE TONE MAP (1 SC-55 .. 4 SC-8850)', 'SOURCE TONE BANK (CC#00)', 'SOURCE TONE PROGRAM',
              'USER INST MODIFY 1: VIBRATO RATE', 'USER INST MODIFY 2: VIBRATO DEPTH', 'USER INST MODIFY 3: TVF CUTOFF',
              'USER INST MODIFY 4: TVF RESONANCE', 'USER INST MODIFY 5: ATTACK TIME', 'USER INST MODIFY 6: DECAY TIME',
@@ -183,7 +183,7 @@ USER_DRUM_RANGE = ['20-7F', '00-7F', '00-7F', '00-7F', '00-7F', '00-7F', '00-7F'
 
 
 def family(g):
-    """Name, range and note for addresses the manual gives as a block."""
+    """説明書がブロックで示す番地の、名前・範囲・注記。"""
     if g.startswith('0001'):
         n = int(g[4:], 16)
         return {'name': f'CHANNEL MSG RX PORT BLOCK{n:02X}', 'range': '00-03 (port A-D)',
@@ -267,14 +267,14 @@ def main():
                           'partBlocks': 'x in 40 1x / 2x / 4x: 0 = part 10, 1-9 = parts 1-9, A-F = parts 11-16, of the port the message arrives on (the manual maps Port-A)',
                           'drumMaps': 'm in 41 m?: 0 = drum map 1, 1 = drum map 2'}
 
-    # every address the firmware's parameter table has
+    # ファームのパラメーターの表にある番地すべて
     params, done = [], set()
     for p in prog['parameterIds']:
         if p['address'] == 'FFFFFF':
             continue
         g = generic(p['address'], p['scope'])
         if g in done and not g.startswith('0001') and 'X' not in g:
-            continue          # one row per address pattern (drum maps 1/2, user banks 0/1)
+            continue          # 番地の型ごとに 1 行 (ドラムのマップ 1/2、ユーザーのバンク 0/1)
         if g in done:
             continue
         done.add(g)
@@ -294,7 +294,7 @@ def main():
         if p.get('panelNames'):
             e['panelNames'] = p['panelNames']
         params.append(e)
-    # the manual's rows the table covers by one entry per block (ranges) are kept as they are
+    # 表がブロックごとに 1 項目で覆う説明書の行 (範囲) は、そのまま残す
     seen = {e['address'] for e in params}
     for addr, m in man.items():
         if addr not in seen:
@@ -318,7 +318,7 @@ def main():
     ]
     out['rolandSysEx']['undocumented'] = [dict(address=k, **v) for k, v in UNDOCUMENTED_ADDRESSES.items()]
 
-    # insertion effects straight from the firmware
+    # インサーション・エフェクトはファームからそのまま
     out['insertionEffects'] = {'typeAddress': '40 03 00 (2 bytes)', 'parameterAddresses': '40 03 03-16 (params 1-20), 17-19 sends to reverb/chorus/delay, 1B-1E EFX control sources and depths',
                                'marks': {'+': 'moved by EFX CONTROL', '#': 'output / alternate EFX CONTROL target'},
                                'rawNote': ('"raw": [argument, maximum] as the firmware stores them; the 126-step times and '
@@ -340,8 +340,8 @@ def main():
                                'kit\'s (confirmed on the emulation: STANDARD 2 keys 0-15 are STANDARD 1\'s)')
     json.dump(out, open(a.output, 'w'), ensure_ascii=False, indent=1)
     n = len(out['rolandSysEx']['parameters'])
-    print(f"{len(ccs)} CCs, {len(out['rpn'])} RPN, {len(out['nrpn'])} NRPN, {len(out['universalSysEx'])} universal, "
-          f"{n} SysEx parameters ({len(UNDOCUMENTED_ADDRESSES)} undocumented), {len(out['insertionEffects']['types'])} EFX types")
+    print(f"CC {len(ccs)}、RPN {len(out['rpn'])}、NRPN {len(out['nrpn'])}、ユニバーサル {len(out['universalSysEx'])}、"
+          f"SysEx のパラメーター {n} (説明書にないもの {len(UNDOCUMENTED_ADDRESSES)})、EFX のタイプ {len(out['insertionEffects']['types'])}")
 
 
 if __name__ == '__main__':

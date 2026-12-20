@@ -1,4 +1,4 @@
-"""raw emulator output: ROM A (relaid) vs ROM B (stock programs + XPTRACE_LSP_FIXCELLS), one EFX type, stimulus seeds"""
+"""エミュの生の出力を比べる: ROM A (並べ替え済み) と ROM B (純正のプログラム + XPTRACE_LSP_FIXCELLS)、EFX の種類 1 つ、刺激の種 (seed) ごと"""
 import sys, os, subprocess, tempfile
 import numpy as np
 sys.path.insert(0,'tools'); import toolpath
@@ -22,6 +22,6 @@ for seed in range(4):
     n = min(len(a), len(b))
     dif = np.nonzero(np.any(a[:n] != b[:n], axis=1))[0]
     difc = np.nonzero(np.any(a[:n] != c[:n], axis=1))[0]
-    print('%04x seed %d: %d samples, relaid vs stock+ideal: %d differ%s; relaid vs stock (no fix): %d differ; relaid tail rms %.2f' % (
-        typ, seed, n, len(dif), (' (first %.3f s)' % (dif[0] / E.SR)) if len(dif) else '', len(difc),
+    print('%04x 種 %d: %d サンプル、並べ替え と 純正+理想: %d 個違う%s; 並べ替え と 純正 (直しなし): %d 個違う; 並べ替えの尾の rms %.2f' % (
+        typ, seed, n, len(dif), (' (最初は %.3f 秒)' % (dif[0] / E.SR)) if len(dif) else '', len(difc),
         float(np.sqrt((a[-5 * E.SR:] ** 2).mean()))))

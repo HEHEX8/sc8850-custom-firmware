@@ -1,26 +1,25 @@
 #!/usr/bin/env python3
-"""Fix for the voice-stealing hang (bug #30, round 65): a part whose current note dangles after a steal.
+"""ボイスの奪い取りでの固まりの修正 (バグ #30、第 65 回): 奪い取りのあと、パートの今の音が宙に浮く。
 
-The firmware keeps, per part slot (0x450 B, base *(0x1052850)), a list of sounding notes (+0x254 newest ... +0x258
-oldest, links +16 / +20) and a "current note" pointer at +0x26c: the note with the lowest key (0x654e; ties go to the
-newer note). When a note is freed (internal ROM 0x66c4, from the voice free 0x65e4) and it was the current one, 0x66c4
-picks the lowest-key note left: `mov #127,r5` ... `cmp/ge r5,key ; bt skip` - so a note with key 127 can never be
-picked, and if only key-127 notes remain, +0x26c keeps pointing at the freed note. The node is recycled for another
-part's note, freed again ... and the voice stealer 0x7258, when nothing polite is left to steal, kills the current
-note's voices from its tail pointer +4 without a null check (0x73cc-0x73fe): with a freed node that is kill(NULL):
-0xf534 takes internal ROM byte 0 as the voice number, 0x65e4 pushes NULL onto the voice free list, the next pops walk
-the internal ROM as if it were voice structures, and the SH ends in one of the list / readback loops with interrupts
-masked - the module freezes (black MIDI with key-127 notes; SC8850_Analysis docs/解析記録.md 第 65 回).
+ファームはパートの枠 (0x450 B、基点 *(0x1052850)) ごとに、鳴っている音の並び (+0x254 が最新 ... +0x258 が
+最古、つなぎ +16 / +20) と、+0x26c の「今の音」のポインターを持つ: 鍵がいちばん低い音 (0x654e。同じなら
+新しい音)。音を放すとき (内蔵 ROM 0x66c4、ボイスの解放 0x65e4 から) それが今の音なら、0x66c4 は
+残った音から鍵のいちばん低いものを選ぶ: `mov #127,r5` ... `cmp/ge r5,key ; bt skip`。だから鍵 127 の音は決して
+選ばれず、鍵 127 の音しか残らないと、+0x26c は放した音を指したままになる。その節点はほかの
+パートの音に使い回され、また放され ... そしてボイスを奪う処理 0x7258 は、穏当に奪えるものがなくなると、今の
+音のボイスを末尾のポインター +4 から null の確かめなしに止める (0x73cc-0x73fe): 放した節点ではこれは kill(NULL) になる。
+0xf534 は内蔵 ROM のバイト 0 をボイス番号として取り、0x65e4 は NULL をボイスの空きの並びへ積み、続く取り出しは
+内蔵 ROM をボイスの構造体のように辿り、SH は割り込みを止めたまま並び・読み戻しの繰り返しのどれかで
+終わる: 音源が固まる (鍵 127 の音を含むブラック MIDI。SC8850_Analysis docs/解析記録.md 第 65 回)。
 
-The internal ROM cannot change, but 0x7258 reaches that fallback only right after calling the candidate search
-through the flash tables 0x200400 / 0x20040c / 0x200418 (3 entries each, by slot type; all entries of a table hold the
-same internal ROM function 0x74aa / 0x756e / 0x7808) with r4 = the slot. The tables are redirected to three stubs that
-first repair the slot's current note - a pointer to a freed node (tail voice +4 = 0) or to a note owned by another
-slot (+12 != slot) is replaced by the lowest-key note of the slot's own list, key 127 included, or 0 when the list is
-empty - and then jump to the stock function. A current note of 0 makes 0x7258 skip the fallback (0x73d0), a repaired
-one makes it steal a live note of the right part. Normal songs never hit the repair (identical XP writes).
+内蔵 ROM は変えられないが、0x7258 がその最後の手段に至るのは、フラッシュの表 0x200400 / 0x20040c / 0x200418
+(枠の種類ごとに 3 項目。1 つの表の項目はどれも同じ内蔵 ROM の関数 0x74aa / 0x756e / 0x7808) を通して r4 = 枠で
+候補の探しを呼んだ直後だけ。表を 3 つの stub へ向け直す。stub はまず枠の今の音を直す: 放した節点 (末尾のボイス +4 = 0)
+か、ほかの枠の持つ音 (+12 != 枠) を指すポインターは、枠自身の並びの鍵のいちばん低い音 (鍵 127 も含む)、並びが
+空なら 0 に置き換える。そのあと純正の関数へ跳ぶ。今の音が 0 なら 0x7258 は最後の手段を飛ばし (0x73d0)、直した
+音なら正しいパートの生きた音を奪う。普通の曲では直しは一度も働かない (XP への書き込みは同じ)。
 
-    local/venv/bin/python tools/custom/sc8850_notefix.py            (prints the patch as xptrace progpatch lines)
+    local/venv/bin/python tools/custom/sc8850_notefix.py            (パッチを xptrace の progpatch の行で出す)
 """
 import os
 import sys
@@ -30,23 +29,23 @@ import toolpath  # noqa: E402,F401
 import sh2asm as SA  # noqa: E402
 
 BASE = 0x200000
-STUB = 0x2d6000                              # free program flash (bitmapfx 0x2d2000-, usbfast 0x2d5000-)
-TABLES = {0x200400: 0x74aa, 0x20040c: 0x756e, 0x200418: 0x7808}   # table -> the stock function in all 3 entries
+STUB = 0x2d6000                              # 空いたプログラムのフラッシュ (bitmapfx 0x2d2000-、usbfast 0x2d5000-)
+TABLES = {0x200400: 0x74aa, 0x20040c: 0x756e, 0x200418: 0x7808}   # 表 -> 3 項目すべてにある純正の関数
 SLOT_CURRENT, SLOT_NEWEST = 0x26c, 0x254
 NOTE_TAIL, NOTE_OWNER, NOTE_NEXT, NOTE_KEY = 4, 12, 16, 30
 
 SRC = """
-; 2026-10-21: one straight block per entry, the common case with no taken branch (a taken bt / bf costs a fetch line
-; on this CPU) and no bra: the stub runs about 150 times a note while stealing (0x7258's candidate search per slot)
+; 2026-10-21: 入り口ごとに 1 本のまっすぐな塊。よくある場合は分岐を取らず (この CPU では取った bt / bf は
+; 読み込みの 1 行ぶんかかる) bra もない: 奪い取りの間、stub は 1 音に約 150 回走る (0x7258 の枠ごとの候補の探し)
 e0:     mov.l   #0x74aa,r3
-        mov.w   #0x26c,r0           ; r4 = slot: its current note
+        mov.w   #0x26c,r0           ; r4 = 枠: その今の音
         mov.l   @(r0,r4),r1
         tst     r1,r1
         bt      go0
-        mov.l   @(12,r1),r2         ; owned by this slot ...
+        mov.l   @(12,r1),r2         ; この枠が持ち ...
         cmp/eq  r4,r2
         bf      resel
-        mov.l   @(4,r1),r2          ; ... and still holding voices: nothing to do
+        mov.l   @(4,r1),r2          ; ... まだボイスを持つ: することはない
         tst     r2,r2
         bt      resel
 go0:    jmp     @r3
@@ -77,7 +76,7 @@ e2:     mov.l   #0x7808,r3
         bt      resel
 go2:    jmp     @r3
         nop
-resel:  mov.w   #0x254,r0           ; the lowest key of the slot's notes (key 127 included), or none
+resel:  mov.w   #0x254,r0           ; 枠の音の鍵のいちばん低いもの (鍵 127 も含む)、なければなし
         mov.l   @(r0,r4),r1
         mov     #0,r2
         mov.w   #128,r6
@@ -110,7 +109,7 @@ def image_patches(img=None):
     entries = [labels['e0'], labels['e1'], labels['e2']]
     for (table, fn), entry in zip(sorted(TABLES.items()), entries):
         if img is not None:
-            assert img[table - BASE:table - BASE + 12] == fn.to_bytes(4, 'big') * 3, f'table {table:x} changed'
+            assert img[table - BASE:table - BASE + 12] == fn.to_bytes(4, 'big') * 3, f'表 {table:x} が変わっている'
         out.append((table - BASE, entry.to_bytes(4, 'big') * 3))
     return out
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Random MIDI fuzzing of the SC-8850 firmware in the emulator, judged by the firmware's own error
-reports (tools/bughunt/sc8850_errwatch.py). Every run boots, sends one random scenario and records the
-error kinds it triggered; failing scenarios are written to OUT/fail_<seed>.json for reduction.
+"""エミュの中で SC-8850 のファームにでたらめな MIDI を送る試験 (ファジング / fuzzing)。判定はファーム自身の誤りの
+報告 (tools/bughunt/sc8850_errwatch.py) による。1 回ごとに起動し、でたらめな筋書きを 1 つ送り、引き起こした
+誤りの種類を記録する。失敗した筋書きは、絞り込みのために OUT/fail_<seed>.json に書く。
 
     local/venv/bin/python tools/bughunt/sc8850_fuzz.py OUT --runs 600 [--jobs 8] [--families ABCD]
 """
@@ -18,7 +18,7 @@ from sc8850_errwatch import run_watch  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 PIDS = json.load(open(os.path.join(ROOT, 'local', 'definitions', 'rom_param_ids.json')))
-# known: 232 is an alias of 231 (Fine Tune, 40 1x 2A, -1000..1000) the range lookup lacks -> default 0..127
+# 分かっていること: 232 は 231 (Fine Tune、40 1x 2A、-1000..1000) の別名で、範囲の引き当てにない -> 既定の 0..127 にする
 KNOWN_RANGE = {232}
 MODES = {'gs': 'f0 41 10 42 12 40 00 7f 00 41 f7', 'gm1': 'f0 7e 7f 09 01 f7', 'gm2': 'f0 7e 7f 09 03 f7',
          'xg': 'f0 43 10 4c 00 00 7e 00 f7', 'gmoff': 'f0 7e 7f 09 02 f7'}
@@ -57,7 +57,7 @@ def scenario(seed, families):
                 ev += [f'midi {0xb0 | ch:02x} 65 00', f'midi {0xb0 | ch:02x} 64 {r.randrange(8):02x}', f'midi {0xb0 | ch:02x} 06 {r.randrange(128):02x}']
             else:
                 ev.append(f'midi {0xb0 | ch:02x} {r.randrange(120):02x} {r.randrange(128):02x}')
-        else:   # D: XG parameters
+        else:   # D: XG のパラメーター
             a = [r.choice([0, 2, 8, 0x30, 0x31, 0x10, 3]), r.randrange(32), r.randrange(128)]
             ev.append('midi f0 43 10 4c ' + ' '.join(f'{x:02x}' for x in a) + f' {r.randrange(128):02x} f7')
         ev.append('wait 320')
@@ -92,7 +92,7 @@ def main():
             if kinds or s0:
                 fails += 1
                 print(seed, fam, kinds, 'screen0' if s0 else '', flush=True)
-    print(f'{a.runs} runs, {fails} with error reports')
+    print(f'{a.runs} 回、うち誤りの報告があったもの {fails}')
 
 
 if __name__ == '__main__':

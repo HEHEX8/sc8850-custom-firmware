@@ -1,34 +1,34 @@
 #!/usr/bin/env python3
-"""Cheaper USB-MIDI input on the SH (round 63): fewer states per USB-MIDI packet from the module's own USB port.
+"""SH の USB-MIDI 入力を安くする (第 63 回): 本体自身の USB のポートから来る USB-MIDI のパケットごとの状態の数を減らす。
 
-Stock path, per byte from the USB sub-MCU (MBI 0x580000 data / 0x580001 status, status 0x5x = a USB-MIDI packet byte,
-bit 0 = data there, bit 2 = first byte of a packet):
-  gate-array interrupt 0x2040 (internal ROM) -> 0x275f98 (saves R0-R7 + PR from flash, reads the status twice, table
-  0x2505b4) -> 0x275f8e -> RTOS 0x29ec (flag 0x2000 to USB0's TCB 0xfffff088, every byte, even when already set);
-  the USB0 task 0x2761fc wakes, and its loop 0x27641c-0x27646a calls 0x275ecc for each byte (state word 0x105cbd0,
-  4 B packet buffer at SP+0x18); a whole packet goes to queue 5 with 0x25a846 and RTOS 0x2942 sets flag 0x4000 of SCRX
-  (TCB 0xfffff154), again for every packet.
+純正の道筋。USB のサブ MCU からの 1 バイトごとに (MBI 0x580000 データ / 0x580001 状態。状態 0x5x = USB-MIDI のパケットのバイト、
+ビット 0 = データがある、ビット 2 = パケットの最初のバイト):
+  ゲートアレイの割り込み 0x2040 (内蔵 ROM) -> 0x275f98 (フラッシュから R0-R7 + PR を退避し、状態を 2 回読み、表
+  0x2505b4) -> 0x275f8e -> RTOS 0x29ec (USB0 の TCB 0xfffff088 へ旗 0x2000。どのバイトでも、すでに立っていても);
+  USB0 のタスク 0x2761fc が起き、そのループ 0x27641c-0x27646a がバイトごとに 0x275ecc を呼ぶ (状態の語 0x105cbd0、
+  SP+0x18 の 4 B のパケットの置き場)。パケットがまとまると 0x25a846 でキュー 5 へ送り、RTOS 0x2942 が SCRX の旗 0x4000 を立てる
+  (TCB 0xfffff154)。これもパケットごとに。
 
-Changed (flash 0x2d5000-, the main session owns 0x2d3000-0x2d3fff):
-  IRQ    the handler literal 0x275eec (registered by 0x275dec for gate-array source 3) -> a lean handler: R0/R1 only,
-         one status read; a packet byte whose flag 0x2000 is already pending returns at once (the RTOS call would
-         change nothing: the task is either ready or blocked on another mask); otherwise R4/R5/PR and 0x29ec as stock.
-         Every other status (events 0x0x: USB on / off line, 0x11) goes to the stock handler unchanged.
-  LOOP   0x27641c and 0x276460 jump (through the literal 0x27647c, formerly 0x275ecc, used only by this loop) to an
-         inlined drain loop: same state machine as 0x275ecc (state in RAM 0x105cbd0 written back every byte), same
-         0x25a846(packet, 5), same flow control (a full queue continues in the stock retry code 0x276440). It polls the
-         status SPIN more times before giving up (on the module the sub-MCU refills the mailbox a few us after a read;
-         in the emulator the next byte is there at once). Flag 0x4000 to SCRX is set only when not already pending.
-         Leaving, with interrupts masked and the mailbox confirmed empty, it clears USB0's pending 0x2000 (what the
-         task's next wait would do on its own after one more empty pass) and goes to the stock wait 0x27623e.
-  SCRX   0x25a954 (a parsed message forwarded to its consumer's queue) sets the consumer's flag through the literal
-         0x25aa00 -> a stub that calls RTOS 0x2942 only when the bits are not all pending yet.
-  ASGN   0x2040a0 (8 B channel event into the ring 0x1051800) copies with two longs when the source is 4-aligned
-         (0x2040dc-0x2040fe: the stock slot address, then a call of the stub; bytewise as before otherwise).
-The SCRX / ASGN stubs serve the DIN input as well (same results: emulator, XP writes identical). The DIN receive path
-itself (SCI) is untouched. DRAM is not used.
+変えたもの (フラッシュ 0x2d5000-。主のセッションが 0x2d3000-0x2d3fff を持つ):
+  IRQ    処理の定数 0x275eec (0x275dec がゲートアレイの源 3 に登録する) -> 身軽な処理: R0/R1 だけ、
+         状態の読みは 1 回。旗 0x2000 がもう待っているパケットのバイトならすぐ戻る (RTOS を呼んでも何も
+         変わらない: タスクは動ける状態か、別のマスクで止まっている)。ほかは純正どおり R4/R5/PR と 0x29ec。
+         それ以外の状態 (事象 0x0x: USB の接続 / 切断、0x11) は、そのまま純正の処理へ行く。
+  LOOP   0x27641c と 0x276460 は (定数 0x27647c を通って。もとは 0x275ecc で、このループだけが使う) その場に展開した
+         吸い出しのループへ跳ぶ: 0x275ecc と同じ状態機械 (状態は RAM 0x105cbd0 で、バイトごとに書き戻す)、同じ
+         0x25a846(パケット, 5)、同じ流量の制御 (キューが満杯なら純正のやり直しのコード 0x276440 へ続く)。諦める前に
+         状態をさらに SPIN 回見る (本体ではサブ MCU が読みの数 us 後に郵便受けを埋め直す。
+         エミュでは次のバイトがすぐある)。SCRX への旗 0x4000 は、まだ待っていないときだけ立てる。
+         抜けるときは、割り込みを止め郵便受けが空だと確かめてから、USB0 の待っている 0x2000 を消し (タスクの
+         次の待ちが、もう 1 回空振りした後に自分でやること)、純正の待ち 0x27623e へ行く。
+  SCRX   0x25a954 (解析したメッセージを受け手のキューへ回す) は受け手の旗を定数
+         0x25aa00 を通して立てる -> ビットがまだ全部は待っていないときだけ RTOS 0x2942 を呼ぶ stub へ。
+  ASGN   0x2040a0 (8 B のチャンネルの事象を輪 0x1051800 へ) は、元が 4 の倍数に揃っているとき long 2 つで写す
+         (0x2040dc-0x2040fe: 純正の枠の番地、次に stub の呼び出し。揃っていなければ前どおり 1 バイトずつ)。
+SCRX / ASGN の stub は DIN の入力にも効く (結果は同じ: エミュ、XP の書き込みが一致)。DIN の受信の道筋
+そのもの (SCI) には触れない。DRAM は使わない。
 
-    local/venv/bin/python tools/custom/sc8850_usbfast.py > patch.txt      (xptrace progpatch lines)
+    local/venv/bin/python tools/custom/sc8850_usbfast.py > patch.txt      (xptrace の progpatch の行)
 """
 import os
 import sys
@@ -42,10 +42,10 @@ BASE = 0x200000
 IRQ_STUB = 0x2d5000
 LOOP_STUB = 0x2d5080
 END = 0x2d5200
-FLAG_STUB = 0x2d5200                        # RTOS 0x2942 only when the bits are not all pending already
-COPY8_STUB = 0x2d5220                       # 8 B event copy into the ASGN ring as two longs when the source is aligned
+FLAG_STUB = 0x2d5200                        # ビットがまだ全部は待っていないときだけ RTOS 0x2942
+COPY8_STUB = 0x2d5220                       # 元が揃っていれば、8 B の事象を ASGN の輪へ long 2 つで写す
 STUBS_END = 0x2d5260
-SPIN = 24                                   # extra status polls before the drain loop goes back to the wait
+SPIN = 24                                   # 吸い出しのループが待ちへ戻る前に、状態を余分に見る回数
 FAST_NOTE = None                            # sc8850_notefast.fast_addr() を mods が入れる (開発版のみ)
 EXT_SPIN = None                             # 2026-12-19 (Build 0177、開発版): (状態の番地, 長い待ちの回数)。表示の SysEx を組み立て中 (状態 = 2) は、
                                             # 待ちが尽きても 1 回だけ長く待つ (パケットの間で眠って起き直すと高い)。+12 は使ったかの印 (パケットの頭で 0)
@@ -57,8 +57,8 @@ TASK_WAIT, TASK_RETRY = 0x27623e, 0x276440
 MBI_DATA, MBI_STATUS = 0x580000, 0x580001
 STATE = 0x105cbd0
 USB0_TCB, SET_FLAG_IRQ = 0xfffff088, 0x29ec
-FORWARD_LITERAL, SET_FLAG = 0x25aa00, 0x2942     # 0x25a954's r14 (its only use: the consumer flag at 0x25aa1c)
-COPY8_AT, COPY8_END = 0x2040dc, 0x2040fe            # 0x2040a0's bytewise copy (r2 = event, r3 = ring slot)
+FORWARD_LITERAL, SET_FLAG = 0x25aa00, 0x2942     # 0x25a954 の r14 (使うのはここだけ: 0x25aa1c の受け手の旗)
+COPY8_AT, COPY8_END = 0x2040dc, 0x2040fe            # 0x2040a0 の 1 バイトずつの写し (r2 = 事象、r3 = 輪の枠)
 ORIG = {FORWARD_LITERAL: SET_FLAG.to_bytes(4, 'big'),
         COPY8_AT: bytes.fromhex('6020331c2300' + ''.join(f'842{k}803{k}' for k in range(1, 8))),
         LOOP_ENTRY: bytes.fromhex('d2166320'), LOOP_CONT: bytes.fromhex('d3056230'),
@@ -87,20 +87,20 @@ def irq_stub(loop_end):
     a.w += [0x2f06, 0x2f16]                 # push r0, r1
     a.lit(1, MBI_STATUS)
     a.w += [0x6010, 0xc801]                 # mov.b @r1,r0 ; tst #1,r0
-    a.br(0x89, 'out')                       # bt out: nothing there (stock: no action)
+    a.br(0x89, 'out')                       # bt out: 何もない (純正: 何もしない)
     a.w += [0xc9f0, 0x8850]                 # and #0xf0,r0 ; cmp/eq #0x50,r0
-    a.br(0x8b, 'stock')                     # bf stock: events go to the stock handler
+    a.br(0x8b, 'stock')                     # bf stock: 事象は純正の処理へ
     a.lit(1, USB0_TCB)
-    a.w += [0x6011, 0x4019, 0xc820]         # mov.w @r1,r0 (pending flags) ; shlr8 r0 ; tst #0x20,r0
-    a.br(0x8b, 'out')                       # bf out: 0x2000 already pending
-    a.w += [0x50f2]                         # mov.l @(8,r15),r0: the interrupted PC
+    a.w += [0x6011, 0x4019, 0xc820]         # mov.w @r1,r0 (待っている旗) ; shlr8 r0 ; tst #0x20,r0
+    a.br(0x8b, 'out')                       # bf out: 0x2000 がもう待っている
+    a.w += [0x50f2]                         # mov.l @(8,r15),r0: 割り込まれた PC
     a.lit(1, LOOP_STUB)
     a.w += [0x3012]                         # cmp/hs r1,r0
-    a.br(0x8b, 'flag')                      # bf flag: below the drain loop
+    a.br(0x8b, 'flag')                      # bf flag: 吸い出しのループより下
     a.lit(1, loop_end)
     a.w += [0x3012]                         # cmp/hs r1,r0
-    a.br(0x8b, 'out')                       # bf out: interrupted the drain loop, which polls before it waits
-                                            # (its exit tail, from loop_end on, is outside: there the flag is needed)
+    a.br(0x8b, 'out')                       # bf out: 吸い出しのループを割り込んだ。ループは待つ前に状態を見る
+                                            # (その出口の尾、loop_end から先は外: そこでは旗が要る)
     a.label('flag')
     a.lit(1, USB0_TCB)
     a.w += [0x2f46, 0x2f56, 0x4f22]         # push r4, r5, pr
@@ -114,26 +114,26 @@ def irq_stub(loop_end):
     a.label('stock')
     a.w += [0x61f6]                         # pop r1
     a.lit(0, STOCK_HANDLER)
-    a.w += [0x402b, 0x60f6]                 # jmp @r0 ; pop r0 (as the ROM's trampoline 0x2088)
+    a.w += [0x402b, 0x60f6]                 # jmp @r0 ; pop r0 (ROM の飛び台 / trampoline 0x2088 と同じ)
     return a.finish()
 
 
 def loop_stub(spin=SPIN):
-    """USB0 task context: r8 = SCRX TCB 0xfffff154, r9 = 0x2942, r11 = 0x4000, r12 = 0x28c0, r13 = 0x25a846,
-    r14 = 0x2ed0 (kept); packet buffer @(0x18,r15)."""
+    """USB0 のタスクの文脈: r8 = SCRX の TCB 0xfffff154、r9 = 0x2942、r11 = 0x4000、r12 = 0x28c0、r13 = 0x25a846、
+    r14 = 0x2ed0 (保つ)。パケットの置き場 @(0x18,r15)。"""
     assert 1 <= spin < 128
     a = A(LOOP_STUB)
     a.label('top')
     a.lit(5, MBI_DATA)
     a.lit(6, STATE)
     a.w += [0x67f3, 0x7718]                 # mov r15,r7 ; add #24,r7
-    a.w += [0x0102, 0x6013, 0xcb70, 0x400e]  # stc sr,r1 ; mov r1,r0 ; or #0x70,r0 ; ldc r0,sr (mask while reading)
+    a.w += [0x0102, 0x6013, 0xcb70, 0x400e]  # stc sr,r1 ; mov r1,r0 ; or #0x70,r0 ; ldc r0,sr (読む間は割り込みを止める)
     a.w += [0xe300 | spin]                  # mov #spin,r3
     a.label('next')
     a.w += [0x8451, 0xc801]                 # mov.b @(1,r5),r0 ; tst #1,r0
     a.br(0x8b, 'have')                      # bf have
     a.w += [0x4310]                         # dt r3
-    a.br(0x8b, 'next')                      # bf next (poll again)
+    a.br(0x8b, 'next')                      # bf next (もう一度見る)
     if EXT_SPIN:
         assert 1 <= EXT_SPIN[1] < 128
         a.lit(4, EXT_SPIN[0])
@@ -152,7 +152,7 @@ def loop_stub(spin=SPIN):
     a.w += [0xc905, 0x8805]                 # and #5,r0 ; cmp/eq #5,r0
     a.br(0x89, 'first')
     a.w += [0x6062, 0x2008]                 # mov.l @r6,r0 ; tst r0,r0
-    a.br(0x89, 'discard')                   # state 0: the byte is read and dropped (as 0x275f2a)
+    a.br(0x89, 'discard')                   # state 0: バイトを読んで捨てる (0x275f2a と同じ)
     a.w += [0x6250, 0x0724, 0x7001, 0x8804]  # mov.b @r5,r2 ; mov.b r2,@(r0,r7) ; add #1,r0 ; cmp/eq #4,r0
     a.br(0x89, 'complete')
     a.w += [0x2602]                         # mov.l r0,@r6
@@ -170,7 +170,7 @@ def loop_stub(spin=SPIN):
     a.bra('next')
     a.w += [0xe300 | spin]
     a.label('complete')
-    a.w += [0xe000, 0x2602, 0x410e]         # mov #0,r0 ; mov.l r0,@r6 ; ldc r1,sr (unmask)
+    a.w += [0xe000, 0x2602, 0x410e]         # mov #0,r0 ; mov.l r0,@r6 ; ldc r1,sr (割り込みを許す)
     if FAST_NOTE:                           # 2026-10-21 (Build 0100、tools/custom/sc8850_notefast.py): ノート・オン / オフは SCRX を通さずにリングへ
         a.w += [0x54f6]                     # mov.l @(0x18,r15),r4
         a.lit(0, FAST_NOTE)
@@ -180,17 +180,17 @@ def loop_stub(spin=SPIN):
     a.w += [0x8801]                         # cmp/eq #1,r0
     a.br(0x89, 'full')
     a.w += [0x6081, 0x20b8]                 # mov.w @r8,r0 ; tst r11,r0
-    a.br(0x8b, 'top')                       # bf top: SCRX's 0x4000 already pending
+    a.br(0x8b, 'top')                       # bf top: SCRX の 0x4000 がもう待っている
     a.w += [0x65b3, 0x490b, 0x6483]         # mov r11,r5 ; jsr @r9 (0x2942) ; mov r8,r4
     a.bra('top')
     a.w += [0x0009]
     a.label('full')
     a.lit(0, TASK_RETRY)
-    a.w += [0x402b, 0x0009]                 # jmp @r0 ; nop (stock: wait for room, send, flag, then 0x276460)
-    a.label('idle')                         # last: an interrupt from here on (after the unmask) must set the flag
+    a.w += [0x402b, 0x0009]                 # jmp @r0 ; nop (純正: 空きを待ち、送り、旗を立て、それから 0x276460)
+    a.label('idle')                         # 最後: ここから先 (割り込みを許した後) の割り込みは旗を立てなければならない
     a.lit(2, USB0_TCB)
     a.lit(4, 0xffffdfff)
-    a.w += [0x6021, 0x2049, 0x2201]         # mov.w @r2,r0 ; and r4,r0 ; mov.w r0,@r2 (pending 0x2000 off)
+    a.w += [0x6021, 0x2049, 0x2201]         # mov.w @r2,r0 ; and r4,r0 ; mov.w r0,@r2 (待っている 0x2000 を消す)
     a.w += [0x410e]                         # ldc r1,sr
     a.lit(0, TASK_WAIT)
     a.w += [0x402b, 0x0009]                 # jmp @r0 ; nop
@@ -198,8 +198,8 @@ def loop_stub(spin=SPIN):
 
 
 def flag_stub():
-    """In place of 0x2942(r4 = TCB, r5 = bits) for a task: nothing when all the bits are pending already (the RTOS
-    call would leave the flags as they are and the task's state unchanged)."""
+    """タスクへの 0x2942(r4 = TCB, r5 = ビット) の代わり: ビットがもう全部待っているなら何もしない (RTOS を
+    呼んでも旗はそのままで、タスクの状態も変わらない)。"""
     a = A(FLAG_STUB)
     a.w += [0x6041, 0x2059, 0x3050]         # mov.w @r4,r0 ; and r5,r0 ; cmp/eq r5,r0
     a.br(0x8b, 'go')
@@ -216,14 +216,14 @@ def copy8_stub():
     a.br(0x8b, 'bytes')
     a.w += [0x6022, 0x2302, 0x5021, 0x000b, 0x1301]   # mov.l @r2,r0 ; mov.l r0,@r3 ; mov.l @(4,r2),r0 ; rts ; mov.l r0,@(4,r3)
     a.label('bytes')
-    a.w += [0x6020, 0x2300] + [w for k in range(1, 8) for w in (0x8420 | k, 0x8030 | k)]   # as the stock code
+    a.w += [0x6020, 0x2300] + [w for k in range(1, 8) for w in (0x8420 | k, 0x8030 | k)]   # 純正のコードと同じ
     a.w += [0x000b, 0x0009]
     return a.finish()
 
 
 def copy8_call():
-    """0x2040dc-0x2040fe: slot address as stock (add r1,r3), call the stub (PR is saved by 0x2040a0 itself), then on at 0x2040fe."""
-    w = [0x331c, 0xd102, 0x410b, 0x0009, 0xa000 | ((COPY8_END - (COPY8_AT + 8) - 4) // 2), 0x0009]   # add r1,r3 first
+    """0x2040dc-0x2040fe: 枠の番地は純正どおり (add r1,r3)、stub を呼び (PR は 0x2040a0 自身が退避する)、0x2040fe へ続く。"""
+    w = [0x331c, 0xd102, 0x410b, 0x0009, 0xa000 | ((COPY8_END - (COPY8_AT + 8) - 4) // 2), 0x0009]   # 先に add r1,r3
     assert COPY8_AT + 12 == 0x2040e8 and (0x2040e8 - (((COPY8_AT + 2) & ~3) + 4)) // 4 == 2
     w += [COPY8_STUB >> 16, COPY8_STUB & 0xffff]
     w += [0x0009] * ((COPY8_END - COPY8_AT) // 2 - len(w))

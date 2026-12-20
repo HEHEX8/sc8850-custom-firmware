@@ -1,27 +1,26 @@
 #!/usr/bin/env python3
-"""Builds instruments/SysEx.json, the SysEx address dictionary shared by all
-profiles (Roland DT1 messages of every model, universal messages).
+"""instruments/SysEx.json を作る。全プロファイルで共通の SysEx の番地の辞書
+(全機種の Roland の DT1 メッセージ、ユニバーサルのメッセージ)。
 
-Sources:
-- GS: rows extracted from the SC-8850 owner's manual (MIDI implementation,
-  parameter address map p.235-240), a superset of SC-55/88/88Pro, in
-  local/definitions/sc8850_address_map.txt ("ADDRESS|SIZE|DATA RANGE|PARAMETER|FORMAT"),
-  plus user instrument / user drum set / voice reserve from the VE-GS Pro
-  MIDI implementation.
-- MT-32, SD-90, JV-1080: area maps from their MIDI implementations.
-- XG (4C) / MU native (49): local/definitions/xg_address_map.txt, extracted from the
-  MU1000/MU2000 owner's manual by tools/rom/extract_mu2000_map.py.
+元:
+- GS: SC-8850 の取扱説明書 (MIDI インプリメンテーション、パラメーターのアドレス・マップ p.235-240) から
+  抜いた行。SC-55/88/88Pro を含む。local/definitions/sc8850_address_map.txt に
+  ("ADDRESS|SIZE|DATA RANGE|PARAMETER|FORMAT")。加えて、VE-GS Pro の MIDI インプリメンテーションから
+  ユーザー音色 / ユーザー・ドラムセット / ボイス・リザーブ。
+- MT-32、SD-90、JV-1080: それぞれの MIDI インプリメンテーションの区画の地図。
+- XG (4C) / MU ネイティブ (49): local/definitions/xg_address_map.txt。MU1000/MU2000 の取扱説明書から
+  tools/rom/extract_mu2000_map.py で抜いたもの。
 
-Usage: make_sysex.py local/definitions/sc8850_address_map.txt instruments/SysEx.json
+使い方: make_sysex.py local/definitions/sc8850_address_map.txt instruments/SysEx.json
 
-Address letters are wildcards (hex digits are literal):
-x = GS part block (0-F), m = drum map, r = note number, n = block,
-k = user bank (variation 64/65), u = user drum set, p = program, z = ignored;
-Yamaha: q = part (0-63), s = drum setup, j = A/D part.
+番地の英字はワイルドカード (16 進の数字はそのまま):
+x = GS のパートのブロック (0-F)、m = ドラムのマップ、r = ノート番号、n = ブロック、
+k = ユーザーのバンク (バリエーション 64/65)、u = ユーザー・ドラムセット、p = プログラム、z = 無視。
+Yamaha: q = パート (0-63)、s = ドラム・セットアップ、j = A/D パート。
 """
 import json, re, sys
 
-JA = {  # readable names for frequently used parameters
+JA = {  # よく使うパラメーターの読みやすい名前
     "SYSTEMMODESET": "システム・モード (GS リセット)", "MODESET": "GS リセット",
     "MASTERTUNE": "マスター・チューン", "MASTERVOLUME": "マスター・ボリューム",
     "MASTERKEY-SHIFT": "マスター・キーシフト", "MASTERPAN": "マスター・パン",
@@ -66,8 +65,8 @@ ENUMS = {
     "SYSTEMMODESET": ["MODE-1 (GS リセット)"], "MODESET": ["GS リセット"],
 }
 
-# Roland model IDs (hex, after the device ID) -> format tag shown in the log.
-# GS (42) and the GS display (45) are not tagged.
+# Roland のモデル ID (16 進、機器 ID の後) -> 記録に出す書式の札。
+# GS (42) と GS の表示 (45) には札を付けない。
 MODELS = {"42": None, "45": None, "16": "MT-32", "0048": "SD-90", "6A": "JV-1080", "14": "D-50"}
 
 def p(model, address, label, size=1, fmt=None, desc=None, part=None):
@@ -82,19 +81,19 @@ OFFS = {"type": "offset", "center": 0x40, "unit": ""}
 def gs_extras():
     out = [p("42", "400110", "ボイス・リザーブ", 16, {"type": "hex"},
              "パートごとの最大発音数 (BLOCK 0-F 順: Part 10, 1-9, 11-16)")]
-    # user instrument (VE-GS Pro MI: 20 b0-bA pp, b = variation 64/65)
+    # ユーザー音色 (VE-GS Pro の MI: 20 b0-bA pp、b = バリエーション 64/65)
     names = ["ソース音色マップ", "ソース Bank MSB", "ソース Program", "ビブラート・レイト", "ビブラート・デプス",
              "カットオフ", "レゾナンス", "アタック・タイム", "ディケイ・タイム", "リリース・タイム", "ビブラート・ディレイ"]
     for i, n in enumerate(names):
         out.append(p("42", "20k%Xpp" % i, "ユーザー音色: " + n, 1, OFFS if i >= 3 else None))
-    # user drum set (VE-GS Pro MI: 21 d1-dC rr)
+    # ユーザー・ドラムセット (VE-GS Pro の MI: 21 d1-dC rr)
     names = ["ピッチ", "レベル", "アサイン・グループ", "パン", "リバーブ・センド", "コーラス・センド",
              "ノートオフ受信", "ノートオン受信", "ディレイ・センド", "ソース・ドラムマップ", "ソース Program", "ソース・ノート"]
     for i, n in enumerate(names):
         fmt = {"type": "bool"} if i in (6, 7) else None
         out.append(p("42", "21u%Xrr" % (i + 1), "ユーザー・ドラム: " + n, 1, fmt))
     out.append(p("42", "21u0zz", "ユーザー・ドラムセット名", 12, {"type": "ascii"}))
-    # parameter dump areas (bulk dump, SC-8850 MI)
+    # パラメーターのダンプの区画 (バルク・ダンプ、SC-8850 の MI)
     for base, name in (("4", "A"), ("5", "B"), ("6", "C"), ("7", "D")):
         out.append(p("42", base + "8zzzz", "バルク・ダンプ: システム/パッチ " + name, 1, {"type": "hex"}))
         out.append(p("42", base + "9zzzz", "バルク・ダンプ: ドラム・セットアップ " + name, 1, {"type": "hex"}))
@@ -104,17 +103,17 @@ def gs_extras():
     return out
 
 def gs_analysis(params):
-    """SC-8850 facts from this project's firmware analysis (local/definitions/SC-8850_MIDI.json, ROM parameter
-    table + emulator probes; the same facts tools/rom/make_domino_definition.py uses): the parameters the manual
-    leaves out, and notes on documented ones where the firmware does something the manual does not say.
-    Skipped when the analysis file is not on this machine."""
+    """このプロジェクトのファーム解析で分かった SC-8850 の事実 (local/definitions/SC-8850_MIDI.json、ROM のパラメーターの
+    表 + エミュでの探り。tools/rom/make_domino_definition.py が使うのと同じ事実): 説明書が載せていないパラメーターと、
+    載っているもののうち、説明書に書かれていない動きをファームがするものへの注記。
+    解析のファイルがこの機械になければ飛ばす。"""
     import os
     path = os.path.join(os.path.dirname(__file__), "..", "..", "local", "definitions", "SC-8850_MIDI.json")
     if not os.path.exists(path):
-        print("analysis not found, manual table only:", path)
+        print("解析のファイルがない、説明書の表だけで作る:", path)
         return params
     analysis = {e["address"] for e in json.load(open(path, encoding="utf-8"))["rolandSysEx"]["undocumented"]}
-    new = [  # (analysis address, our address, label, size, format, description)
+    new = [  # (解析の番地, こちらの番地, 見出し, 大きさ, 書式, 説明)
         ("0C1000", "0C1000", "パネル M.Tune", 4, {"type": "tune4"},
          "本体パネルのマスター・チューン (取説に記載なし)。0018H-07E8H = -100.0〜+100.0 セント (0400H = 0)、範囲外は端に丸め。"
          "40 00 00 にも書き込まれ、GS リセット / GM オンは 40 00 00 をこの値に戻す (GS リセットでは戻らない)。"),
@@ -135,7 +134,7 @@ def gs_analysis(params):
         e["name"] = e["label"] = label
         e["scope"] = "part" if "x" in addr else ("drum" if "m" in addr else "global")
         params.append(e)
-    # documented parameters the firmware treats differently from what the manual suggests
+    # 説明書に載っているが、ファームが説明書の示すのと違う扱いをするパラメーター
     notes = {
         "404x00": "記憶されるだけで音色選択には使われない (実機ファームのエミュレーションで確認)。LSB 0 のマップは 40 4x 01 で決まる。",
         "404x01": "Bank Select LSB 0 のときに使う音色マップ。00H / 05H 以上は無視される。",
@@ -151,7 +150,7 @@ def gs_analysis(params):
 
 
 def mt32():
-    """MT-32 / CM-32L / CM-64 (LA part), MT-32 owner's manual MIDI implementation."""
+    """MT-32 / CM-32L / CM-64 (LA の部)。MT-32 の取扱説明書の MIDI インプリメンテーションから。"""
     out = []
     patch = [("音色グループ", {"type": "enum", "values": ["A", "B", "Memory", "Rhythm"]}),
              ("音色番号", None), ("キーシフト", {"type": "offset", "center": 24, "unit": "半音"}),
@@ -187,9 +186,9 @@ def mt32():
     return out
 
 def sd90():
-    """SD-90 / SD-80 (model 00 48), 4-byte addresses (SD-90 MIDI implementation)."""
+    """SD-90 / SD-80 (モデル 00 48)、4 バイトの番地 (SD-90 の MIDI インプリメンテーション)。"""
     out = []
-    # Temporary Patch/Rhythm of part n: 11 00 00 00 + (n-1) * 00 20 00 00; rhythm at +00 10 00 00
+    # パート n の Temporary Patch/Rhythm: 11 00 00 00 + (n-1) * 00 20 00 00。リズムは +00 10 00 00
     for part in range(32):
         a = 0x11 + part // 4
         n = (part % 4) * 2
@@ -214,7 +213,7 @@ def sd90():
     return out
 
 def jv1080():
-    """JV-1080 / JV-2080 (model 6A), 4-byte addresses: area level only."""
+    """JV-1080 / JV-2080 (モデル 6A)、4 バイトの番地: 区画の粒度だけ。"""
     return [p("6A", "00zzzzzz", "システム", 1, {"type": "hex"}),
             p("6A", "01zzzzzz", "テンポラリー・パフォーマンス", 1, {"type": "hex"}),
             p("6A", "02zzzzzz", "パフォーマンス・モードのテンポラリー・パッチ", 1, {"type": "hex"}),
@@ -222,7 +221,7 @@ def jv1080():
             p("6A", "10zzzzzz", "ユーザー・パフォーマンス", 1, {"type": "hex"}),
             p("6A", "11zzzzzz", "ユーザー・パッチ", 1, {"type": "hex"})]
 
-# ---- Yamaha XG / MU native (MU1000/MU2000 owner's manual, local/definitions/xg_address_map.txt)
+# ---- Yamaha の XG / MU ネイティブ (MU1000/MU2000 の取扱説明書、local/definitions/xg_address_map.txt)
 
 XG_JA = {
     "MASTERTUNE": "マスター・チューン", "MASTERVOLUME": "マスター・ボリューム", "MASTERATTENUATOR": "マスター・アッテネーター",
@@ -293,7 +292,7 @@ def yamaha(path):
         e["maker"] = "43"
         e["name"] = name
         out.append(e)
-    # MSB/LSB pairs of 2-byte types: shown as one value
+    # 2 バイトの種類の MSB/LSB の組: 1 つの値として見せる
     return out
 
 def main():
@@ -301,7 +300,7 @@ def main():
     params = []
     seen = set()
     for addr, size, rng, name, fmt in rows:
-        if addr.startswith("0001"):       # CHANNEL MSG RX PORT, handled by one wildcard entry below
+        if addr.startswith("0001"):       # CHANNEL MSG RX PORT、下のワイルドカードの 1 項目で扱う
             continue
         if addr in seen:
             continue
@@ -358,6 +357,6 @@ def main():
         "universal": universal,
     }
     json.dump(doc, open(sys.argv[2], "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    print(f"{len(params)} parameters, {len(universal)} universal messages -> {sys.argv[2]}")
+    print(f"パラメーター {len(params)}、ユニバーサルのメッセージ {len(universal)} -> {sys.argv[2]}")
 
 main()

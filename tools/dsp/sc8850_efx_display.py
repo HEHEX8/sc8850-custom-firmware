@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Every insertion EFX parameter value as the SC-8850's own panel shows it (exercises the EFX parameter display
-code at 0x208000-0x20c000, never run by the earlier coverage jobs).
+"""インサーション EFX のパラメーターの全ての値を、SC-8850 自身のパネルが出すとおりに集める (EFX のパラメーターの表示の
+コード 0x208000-0x20c000 を動かす。前の網羅の仕事では一度も動かなかった)。
 
-For each EFX type (data ROM 0x197998: 20 B per type, MSB, LSB, 0, 0, name): select it by SysEx, open
-[EFFECTS] -> F4 -> F2 (EFX), and for each parameter move the cursor there ([VARIATION]), turn it down to the minimum, then turn the encoder one step at a time, reading
-the LCD after each step with the ROM font (tools/sc8850_ui.ocr_list).
+EFX の種類ごとに (データ ROM 0x197998: 1 種 20 B、MSB、LSB、0、0、名前): SysEx で選び、
+[EFFECTS] -> F4 -> F2 (EFX) を開き、パラメーターごとにカーソルをそこへ動かし ([VARIATION])、最小まで下げ、その後にエンコーダーを 1 段ずつ回し、
+段ごとに液晶を ROM のフォントで読む (tools/sc8850_ui.ocr_list)。
 
     local/venv/bin/python tools/dsp/sc8850_efx_display.py OUT_DIR [type numbers]   -> OUT_DIR/efx_display.json
 """

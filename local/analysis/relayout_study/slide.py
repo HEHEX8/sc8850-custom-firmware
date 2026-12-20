@@ -1,7 +1,7 @@
-"""Slide study: move a free word from z to p (< z) by shifting [p, z-1] down one slot. Instruction order is unchanged,
-so only position-dependent semantics can break: accumulator read latency (src A/B = A after t-3), imm50 (prevMem),
-jump delay slot / destination, ERAM windows (digits travel with words; a window must not straddle p or z),
-param slots (firmware writes by address) must not move. Static rule vs lsp_sim exact equality."""
+"""ずらしの調べ: 空き語を z から p (< z) へ移し、[p, z-1] を 1 枠ずつ下げる。命令の順は変わらないので、
+壊れうるのは位置に依る意味だけ: アキュムレーターの読みの遅れ (src A/B = t-3 より後の A)、imm50 (prevMem)、
+跳びの遅延スロット (delay slot) / 跳び先、ERAM の窓 (桁は語と一緒に動く。窓は p や z をまたいではならない)、
+パラメーターの枠 (ファームが番地で書く) は動かしてはならない。静的な規則と lsp_sim の完全一致を比べる。"""
 import sys, random, time
 sys.path.insert(0,'tools'); import toolpath; sys.path.insert(0,'tools/custom'); sys.path.insert(0,'tools/dsp')
 import lsp_blockfix as B
@@ -13,35 +13,35 @@ prot=B.protected(n); fw=B.framework()
 ins=Lsp(img+[0]*(384-len(img))).ins
 zero=lambda x:(x&0xf8ffff)==0
 acc=[pc for pc,o in enumerate(ins) if o.eread or o.ewrite]
-wins=[(pc-(12 if ins[pc].eread else 8)-1, pc) for pc in acc]   # -1: the write-start may sit one earlier
+wins=[(pc-(12 if ins[pc].eread else 8)-1, pc) for pc in acc]   # -1: 書き始めが 1 つ前にあることがある
 def wA(o,a): return o.op is not None and o.writes and (o.accB==(a=='B'))
 def srcs(o): return o.src if o.src in ('A','B') else ('A' if o.src=='R' else None)
 def static_ok(p,z):
     if not zero(img[z]) or z in prot: return 'z'
     seg=range(p,z)
     if any(k in prot for k in seg) and not IGNP: return 'param'
-    for a,b in wins:                      # window [a,b] must be fully in or fully out of the moved segment
+    for a,b in wins:                      # 窓 [a,b] は、動かす区間にまるごと入るか、まるごと外にあるか
         inside=[p<=k<z for k in range(a,b+1)]
         if any(inside) and not all(inside): return 'eram'
     for k in range(max(p-1,B.BASE),z):
         o=ins[k]
         if o.op=='sp' and o.slot in (0x0d,0x0e,0x0f): return 'jump'
     if any(o.jump for o in ins) : pass
-    # imm50 at p reads prevMem of the word before it
+    # p の imm50 は、その前の語の prevMem を読む
     o=ins[p]
     if o.op=='sp' and o.imm50: return 'imm50'
-    # accumulator latency: readers near the two seams
+    # アキュムレーターの遅れ: 2 つの継ぎ目の近くで読むもの
     new=[None]*len(img); 
     for k in range(len(img)): new[k]=img[k]
-    new[p:z+1]=[img[z] & 0x070000 | 0]+img[p:z]       # (digit of the moved zero ignored: it is outside every window)
+    new[p:z+1]=[img[z] & 0x070000 | 0]+img[p:z]       # (動かした 0 の桁は無視: どの窓の外にもある)
     for lay,pos in ((img,None),):
         pass
-    def lastw(L, r, a):                 # index of the last word < = r-3 writing acc a, scanning back from r-3
+    def lastw(L, r, a):                 # r-3 から後ろへたどり、r-3 以下でアキュムレーター a を書く最後の語の番号
         I=[decode(x&0xffffff) for x in L[max(0,r-40):r-2]]
         for j in range(len(I)-1,-1,-1):
             if wA(I[j],a): return L[max(0,r-40)+j], max(0,r-40)+j
         return None
-    # map old index -> new index
+    # 古い番号 -> 新しい番号
     m=lambda k: k+1 if p<=k<z else k
     for r in list(range(p,p+4))+list(range(z+1,z+5)):
         if r>=len(img): continue
@@ -67,6 +67,6 @@ for p,z in pairs[:NT]:
     new=r[1] if key=='ok' else (img[:p]+[0]+img[p:z]+img[z+1:])
     eq= run(new)==ref
     conf[('ok_' if key=='ok' else 'ng_')+('eq' if eq else 'ne')]+=1
-    if key=='ok' and not eq: print('static ok but differs', hex(p), hex(z))
-    if key=='acc' and eq: print('acc-reject but equal', hex(p), hex(z))
-print(name, 'tested', min(NT,len(pairs)), 'of', len(pairs), stat, conf, '%.0fs'%(time.time()-t0))
+    if key=='ok' and not eq: print('静的には可だが結果が違う', hex(p), hex(z))
+    if key=='acc' and eq: print('acc で却下したが結果は同じ', hex(p), hex(z))
+print(name, '試した数', min(NT,len(pairs)), '/', len(pairs), stat, conf, '%.0fs'%(time.time()-t0))

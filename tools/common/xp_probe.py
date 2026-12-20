@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""White-box probing of the SC-8850 firmware: runs the board on 88lib through the local driver
-(local/xptrace, built with gearmulator's 88lib plus a write hook on the two XP tone chips) and
-reads what the firmware programs into the voices. Data flash bytes can be changed between
-notes, so the meaning of a tone parameter byte shows up directly as the register it moves.
+"""SC-8850 のファームを中から調べる (ホワイトボックス / white-box): local のドライバー
+(local/xptrace、gearmulator の 88lib に 2 つの XP 音源チップへの書き込みの鉤 (hook) を足したもの) で基板を 88lib の上に動かし、
+ファームがボイスに書く値を読む。データ・フラッシュのバイトは音と音の間に変えられるので、
+音色のパラメーターのバイトの意味は、それが動かすレジスターとしてじかに現れる。
 
-Library module; see tools/rom/sc8850_tone_decode.py for the experiments.
+ライブラリーのモジュール。実験は tools/rom/sc8850_tone_decode.py を見る。
 
-Register units (xpLib, custom_chips/xp):
-  pitch      log2, 16384 per octave; playback ratio 1 at 0x38000
-  tvfF       same log scale; Chamberlin SVF coefficient decodePitch(v) << 2 (Q19)
-  tvfQ       SVF damping, Q19 (0x80000 = 1.0)
-  amp        linear, product with ampMod ((amp >> 3) * (ampMod >> 4) >> 8) -> tvaGain (Q15)
+レジスターの単位 (xpLib、custom_chips/xp):
+  pitch      log2、1 オクターブ 16384。再生の比 1 は 0x38000
+  tvfF       同じ対数の目盛り。Chamberlin の SVF の係数 decodePitch(v) << 2 (Q19)
+  tvfQ       SVF の減衰、Q19 (0x80000 = 1.0)
+  amp        線形。ampMod との積 ((amp >> 3) * (ampMod >> 4) >> 8) -> tvaGain (Q15)
 """
 import os
 import subprocess
@@ -39,8 +39,8 @@ def gs(addr, data):
 
 
 def normalize_state():
-    """As tools/firmware/emu_probe.py: GS reset, master tune centred, parts on, tone modify centred,
-    effect levels 0."""
+    """tools/firmware/emu_probe.py と同じく: GS リセット、マスター・チューンは中央、パートはオン、トーン・モディファイは中央、
+    エフェクトのレベルは 0。"""
     msgs = [gs([0x40, 0, 0x7F], [0]), gs([0x0C, 0x10, 0x00], [0x00, 0x04, 0x00, 0x00])]
     for x in range(16):
         msgs.append(gs([0x40, 0x40 | x, 0x19], [0x01]))
@@ -60,12 +60,12 @@ class Script:
         self.lines.append(f'wait {int(round(seconds * SR))}')
 
     def rompatch(self, addr, data):
-        """Changes the data ROM before the board boots (the firmware copies what it needs)."""
-        n = sum(1 for l in self.lines if l.startswith('rompatch'))     # applied in the order given
+        """基板が起動する前にデータ ROM を変える (ファームは要るものを写す)。"""
+        n = sum(1 for l in self.lines if l.startswith('rompatch'))     # 与えた順に当てる
         self.lines.insert(n, f'rompatch {addr:x} ' + hexs(data))
 
     def progpatch(self, addr, data):
-        """Changes the program ROM (drum kit tables live there) before the board boots."""
+        """基板が起動する前にプログラム ROM を変える (ドラム・キットの表はそこにある)。"""
         n = sum(1 for l in self.lines if l.startswith(('rompatch', 'progpatch')))
         self.lines.insert(n, f'progpatch {addr:x} ' + hexs(data))
 
@@ -105,9 +105,9 @@ class Script:
 
 
 def run(script, audio=False):
-    """Returns (segments, audio): segments = {label: {'writes': [(t, chip, bank, voice, value)],
-    'snaps': {(chip, voice): array rows [t, pitch, tvfF, tvfQ, amp, ampMod, tvaGain, mix0, mix1,
-    waveControl, filterConfig, sampleCurrent]}, 'on': t, 'off': t, 'end': t}}; times in samples."""
+    """(区間, 音) を返す: 区間 = {ラベル: {'writes': [(t, chip, bank, voice, value)],
+    'snaps': {(chip, voice): 配列の行 [t, pitch, tvfF, tvfQ, amp, ampMod, tvaGain, mix0, mix1,
+    waveControl, filterConfig, sampleCurrent]}, 'on': t, 'off': t, 'end': t}}。時刻は標本の単位。"""
     tmp = tempfile.mkdtemp()
     tr, wav = os.path.join(tmp, 't.trace'), os.path.join(tmp, 't.raw')
     args = [DRIVER, ROMS, WAVE, tr] + ([wav] if audio else [])
@@ -154,13 +154,13 @@ def partial_addr(record, index):
     return TONES + record * TONE_SIZE + PARTIALS[index]
 
 
-# register value -> physical
+# レジスターの値 -> 物理量
 def pitch_ratio(v):
     return 2.0 ** ((np.asarray(v, float) - 0x38000) / 16384)
 
 
 def svf_coef(v):
-    """decodePitch(v) << 2 as a float coefficient (Q19 -> 1.0)."""
+    """decodePitch(v) << 2 を浮動小数の係数に (Q19 -> 1.0)。"""
     v = np.asarray(v, float)
     return np.where(v > 0, 2.0 ** ((v - 0x38000) / 16384) * 0x10000 * 4 / (1 << 19), 0.0)
 
@@ -171,15 +171,15 @@ def svf_cutoff_hz(v):
 
 
 def amp_db(amp, ampmod):
-    """Level of the product amp x ampMod as the chip forms it (tvaGain target, Q15), dB."""
+    """チップが作る積 amp x ampMod のレベル (tvaGain の目標、Q15)、dB。"""
     g = ((np.asarray(amp) >> 3) * (np.asarray(ampmod) >> 4) >> 8 >> 4) / 32768.0
     return 20 * np.log10(np.maximum(g, 1e-9))
 
 
 def envelope(seg, bank, voice=None):
-    """The software envelope the firmware writes (100 Hz): (seconds after note-on, value) for
-    one register bank (0x1500 amp, 0x1200 pitch, 0x1300 tvfF, 0x1100 tvfQ, 0x1400 ampMod) of
-    one voice (default: the first voice written after note-on)."""
+    """ファームが書くソフトウェアのエンベロープ (100 Hz): ノート・オンからの秒と値の組を、
+    1 つのボイス (既定: ノート・オンの後に最初に書かれたボイス) の
+    1 つのレジスターのバンク (0x1500 amp、0x1200 pitch、0x1300 tvfF、0x1100 tvfQ、0x1400 ampMod) について返す。"""
     w = [x for x in seg['writes'] if x[2] == bank and x[0] >= seg['on']]
     if not w:
         return np.zeros(0), np.zeros(0)

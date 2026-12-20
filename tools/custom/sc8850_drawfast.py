@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Faster LCD drawing primitives: the frame buffer (0x10549f0) packs 6 dots per byte (27 bytes per dot row), so
-every point, span and character the firmware draws first splits its x into x / 6 and x % 6 with the internal-ROM
-32-step signed divide (0x4a4, quotient) and remainder (0x650) routines, about 125 states each; a meter bar of
-n rows costs 2n of them. In a 64-part ALL-screen refresh they were 35 % of the time.
+"""液晶の描画の基本の処理 (primitive) を速くする。フレームバッファー (0x10549f0) は 1 バイトに 6 ドットを詰める (ドットの 1 行が 27 バイト) ので、
+ファームが描く点・横線・文字はどれも、まず x を x / 6 と x % 6 に分ける。使うのは内蔵 ROM の
+32 段の符号付き割り算 (0x4a4、商) と余り (0x650) の処理で、どちらも約 125 ステート。n 行のメーターの棒は
+その 2n 回ぶんかかる。64 パートの ALL 画面の描き直しでは、これが時間の 35 % だった。
 
-The literal-pool slots of the drawing routines (0x273000-0x274000) that point at 0x650 / 0x4a4 go to two
-stubs that answer from 256-byte tables when the divisor (R0) is 6 and the dividend (R1) is 0-255, and jump to the
-internal-ROM routine otherwise (same registers: R0 result, R2 kept).
+描画の処理 (0x273000-0x274000) のリテラルプール / literal pool のうち 0x650 / 0x4a4 を指す欄を、2 つの
+小さな処理 (stub) へ向ける。stub は割る数 (R0) が 6 で割られる数 (R1) が 0-255 なら 256 バイトの表から答え、
+それ以外は内蔵 ROM の処理へ跳ぶ (レジスターは同じ: R0 が結果、R2 は保つ)。
 
     local/venv/bin/python tools/custom/sc8850_drawfast.py > patch.txt
 """
@@ -41,7 +41,7 @@ def stub(org, table, original):
     a.label('orig')
     a.w += [0x2f26]                         # push r2
     a.lit(2, original)
-    a.w += [0x422b, 0x62f6]                 # jmp @r2 ; pop r2 (delay slot; the target is already taken)
+    a.w += [0x422b, 0x62f6]                 # jmp @r2 ; pop r2 (遅延スロット / delay slot。跳び先はもう取ってある)
     return a.finish()
 
 

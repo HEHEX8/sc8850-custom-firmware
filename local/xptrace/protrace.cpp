@@ -39,7 +39,7 @@ int main(int argc, char** argv)
 	emu88Lib::Sc88Pro sc(std::move(rom), wave, true);
 	if (!sc.isValid())
 	{
-		std::fprintf(stderr, "board not valid\n");
+		std::fprintf(stderr, "基板が有効でない (board not valid)\n");
 		return 1;
 	}
 	FILE* tr = std::fopen(argv[2], "w");

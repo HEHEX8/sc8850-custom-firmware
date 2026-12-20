@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Hardware test for bug candidate #13 (GS Reverb Time saturates at 108): an SMF that plays one
-woodblock hit into Reverb Hall 2 (level 127, send 127, no chorus) at Reverb Time 64, 100, 108, 116,
-127, 6 s apart; and the decay measurement for a recording of it.
+"""バグ候補 #13 (GS の Reverb Time が 108 で頭打ち) の実機試験。Reverb Hall 2 (レベル 127、センド 127、コーラスなし) へ
+ウッドブロックを 1 打ずつ、Reverb Time 64、100、108、116、127 で 6 秒おきに鳴らす SMF を作り、
+その録音の減衰を測る。
 
     local/venv/bin/python tools/hwtest/sc8850_hwtest_revtime.py make OUTDIR
     local/venv/bin/python tools/hwtest/sc8850_hwtest_revtime.py measure REC.wav [REC2.wav ...]
 
-Expected (firmware: loop gain = Reverb Time x 3.5, capped at 379): 108, 116 and 127 decay alike,
-64 and 100 faster.
+期待 (ファーム: ループの利得 = Reverb Time x 3.5、上限 379): 108、116、127 は同じように減衰し、
+64 と 100 はそれより速い。
 """
 import os
 import struct
@@ -73,7 +73,7 @@ def measure(path):
     win = int(sr * 0.05)
     env = np.sqrt(np.convolve(x ** 2, np.ones(win) / win, 'same'))
     db = 20 * np.log10(np.maximum(env, 1e-9))
-    # hits: the loudest onsets, GAP apart
+    # 打撃: いちばん大きい立ち上がりを GAP おきに拾う
     hits, i = [], 0
     thr = db.max() - 20
     while i < len(db):
@@ -82,11 +82,11 @@ def measure(path):
             i += int(sr * (GAP - 1))
         else:
             i += 1
-    print(path.split('/')[-1], f'{len(hits)} hits')
+    print(path.split('/')[-1], f'{len(hits)} 打')
     for k, h in enumerate(hits[:len(TIMES)]):
         seg = db[h:h + int(sr * (GAP - 0.5))]
         peak = seg.max()
-        # decay slope over the tail between -15 and -45 dB re the peak (reverb only, the dry hit is short)
+        # ピークから -15 から -45 dB の間の尾の減衰の傾き (残響だけ。乾いた打撃は短い)
         t = np.arange(len(seg)) / sr
         sel = (seg < peak - 15) & (seg > peak - 45) & (t > 0.15)
         slope = np.polyfit(t[sel], seg[sel], 1)[0] if sel.sum() > 10 else float('nan')
@@ -94,7 +94,7 @@ def measure(path):
         def level_at(s):
             j = int(s * sr)
             return seg[j] - peak if j < len(seg) else float('nan')
-        print(f'  Reverb Time {TIMES[k]:3d}: decay {slope:6.1f} dB/s (RT60 {rt60:4.2f} s), level at 1 s {level_at(1):6.1f} dB, at 2 s {level_at(2):6.1f} dB')
+        print(f'  Reverb Time {TIMES[k]:3d}: 減衰 {slope:6.1f} dB/s (RT60 {rt60:4.2f} s)、1 秒でのレベル {level_at(1):6.1f} dB、2 秒で {level_at(2):6.1f} dB')
 
 
 def main():

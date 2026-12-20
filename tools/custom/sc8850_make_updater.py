@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Builds SC-8850 MIDI updater files (the format of the Roland updater, tools/firmware/sc8850_updater.py)
-from a flash image: one SMF per 64 KiB block, 224 data bytes per DT1 message, one message per
-125 ms. For the emulator only: nothing here has been tried on a real module.
+"""フラッシュの像から、SC-8850 の MIDI のアップデーターのファイル (Roland のアップデーターの形式、tools/firmware/sc8850_updater.py) を
+作る: 64 KiB のブロックごとに SMF 1 つ、DT1 のメッセージ 1 つにデータ 224 バイト、125 ms ごとにメッセージ 1 つ。
+エミュ専用: ここのものは実機で試していない。
 
     local/venv/bin/python tools/custom/sc8850_make_updater.py IMAGE.bin OUTDIR --device program|data [--fix-checksum] [--skip-ff]
 
-device program: the 1 MiB program flash (bus 0x200000), started with [F2][EDIT][EXIT][MUTE];
-device data:    the 2 MiB data flash (bus 0xd00000), started with [F3][EDIT][EXIT][MUTE].
-Send erase.mid (the unlock message, the same for both) first, then the block files in order.
---skip-ff leaves out the messages whose 224 bytes are all FF (the boot ROM writes each message at its own
-address and erased flash already reads FF; internal ROM 0x34fa-0x3584).
---fix-checksum rewrites the image's last 16-bit word to the word sum of the rest, which the boot
-ROM's updater checks after the last block (internal ROM 0x30d8).
+device program: 1 MiB のプログラムのフラッシュ (バス 0x200000)。[F2][EDIT][EXIT][MUTE] で始める;
+device data:    2 MiB のデータのフラッシュ (バス 0xd00000)。[F3][EDIT][EXIT][MUTE] で始める。
+先に erase.mid (鍵を外すメッセージ、どちらでも同じ) を送り、次にブロックのファイルを順に送る。
+--skip-ff は、224 バイトがすべて FF のメッセージを抜く (起動 ROM はメッセージをそれぞれの番地に書き、
+消したフラッシュはもともと FF と読める。内蔵 ROM 0x34fa-0x3584)。
+--fix-checksum は、像の最後の 16 ビットの語を、残りの語の和に書き換える。起動 ROM の
+アップデーターが最後のブロックの後でそれを確かめる (内蔵 ROM 0x30d8)。
 """
 import argparse
 import os
@@ -48,7 +48,7 @@ def message(addr, data):
 
 
 def smf(events, div):
-    """events: [(delta, bytes)] already in SMF event form."""
+    """events: すでに SMF の事象の形になった [(delta, バイト列)]。"""
     trk = b''.join(vlq(d) + e for d, e in events) + b'\x00\xff\x2f\x00'
     return b'MThd' + struct.pack('>IHHH', 6, 0, 1, div) + b'MTrk' + struct.pack('>I', len(trk)) + trk
 
@@ -60,14 +60,14 @@ def text(s):
 
 def build(img, base, outdir, skip_ff=False):
     os.makedirs(outdir, exist_ok=True)
-    head = [(0, b'\xff\x58\x04\x04\x02\x18\x08'), (0, b'\xff\x51\x03\x2d\xc6\xc0')]   # 3 s per quarter, 24 ticks: 125 ms
+    head = [(0, b'\xff\x58\x04\x04\x02\x18\x08'), (0, b'\xff\x51\x03\x2d\xc6\xc0')]   # 4 分音符 1 つ 3 秒、24 tick: 125 ms
     files = []
     for blk in range(len(img) // 0x10000):
         evs = head + [(0, text(f'BLOCK{blk} LODING'))]
         for off in range(blk * 0x10000, (blk + 1) * 0x10000, 224):
             d = img[off:min(off + 224, (blk + 1) * 0x10000)]
-            # the boot ROM erases the whole flash first and stops after the message that ends at the last
-            # address, so an all-FF message (other than the last) changes nothing and can be left out
+            # 起動 ROM はまずフラッシュ全体を消し、最後の番地で終わるメッセージの後で止まる。
+            # なので、すべて FF のメッセージ (最後のもの以外) は何も変えず、抜いてよい
             if skip_ff and d == b'\xff' * len(d) and off + len(d) < len(img):
                 continue
             m = message(base + off, d)
@@ -89,14 +89,14 @@ def main():
     ap.add_argument('outdir')
     ap.add_argument('--device', choices=BASES, required=True)
     ap.add_argument('--fix-checksum', action='store_true')
-    ap.add_argument('--skip-ff', action='store_true', help='leave out the all-FF messages (about 17%% shorter)')
+    ap.add_argument('--skip-ff', action='store_true', help='すべて FF のメッセージを抜く (約 17%% 短くなる)')
     a = ap.parse_args()
     img = bytearray(open(a.image, 'rb').read())
     if a.fix_checksum:
         s = sum(struct.unpack(f'>{len(img) // 2 - 1}H', img[:-2])) & 0xffff
         img[-2:] = struct.pack('>H', s)
     files = build(bytes(img), BASES[a.device], a.outdir, a.skip_ff)
-    print(f'{len(files)} block files + erase.mid in {a.outdir}')
+    print(f'ブロックのファイル {len(files)} 個 + erase.mid を {a.outdir} に書いた')
 
 
 if __name__ == '__main__':

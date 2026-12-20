@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Regression check of a custom program image against a reference build in the emulator, before it goes to the
-hardware. Each ROM directory is a copy of the ROM set (symlinks) whose sc8850_program.bin is the build to test.
+"""改造したプログラムの像を、実機へ入れる前にエミュで基準のビルドと比べ、退行 (regression) がないかを確かめる。
+ROM のフォルダーはどれも ROM 一式の写し (シンボリック・リンク) で、その sc8850_program.bin が試すビルド。
 
-  1. equivalence: the multi-part phrase of tools/custom/sc8850_speedtest.py must give the same XP register writes, same
-     values in the same order (SH-side changes may move them in time), and no CPU exception;
-  2. songs (local/hwtest test SMFs and demo songs): peak, octave-band levels over the whole render (difference
-     against the reference, dB) and the largest sample in the last second of the tail (idle silence; the DC fix
-     makes it exactly 0 for the test songs).
+  1. 同じ結果か: tools/custom/sc8850_speedtest.py の複数パートのフレーズで、XP のレジスターへの書き込みが同じ
+     (同じ値を同じ順で。SH の側の変更で時刻は動いてよい) で、CPU の例外が起きないこと。
+  2. 曲 (local/hwtest の試験の SMF とデモ曲): ピーク、書き出し全体のオクターブ帯ごとの音量 (基準との差、dB)、
+     余韻の最後の 1 秒の最大のサンプル (無音の間。DC の直しで、試験の曲ではちょうど 0 になる)。
 
     local/venv/bin/python tools/custom/sc8850_build_check.py REF_ROMS NEW_ROMS [--songs a.mid ...] [--tail 6]
 """
@@ -70,13 +69,13 @@ def main():
         sg = {(r, s): ex.submit(song, r, s, a.tail) for r in (a.ref, a.new) for s in a.songs}
         (w0, x0), (w1, x1) = eq[a.ref].result(), eq[a.new].result()
         same = w0 == w1
-        print(f'equivalence: XP writes {len(w0)} / {len(w1)}, same values in order: {same}; exceptions {len(x0)} / {len(x1)}')
+        print(f'同じ結果か: XP の書き込み {len(w0)} / {len(w1)}、同じ値が同じ順: {same}、例外 {len(x0)} / {len(x1)}')
         ok = same and not x1
         for s in a.songs:
             r0, r1 = sg[(a.ref, s)].result(), sg[(a.new, s)].result()
             diff = max(abs(p - q) for p, q in zip(r0['bands'], r1['bands']))
-            print(f'{os.path.basename(s)}: peak {db(r0["peak"]):.2f} / {db(r1["peak"]):.2f} dBFS, band diff max {diff:.3f} dB, '
-                  f'last-second max {r0["idle"]:.3g} / {r1["idle"]:.3g}, exceptions {len(r0["exc"])} / {len(r1["exc"])}')
+            print(f'{os.path.basename(s)}: ピーク {db(r0["peak"]):.2f} / {db(r1["peak"]):.2f} dBFS、帯の差の最大 {diff:.3f} dB、'
+                  f'最後の 1 秒の最大 {r0["idle"]:.3g} / {r1["idle"]:.3g}、例外 {len(r0["exc"])} / {len(r1["exc"])}')
             ok = ok and not r1['exc'] and diff < 0.5 and r1['idle'] <= r0['idle'] * 1.12 + 1e-6
     print('OK' if ok else 'CHECK')
 

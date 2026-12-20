@@ -1,36 +1,36 @@
 #!/usr/bin/env python3
-"""Faster bitmap display over MIDI (custom firmware): extra addresses for the display SysEx (Roland model ID 0x45, DT1),
-next to the stock ones, so that a part of the picture can be changed and shown at once (animation over DIN).
+"""MIDI 越しのビットマップ表示を速くする (改造ファーム): 表示の SysEx (Roland のモデル ID 0x45、DT1) に、純正の番地と
+並べて番地を足す。絵の一部を変えてすぐに出せるようにする (DIN 越しの動画)。
 
-Stock (unchanged): 10 00 00 text, 10 01 00 16 x 16 dots, 20 0n 00 (n = 0..15) full-screen bitmap pages, shown after
-page 15 (tools/custom/sc8850_bitmap_sysex.py). The display buffer is 1728 bytes = 64 rows x 27 bytes, 6 dots per byte (bit 5
-= left, 1 = dark); the module shows it for about 4.5 s after the last update, then the play screen returns (a key closes
-it at once).
+純正 (変えない): 10 00 00 文字、10 01 00 16 x 16 ドット、20 0n 00 (n = 0..15) 全画面のビットマップのページ。ページ 15 の後に
+出す (tools/custom/sc8850_bitmap_sysex.py)。表示のバッファーは 1728 バイト = 64 行 x 27 バイト、1 バイトに 6 ドット (ビット 5
+= 左、1 = 暗)。本体は最後の更新から約 4.5 s 出し、その後に演奏の画面に戻る (キーを押すと
+すぐ閉じる)。
 
-Added:
-  20 1n 00  (n = 0..15)  page n (108 bytes) as 20 0n 00, then show at once (any page, not only 15)
-  21 rr 00  rows from rr updated from a bit stream, then show
-  22 rr 00  the same without showing (for the first messages of a frame that needs several)
-  30 xx xx  handed to the USB flash update (tools/custom/sc8850_usbflash.py, FLASH_ENTRY)
-Bit stream (Build 0023; replaces the byte-op stream of Builds 0018-0022): the data bytes' 7 bits, high bit first. Per row
-0 = unchanged, or 1 + a mode (2 bits) + the row's transitions (dots 0..159 where the colour changes, the row starts light):
-  00 absolute: gamma(count + 1), then each as gamma(gap from the last one, starting at -1)
-  01 the old row's transitions (same count), each moved by sgn
-  10 the new row above's transitions (same count), each moved by sgn
-  11 the old row with another count: sgn(count - old count), the old ones moved by sgn, the rest as gaps
-gamma(n), n >= 1: Elias gamma; sgn(d): gamma(|d| + 1), then a sign bit (1 = negative) unless d = 0. A row's new
-transitions are paired with its old ones as they are decoded and the dots between each pair flipped. Rows' transitions
-are kept in DRAM (CACHE: 0xA5, count, up to 30 positions a row; zeroed at boot = unknown, then scanned from the buffer);
-10 xx / 20 xx forget them. Bad Apple at 30 fps: about half the bytes of the 0018 stream (heaviest scene 68 kB -> 30 kB
-for 7 s); decoding about 4.7 ms a frame there (emulator).
+足すもの:
+  20 1n 00  (n = 0..15)  ページ n (108 バイト) を 20 0n 00 と同じく写し、すぐ出す (15 だけでなくどのページでも)
+  21 rr 00  rr からの行をビット列から更新し、出す
+  22 rr 00  同じだが出さない (何通も要るコマの、最初のほうの通のため)
+  30 xx xx  USB のフラッシュの更新へ渡す (tools/custom/sc8850_usbflash.py、FLASH_ENTRY)
+ビット列 (Build 0023。Build 0018-0022 のバイト演算の列に替わる): データ・バイトの 7 ビットを上位から。行ごとに
+0 = 変わらない、または 1 + モード (2 ビット) + その行の変わり目 (色が変わるドット 0..159。行は明で始まる):
+  00 絶対: gamma(数 + 1)、その後に各々を gamma(前の変わり目からの間、-1 から始める)
+  01 古い行の変わり目 (同じ数)、各々を sgn だけ動かす
+  10 新しい上の行の変わり目 (同じ数)、各々を sgn だけ動かす
+  11 数の違う古い行: sgn(数 - 古い数)、古いものを sgn だけ動かし、残りは間として
+gamma(n)、n >= 1: Elias のガンマ符号。sgn(d): gamma(|d| + 1)、d = 0 でなければ続けて符号のビット (1 = 負)。行の新しい
+変わり目は、解くそばから古いものと組にし、各組の間のドットを反転する。行の変わり目は
+DRAM に持つ (CACHE: 0xA5、数、1 行に最大 30 個の位置。起動時に 0 = 不明、その後はバッファーから走査する)。
+10 xx / 20 xx でそれを忘れる。30 fps の Bad Apple: 0018 の列の約半分のバイト (いちばん重い場面 7 s で 68 kB -> 30 kB)。
+そこでの復号は 1 コマ約 4.7 ms (エミュ)。
 
-The mapping routine 0x20d09c (address -> handler index, called once from the model 0x45 DT1 path at 0x20cf36 with R4 =
-the message) is replaced by a jump to the stub, which maps the stock addresses as before and handles the new ones itself
-(returning 18 = "no stock handler"). Showing = what page 15 does in 0x21f084: overlay flag +0x720 bit 2 of the display
-work area (*0x1000600)(), then event 0x200 to MAIN through 0x2942.
+写像の手順 0x20d09c (番地 -> 係の番号。モデル 0x45 の DT1 の経路 0x20cf36 から R4 = メッセージで 1 回呼ばれる) を
+つなぎ (stub) への跳びに替える。つなぎは純正の番地を元どおり写し、新しい番地は自分で扱う
+(18 = 「純正の係なし」を返す)。出す = 0x21f084 でページ 15 がすること: 表示の作業域 (*0x1000600)() の重ね合わせの旗
++0x720 のビット 2、その後 0x2942 で MAIN へイベント 0x200。
 
     local/venv/bin/python tools/custom/sc8850_bitmapfx.py --frames a.png b.png ... --out anim.mid [--fps 8]
-The stub is written in tools/custom/sh2asm.py mnemonics (STUB_SRC).
+つなぎは tools/custom/sh2asm.py の命令の名前で書く (STUB_SRC)。
 """
 import argparse
 import os
@@ -43,17 +43,17 @@ import sh2asm as SA  # noqa: E402
 
 BASE = 0x200000
 STUB = 0x2d2000
-FLASH_ENTRY = 0x2dc000          # tools/custom/sc8850_usbflash.py ENTRY
+FLASH_ENTRY = 0x2dc000          # tools/custom/sc8850_usbflash.py の ENTRY
 MAP_FN = 0x20d09c
-PAGE_COPY = 0x21f084            # (R4 = 108 data bytes, R5 = page): copies into the work area (shows when page 15)
-GET_WORK = 0x1000600            # RAM word: pointer to the function returning the display work area
-POST_EVENT = 0x2942             # internal ROM: (R4 = event word, R5 = bits)
-DIV6, MOD6 = 0x2b5600, 0x2b5500  # x // 6 and x % 6 for x = 0..255 (tools/custom/sc8850_drawfast.py)
-TABLES = 0x2d3c00               # tables() below
+PAGE_COPY = 0x21f084            # (R4 = 108 データ・バイト、R5 = ページ): 作業域へ写す (ページ 15 なら出す)
+GET_WORK = 0x1000600            # RAM の語: 表示の作業域を返す関数へのポインター
+POST_EVENT = 0x2942             # 内蔵 ROM: (R4 = イベントの語、R5 = ビット)
+DIV6, MOD6 = 0x2b5600, 0x2b5500  # x = 0..255 の x // 6 と x % 6 (tools/custom/sc8850_drawfast.py)
+TABLES = 0x2d3c00               # 下の tables()
 HEAD, TAIL, FIRST = TABLES, TABLES + 8, TABLES + 16
-HEADX, TAILX = TABLES + 0x60, TABLES + 0x110   # by dot 0..160: HEAD[x % 6], TAIL[x % 6]
-CACHE = 0x1078000               # DRAM (free above 0x1063a6c, zeroed at boot): 64 rows x 32 B of transitions
-SCR_NEW, SCR_OLD, SCR_ABOVE = 0x1078800, 0x1078900, 0x1078a00   # lists: count, then up to 160 positions
+HEADX, TAILX = TABLES + 0x60, TABLES + 0x110   # ドット 0..160 ごとに: HEAD[x % 6]、TAIL[x % 6]
+CACHE = 0x1078000               # DRAM (0x1063a6c より上は空き、起動時に 0): 64 行 x 32 B の変わり目
+SCR_NEW, SCR_OLD, SCR_ABOVE = 0x1078800, 0x1078900, 0x1078a00   # 一覧: 数、その後に最大 160 個の位置
 EVENT_WORD, EVENT_BITS, FLAG_OFF = 0xfffff220, 0x200, 0x720
 BUF_OFF, BUF_LEN = 96, 1728
 ROWS, ROW, W, H = 64, 27, 160, 64
@@ -86,7 +86,7 @@ ROM_TICK = 0x295238
 
 
 class Asm:
-    """Tiny SH-2 assembler: words, labels for 8-bit (bt/bf) and 12-bit (bra/bsr) branches, a 32-bit literal pool."""
+    """小さな SH-2 のアセンブラー: 語、8 ビット (bt/bf) と 12 ビット (bra/bsr) の分岐のラベル、32 ビットのリテラル・プール。"""
 
     def __init__(self, org):
         self.org, self.w, self.lits, self.fix, self.labels = org, [], [], [], {}
@@ -139,7 +139,7 @@ STUB_SRC = """
         mov     r0,r2
         mov.b   @(7,r4),r0
         mov     r0,r3
-        mov     r1,r0               ; 10 xx / 20 xx may draw into the buffer: forget the rows' transitions
+        mov     r1,r0               ; 10 xx / 20 xx はバッファーに描くことがある: 行の変わり目を忘れる
         cmp/eq  #0x10,r0
         bt      inv_go
         cmp/eq  #0x20,r0
@@ -150,7 +150,7 @@ inv_go: mov.l   #VSYNC,r6           ; (Build 0157) 表のバッファが書か�
 go:     mov     r1,r0
         cmp/eq  #0x10,r0
         bf      not10
-        mov     r3,r0               ; 10 00 00 text / 10 01 00 dots: the stock handlers 0 / 1
+        mov     r3,r0               ; 10 00 00 文字 / 10 01 00 ドット: 純正の係 0 / 1
         tst     r0,r0
         bf      ret18
         mov     r2,r0
@@ -169,9 +169,9 @@ not10:  cmp/eq  #0x20,r0
         mov     #16,r5
         cmp/hs  r5,r0
         bt      page
-        rts                         ; stock pages 20 0n 00: handler 2 + n
+        rts                         ; 純正のページ 20 0n 00: 係 2 + n
         add     #2,r0
-page:   mov     #32,r5              ; 20 1n 00: copy page n, show
+page:   mov     #32,r5              ; 20 1n 00: ページ n を写し、出す
         cmp/hs  r5,r0
         bt      ret18
         add     #-16,r0
@@ -190,22 +190,22 @@ ret0:   rts
         mov     #0,r0
 ret1:   rts
         mov     #1,r0
-flash:  mov.l   #FLASH_ENTRY,r1     ; 30 xx xx: the USB flash update (tools/custom/sc8850_usbflash.py), r4 = the message
+flash:  mov.l   #FLASH_ENTRY,r1     ; 30 xx xx: USB のフラッシュの更新 (tools/custom/sc8850_usbflash.py)、r4 = メッセージ
         jmp     @r1
         nop
 
-; ---- 21 rr 00 (show) / 22 rr 00: rows from rr as a bit stream (encoder: frame_messages, reference: apply)
-; Mode 00 rows are cleared and drawn whole (a resync point). Other rows' new transitions N come from the stream
-; (against the old row's O or the row above's); each N[k] is
-; paired with O[k] as it is decoded and the dots between the two are flipped in the display buffer (the colour of a dot
-; is the parity of the transitions before it, so flipping between any pairing of O and N, the unpaired ones to the row's
-; end, turns O's dots into N's). Rows' transitions are kept in CACHE (DRAM, 32 B a row: 0xA5 when valid, count, up to
-; 30 positions); a row without a valid entry is scanned from the buffer.
-; registers: r8 show flag, r9 bit buffer (next bit at bit 31), r10 data pointer, r11 data end, r12 bits left in r9,
-; r13 row, r14 locals (= r15 after the frame; an aborted decode restores r15 from it)
-; in a row: r2 transitions still to decode, r3 the last one, r4 / r5 O's next / end, r6 the reference's next,
-; r7 where N's next goes (gamma / sgn use r0, r1; put r0, r1; flip keeps r2-r7)
-; locals: 8 O count left (mode 11), 24 mode, 28 row pointer, 32 display buffer, 4 O list
+; ---- 21 rr 00 (出す) / 22 rr 00: rr からの行をビット列で (符号器: frame_messages、手本: apply)
+; モード 00 の行は消してまるごと描く (同期し直す点)。ほかの行の新しい変わり目 N は列から来る
+; (古い行の O か、上の行のものに対して)。各 N[k] は
+; 解くそばから O[k] と組にし、2 つの間のドットを表示のバッファーで反転する (ドットの色は
+; その前の変わり目の数の偶奇なので、O と N をどう組にしても、組にならないものを行の終わりまで反転すれば、
+; O のドットが N のドットになる)。行の変わり目は CACHE に持つ (DRAM、1 行 32 B: 有効なら 0xA5、数、最大
+; 30 個の位置)。有効な項のない行はバッファーから走査する。
+; レジスター: r8 出す旗、r9 ビットのバッファー (次のビットはビット 31)、r10 データのポインター、r11 データの終わり、r12 r9 に残るビット数、
+; r13 行、r14 局所の域 (= コマの後の r15。復号を打ち切ったときは r15 をここから戻す)
+; 行の中: r2 まだ解く変わり目の数、r3 最後のもの、r4 / r5 O の次 / 終わり、r6 手本の次、
+; r7 N の次を置く所 (gamma / sgn は r0、r1 を使う。put は r0、r1。flip は r2-r7 を保つ)
+; 局所の域: 8 O の残りの数 (モード 11)、24 モード、28 行のポインター、32 表示のバッファー、4 O の一覧
 not20:  cmp/eq  #0x21,r0
         bt      enq
         cmp/eq  #0x30,r0
@@ -238,7 +238,7 @@ delta:  sts.l   pr,@-r15
 scan:   mov.b   @r11+,r0
         cmp/pz  r0
         bt      scan
-        add     #-2,r11             ; end = the checksum byte
+        add     #-2,r11             ; 終わり = チェックサムのバイト
         mov     #0,r12
         mov.l   #BACK,r0
         mov.l   r0,@(32,r14)
@@ -250,7 +250,7 @@ scan:   mov.b   @r11+,r0
 rowloop: mov    #64,r0
         cmp/hs  r0,r13
         bt      done_n
-        tst     r12,r12             ; next bit: 0 = unchanged row
+        tst     r12,r12             ; 次のビット: 0 = 変わらない行
         bf      rl_1
         cmp/hs  r11,r10
         bt      done_n
@@ -275,7 +275,7 @@ changed: bsr    getbit
         movt    r0
         or      r0,r6
         mov.l   r6,@(24,r14)
-        mov     r13,r1              ; row pointer = buffer + 27 y
+        mov     r13,r1              ; 行のポインター = バッファー + 27 y
         shll2   r1
         mov     r1,r2
         shll    r1
@@ -298,7 +298,7 @@ changed: bsr    getbit
         bt      m_idx
         cmp/eq  #2,r0
         bf      m_prev
-        tst     r13,r13             ; from the row above (none above row 0)
+        tst     r13,r13             ; 上の行から (行 0 の上にはない)
         bt      abort_n
         mov     r13,r4
         add     #-1,r4
@@ -309,8 +309,8 @@ changed: bsr    getbit
         mov     r0,r6
 abort_n: bra    abort
         nop
-m_prev: mov.l   @(4,r14),r6         ; from the old row
-m_go:   mov.b   @r6+,r2             ; as many as the reference has, each moved
+m_prev: mov.l   @(4,r14),r6         ; 古い行から
+m_go:   mov.b   @r6+,r2             ; 手本にある数だけ、各々を動かす
         bsr     setup
         extu.b  r2,r2
 m_rl:   tst     r2,r2
@@ -323,8 +323,8 @@ m_rl:   tst     r2,r2
         nop
         bra     m_rl
         add     #-1,r2
-m_abs:  bsr     setup               ; absolute: count + 1, then the gaps; the row is cleared and drawn whole
-        nop                         ; (O ignored: right whatever the buffer or the kept transitions hold)
+m_abs:  bsr     setup               ; 絶対: 数 + 1、その後に間。行は消してまるごと描く
+        nop                         ; (O は無視: バッファーや持っている変わり目が何であっても正しい)
         mov     r5,r4
         mov.l   @(28,r14),r1
         mov     #27,r2
@@ -346,7 +346,7 @@ m_al:   tst     r2,r2
         nop
         bra     m_al
         add     #-1,r2
-m_idx:  bsr     setup               ; the old row with another count
+m_idx:  bsr     setup               ; 数の違う古い行
         nop
         mov.l   @(4,r14),r6
         mov.b   @r6+,r1
@@ -380,7 +380,7 @@ m_inew: bsr     gamma
         nop
         bra     m_il
         add     #-1,r2
-m_end:  cmp/hs  r5,r4               ; O's unpaired transitions: flip to the end
+m_end:  cmp/hs  r5,r4               ; O の組にならなかった変わり目: 終わりまで反転
         bt      m_fin
         mov.b   @r4+,r1
         extu.b  r1,r1
@@ -389,7 +389,7 @@ m_end:  cmp/hs  r5,r4               ; O's unpaired transitions: flip to the end
         extu.b  r0,r0
         bra     m_end
         nop
-m_fin:  mov.l   #SCR_NEW,r1         ; N's count, then keep N
+m_fin:  mov.l   #SCR_NEW,r1         ; N の数、その後に N を持つ
         mov     r7,r0
         sub     r1,r0
         add     #-1,r0
@@ -399,7 +399,7 @@ m_fin:  mov.l   #SCR_NEW,r1         ; N's count, then keep N
         nop
         bra     rowloop
         add     #1,r13
-abort:  mov     r14,r15             ; a broken stream: this row's transitions are no longer known
+abort:  mov     r14,r15             ; 壊れた列: この行の変わり目はもう分からない
         mov     r13,r0
         mov     #64,r1
         cmp/hs  r1,r0
@@ -439,7 +439,7 @@ out:    add     #40,r15
         mov     #18,r0
         .pool
 
-setup:  mov.l   @(4,r14),r4         ; O's positions and end, N empty, last = -1
+setup:  mov.l   @(4,r14),r4         ; O の位置と終わり、N は空、最後 = -1
         mov.b   @r4+,r5
         extu.b  r5,r5
         add     r4,r5
@@ -448,8 +448,8 @@ setup:  mov.l   @(4,r14),r4         ; O's positions and end, N empty, last = -1
         rts
         mov     #-1,r3
 
-put:    mov     r3,r1               ; the next transition r0: kept above the last one (160 and over: none, not kept),
-        add     #1,r1               ; paired with O's next, the dots between them flipped
+put:    mov     r3,r1               ; 次の変わり目 r0: 最後のものより上に置く (160 以上: なし、持たない)、
+        add     #1,r1               ; O の次と組にし、間のドットを反転
         cmp/ge  r1,r0
         bt      pu_lo
         mov     r1,r0
@@ -469,32 +469,32 @@ pu_pair: mov    r0,r3
         cmp/eq  r0,r1
         bt      pu_ret
         cmp/gt  r0,r1
-        bf      flip                ; O's before N's: flip [r1, r0)
+        bf      flip                ; O が N より前: [r1, r0) を反転
         xor     r0,r1
         xor     r1,r0
         xor     r0,r1
         bra     flip
         nop
-pu_alone: mov   r0,r1               ; no O left: flip from here to the end
+pu_alone: mov   r0,r1               ; O が残っていない: ここから終わりまで反転
         mov     #-96,r0
         bra     flip
         extu.b  r0,r0
 pu_ret: rts
         nop
 
-flip:   cmp/ge  r0,r1               ; xor dots r1 .. r0 - 1 of the row (keeps r2-r7)
+flip:   cmp/ge  r0,r1               ; 行のドット r1 .. r0 - 1 を xor (r2-r7 を保つ)
         bt      fl_ret0
         mov.l   r2,@-r15
         mov.l   r3,@-r15
         mov.l   r4,@-r15
         mov.l   #DIV6,r2
-        mov.b   @(r0,r2),r3         ; last byte
+        mov.b   @(r0,r2),r3         ; 最後のバイト
         mov.l   #TAILX,r4
-        mov.b   @(r0,r4),r4         ; its dots before the end
+        mov.b   @(r0,r4),r4         ; その、終わりより前のドット
         mov     r1,r0
-        mov.b   @(r0,r2),r2         ; first byte
+        mov.b   @(r0,r2),r2         ; 最初のバイト
         mov.l   #HEADX,r1
-        mov.b   @(r0,r1),r1         ; its dots from the first one
+        mov.b   @(r0,r1),r1         ; その、最初のものからのドット
         mov.l   @(28,r14),r0
         add     r0,r2
         add     r0,r3
@@ -527,7 +527,7 @@ fl_ret0: rts
         nop
         .pool
 
-getbit: tst     r12,r12             ; -> T = the next bit
+getbit: tst     r12,r12             ; -> T = 次のビット
         bf      gb_have
         cmp/hs  r11,r10
         bt      ab2
@@ -540,7 +540,7 @@ gb_have: shll   r9
         rts
         add     #-1,r12
 
-gamma:  mov     #0,r1               ; -> r0 (Elias gamma, at most 8 leading zeros; bits read inline)
+gamma:  mov     #0,r1               ; -> r0 (Elias のガンマ符号、先頭の 0 は最大 8 個。ビットはその場で読む)
 g_z:    tst     r12,r12
         bf      g_z1
         cmp/hs  r11,r10
@@ -581,7 +581,7 @@ g_done: rts
 ab2:    bra     abort
         nop
 
-sgn:    sts.l   pr,@-r15            ; -> r0 = gamma - 1, negative when a 1 sign bit follows
+sgn:    sts.l   pr,@-r15            ; -> r0 = gamma - 1、続く符号のビットが 1 なら負
         bsr     gamma
         nop
         lds.l   @r15+,pr
@@ -604,7 +604,7 @@ s_1:    shll    r9
 s_ret:  rts
         nop
 
-getlist: mov    r4,r0               ; -> r0 = the transitions of row r4: its cache entry, or the row scanned into r5
+getlist: mov    r4,r0               ; -> r0 = 行 r4 の変わり目: そのキャッシュの項、または r5 へ走査した行
         shll2   r0
         shll2   r0
         shll    r0
@@ -626,15 +626,15 @@ gl_scan: mov.l  r8,@-r15
         sub     r2,r1
         sub     r4,r1
         mov.l   @(32,r14),r6
-        add     r1,r6               ; the row in the buffer
-        mov     #0,r1               ; count
-        mov     #0,r2               ; byte
-        mov     #0,r3               ; the colour so far, as a byte
-        mov     #0x3f,r7            ; dots of the byte still to look at
+        add     r1,r6               ; バッファーの中の行
+        mov     #0,r1               ; 数
+        mov     #0,r2               ; バイト
+        mov     #0,r3               ; ここまでの色 (バイトで)
+        mov     #0x3f,r7            ; そのバイトでまだ見るドット
 sc_b:   mov     r2,r0
         cmp/eq  #26,r0
         bf      sc_x
-        mov     #0x3c,r0            ; the last byte: dots 156-159 only
+        mov     #0x3c,r0            ; 最後のバイト: ドット 156-159 だけ
         and     r0,r7
 sc_x:   mov     r2,r0
         mov.b   @(r0,r6),r0
@@ -649,7 +649,7 @@ sc_x:   mov     r2,r0
         bra     sc_b
         mov     #0x3f,r7
 sc_f:   mov.l   #FIRST,r4
-        mov.b   @(r0,r4),r4         ; the dot within the byte
+        mov.b   @(r0,r4),r4         ; バイトの中のドット
         mov     r2,r0
         shll    r0
         add     r2,r0
@@ -673,7 +673,7 @@ sc_end: mov.b   r1,@r5
         mov.l   @r15+,r8
         .pool
 
-cache_put: mov  r4,r0               ; keep N as row r4's transitions (more than 30: the entry is invalid)
+cache_put: mov  r4,r0               ; N を行 r4 の変わり目として持つ (30 を超えたら項は無効)
         shll2   r0
         shll2   r0
         shll    r0
@@ -700,7 +700,7 @@ cp_inv: mov     #0,r0
         rts
         mov.b   r0,@r1
 
-inval:  mov.l   r0,@-r15            ; forget every row's transitions (keeps r0-r5)
+inval:  mov.l   r0,@-r15            ; 全ての行の変わり目を忘れる (r0-r5 を保つ)
         mov.l   #CACHE,r6
         mov     #64,r7
         mov     #0,r0
@@ -711,7 +711,7 @@ iv_l:   mov.b   r0,@r6
         rts
         mov.l   @r15+,r0
 
-show:   sts.l   pr,@-r15            ; (pr = the caller) flag + event, as 0x21f084 does for page 15
+show:   sts.l   pr,@-r15            ; (pr = 呼び手) 旗 + イベント。0x21f084 がページ 15 でするのと同じ
         mov.l   #GET_WORK,r1
         mov.l   @r1,r1
         jsr     @r1
@@ -731,7 +731,7 @@ show:   sts.l   pr,@-r15            ; (pr = the caller) flag + event, as 0x21f08
 """
 
 
-# sgn for the hot loop, inline (r0 = the value; r1 used; abort through ab2)
+# よく通るループ用の sgn をその場に (r0 = 値。r1 を使う。ab2 で打ち切る)
 SGN_INLINE = """
         mov     #0,r1
 i_z:    tst     r12,r12
@@ -771,7 +771,7 @@ i_l1:   shll    r9
         dt      r1
         bf/s    i_l
         add     #-1,r12
-        add     #-1,r0              ; |d| (>= 1): the sign bit
+        add     #-1,r0              ; |d| (>= 1): 符号のビット
         tst     r12,r12
         bf      i_s1
         cmp/hs  r11,r10
@@ -1578,7 +1578,7 @@ def fastd_code():
 
 
 def stub(labels=False):
-    """The stub's code (labels=True: also its labels' addresses, for profiling)."""
+    """つなぎのコード (labels=True: そのラベルの番地も返す。プロファイル用)。"""
     code, labs = SA.assemble(STUB, _src(STUB_SRC, dict(ENQ=_qaddrs()['enq'])))
     assert STUB + len(code) <= STUB_LIMIT, hex(STUB + len(code))
     return (code, labs) if labels else code
@@ -1606,11 +1606,11 @@ def tick_patches(img):
 
 
 def tables():
-    """HEAD[o] = dots o..5 of a byte, TAIL[o] = dots 0..o-1, FIRST[v] = the first dark dot of a 6-dot byte v."""
+    """HEAD[o] = バイトのドット o..5、TAIL[o] = ドット 0..o-1、FIRST[v] = 6 ドットのバイト v の最初の暗いドット。"""
     head = bytes(0x3f >> o for o in range(8))
     tail = bytes((~(0x3f >> o)) & 0x3f if o else 0 for o in range(8))
     first = bytes(5 - (v.bit_length() - 1) if v else 0 for v in range(64))
-    out = head + tail + first                      # 0x50 bytes
+    out = head + tail + first                      # 0x50 バイト
     out += bytes(0x60 - len(out))
     out += bytes(head[x % 6] for x in range(161)) + bytes(0x110 - 0x60 - 161)
     out += bytes(tail[x % 6] for x in range(161))
@@ -1638,7 +1638,7 @@ GENERIC_SRC = """
         mov.l   #MAP_RESUME,r2
         jmp     @r2
         nop
-flash:  mov.l   #FLASH_ENTRY,r1     ; 30 xx xx: the USB flash update (tools/custom/sc8850_usbflash.py), r4 = the message
+flash:  mov.l   #FLASH_ENTRY,r1     ; 30 xx xx: USB のフラッシュの更新 (tools/custom/sc8850_usbflash.py)、r4 = メッセージ
         jmp     @r1
         nop
         .pool
@@ -1655,10 +1655,10 @@ def image_patches(img=None, generic=False):
     return [(STUB - BASE, stub()), (TABLES - BASE, tables()), (MAP_FN - BASE, map_patch())]
 
 
-# --- the sender side -----------------------------------------------------------------------------------------------
+# --- 送る側 --------------------------------------------------------------------------------------------------------
 
 def pack(img):
-    """img: (64, 160) bool, True = dark -> 1728 bytes."""
+    """img: (64, 160) の bool、True = 暗 -> 1728 バイト。"""
     out = bytearray(ROW * ROWS)
     for y in range(ROWS):
         for x in range(W):
@@ -1667,16 +1667,16 @@ def pack(img):
     return bytes(out)
 
 
-W_ROW = 160                      # visible dots a row (the 2 extra columns of the 27-byte row are written as 0)
+W_ROW = 160                      # 1 行の見えるドット (27 バイトの行の余りの 2 列は 0 を書く)
 
 
 def row_dots(buf, y):
-    """Dots 0..159 of row y of a 1728-byte buffer, 1 = dark."""
+    """1728 バイトのバッファーの行 y のドット 0..159、1 = 暗。"""
     return [(buf[y * ROW + x // 6] >> (5 - x % 6)) & 1 for x in range(W_ROW)]
 
 
 def transitions(dots):
-    """Positions where the colour changes (the row starts light)."""
+    """色が変わる位置 (行は明で始まる)。"""
     out, c = [], 0
     for x, d in enumerate(dots):
         if d != c:
@@ -1693,12 +1693,12 @@ class Bits:
         for k in range(n - 1, -1, -1):
             self.b.append((v >> k) & 1)
 
-    def gamma(self, n):                           # Elias gamma, n >= 1
+    def gamma(self, n):                           # Elias のガンマ符号、n >= 1
         L = n.bit_length() - 1
         self.put(0, L)
         self.put(n, L + 1)
 
-    def sgn(self, d):                             # gamma(|d| + 1), then a sign bit (1 = negative) unless d = 0
+    def sgn(self, d):                             # gamma(|d| + 1)、d = 0 でなければ続けて符号のビット (1 = 負)
         self.gamma(abs(d) + 1)
         if d:
             self.put(1 if d < 0 else 0, 1)
@@ -1709,8 +1709,8 @@ class Bits:
 
 
 def row_record(t, pt, above):
-    """The cheapest record for a changed row with transitions t (pt: the module's old row, None if unknown; above:
-    the new row above, None for row 0) as a bit list: 1, mode (2 bits), body."""
+    """変わり目 t を持つ変わった行の、いちばん安い記録 (pt: 本体の古い行、不明なら None。above:
+    新しい上の行、行 0 なら None) をビットの一覧で: 1、モード (2 ビット)、本体。"""
     cands = []
     b = Bits(); b.put(0, 2); b.gamma(len(t) + 1); last = -1
     for p in t:
@@ -1735,7 +1735,7 @@ def row_record(t, pt, above):
 
 
 def absolute_record(t):
-    """A row in mode 00 (written whole by the module, whatever it held)."""
+    """モード 00 の行 (本体が、何を持っていてもまるごと書く)。"""
     b = Bits(); b.put(0, 2); b.gamma(len(t) + 1); last = -1
     for p in t:
         b.gamma(p - last); last = p
@@ -1743,17 +1743,17 @@ def absolute_record(t):
 
 
 def frame_messages(prev, new, device=0x10, maxdata=120, refresh=()):
-    """The 21 / 22 messages that turn the module's buffer `prev` (None = unknown: every row is sent) into `new`.
-    Address 21 rr 00 / 22 rr 00: rows from rr, as a bit stream in the data bytes (7 bits each, high bit first); per row
-    0 = unchanged, or 1 + mode (00 absolute, 01 moved from the old row, 10 moved from the row above, 11 old row with
-    another count) + body (tools/custom/sc8850_bitmapfx.py decode()). The last message shows (21), the others not (22).
-    `refresh`: rows sent whole (mode 00) even when unchanged, so that a buffer disturbed from outside comes right again
-    (the app cycles 4 rows a frame). No change: one empty 21 (shows the buffer again)."""
+    """本体のバッファー `prev` (None = 不明: 全ての行を送る) を `new` に変える 21 / 22 のメッセージ。
+    番地 21 rr 00 / 22 rr 00: rr からの行を、データ・バイトのビット列で (各 7 ビット、上位から)。行ごとに
+    0 = 変わらない、または 1 + モード (00 絶対、01 古い行から動かす、10 上の行から動かす、11 数の違う
+    古い行) + 本体 (tools/custom/sc8850_bitmapfx.py の decode())。最後の通は出し (21)、ほかは出さない (22)。
+    `refresh`: 変わらなくてもまるごと (モード 00) 送る行。外から乱されたバッファーが正しく戻るように
+    (アプリは 1 コマに 4 行ずつ回す)。変わりなし: 空の 21 を 1 通 (バッファーをもう一度出す)。"""
     T = [transitions(row_dots(new, y)) for y in range(ROWS)]
     P = [transitions(row_dots(prev, y)) for y in range(ROWS)] if prev is not None else None
-    recs = []                                     # (row, bits) of the changed rows
+    recs = []                                     # 変わった行の (行, ビット)
     for y in range(ROWS):
-        if P is None or y in refresh:            # unknown buffer / refresh: whole rows only (nothing else is relied on)
+        if P is None or y in refresh:            # 不明なバッファー / refresh: まるごとの行だけ (ほかは何も当てにしない)
             recs.append((y, absolute_record(T[y])))
             continue
         if P is not None and T[y] == P[y]:
@@ -1761,7 +1761,7 @@ def frame_messages(prev, new, device=0x10, maxdata=120, refresh=()):
         recs.append((y, row_record(T[y], P[y] if P else None, T[y - 1] if y else None)))
     groups, cur, start, nxt, size = [], [], None, None, 0
     for y, bits in recs:
-        gap = y - nxt if cur else 0               # unchanged rows in between: one 0 bit each
+        gap = y - nxt if cur else 0               # 間の変わらない行: 1 つにつき 0 のビット 1 個
         if cur and size + gap + len(bits) > maxdata * 7:
             groups.append((start, cur))
             cur, size, gap = [], 0, 0
@@ -1964,7 +1964,7 @@ class _End(Exception):
 
 
 def apply(buf, msg):
-    """What the stub does with one 21 / 22 message, step for step as the SH code (for tests)."""
+    """つなぎが 21 / 22 の 1 通ですることを、SH のコードと 1 歩ずつ同じに (試験用)。"""
     buf = bytearray(buf)
     if msg[5] in (0x21, 0x22, 0x23, 0x24) and msg[7] & 1:   # (2026-12-19) 解く前に全面反転 (FASTD_SRC の inv と同じ)
         buf = bytearray(invert(buf))
@@ -2004,7 +2004,7 @@ def apply(buf, msg):
         return g
 
     def reader(base):
-        """Transition positions of the 160 dots at buf[base:], then 160 forever."""
+        """buf[base:] の 160 ドットの変わり目の位置、その後はずっと 160。"""
         c = 0
         for x in range(W_ROW):
             d = (buf[base + x // 6] >> (5 - x % 6)) & 1
@@ -2077,7 +2077,7 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--frames', nargs='+', required=True)
     ap.add_argument('--out', required=True)
-    ap.add_argument('--fps', type=float, default=0, help='0: as fast as DIN allows')
+    ap.add_argument('--fps', type=float, default=0, help='0: DIN が許すかぎり速く')
     ap.add_argument('--loops', type=int, default=1)
     ap.add_argument('--mixed', action='store_true', help='Build 0178 / G0008 からの形 (生の行 23 / 24 と全面反転を混ぜる。2026-12-19)')
     a = ap.parse_args()
@@ -2095,4 +2095,4 @@ if __name__ == '__main__':
             prev = im
     ev.append((t + 1.0, bytes([0xB0, 0x07, 100])))
     open(a.out, 'wb').write(smf(ev, 'SC-8850 bitmap animation'))
-    print(a.out, len(ev) - 1, 'messages', f'{t - 0.5:.2f} s')
+    print(a.out, len(ev) - 1, '通', f'{t - 0.5:.2f} s')

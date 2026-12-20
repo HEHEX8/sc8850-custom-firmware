@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Hardware test for bug candidate #12 (GTR Multi 3 delay 448 ms longer than set): an SMF that plays
-a woodblock through insertion EFX GTR Multi 1 and then GTR Multi 3 with identical settings
-(compressor / wah, OD and chorus off, Dly Time 0, Dly Fb 0, Dly Mix 127). Expected on the firmware:
-GTR Multi 1 = no echo; GTR Multi 3 = an echo about 450 ms after each hit.
+"""不具合候補 #12 (GTR Multi 3 のディレイが設定より 448 ms 長い) の実機の試験: ウッドブロックを
+インサーション EFX の GTR Multi 1 と、その後に GTR Multi 3 に同じ設定で通して鳴らす SMF
+(コンプレッサー / ワウ、OD とコーラスはオフ、Dly Time 0、Dly Fb 0、Dly Mix 127)。ファームから予想されるもの:
+GTR Multi 1 = エコーなし。GTR Multi 3 = 各打ちの約 450 ms 後にエコー。
 
     local/venv/bin/python tools/hwtest/sc8850_hwtest_gtr3.py OUTDIR
 """

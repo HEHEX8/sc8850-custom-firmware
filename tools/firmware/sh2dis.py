@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""SH-2 (SH7016) disassembler for the SC-8850 program ROM: table-driven over the whole SH-2 instruction set, with PC-relative
-literals resolved (mov.w / mov.l @(disp,pc) show the loaded value; branches show the target).
+"""SC-8850 のプログラム ROM 向けの SH-2 (SH7016) の逆アセンブラー (disassembler)。SH-2 の命令すべてを表で引き、PC 相対の
+定数を解く (mov.w / mov.l @(disp,pc) は読み込む値を、分岐は跳び先を出す)。
 
-    local/venv/bin/python tools/firmware/sh2dis.py IMAGE.bin 0x271088 [COUNT]      (bus addresses: the image maps at 0x200000)
+    local/venv/bin/python tools/firmware/sh2dis.py IMAGE.bin 0x271088 [COUNT]      (バスの番地: 像は 0x200000 に載る)
 
 SH-3 / SH3-DSP も読める (SD-90 の本体用、docs/SD-90ファーム.md):
     local/venv/bin/python tools/firmware/sh2dis.py --cpu sh3dsp --base 0x88000000 sd90_main.bin 0x88024460 [COUNT]
@@ -17,7 +17,7 @@ import sys
 
 BASE = 0x200000
 
-# (mask, value, text) with operand fields: n = Rn (bits 8-11), m = Rm (bits 4-7), d4 / d8 / d12 = displacements, i = imm8
+# (マスク, 値, 文字) と被演算子の欄: n = Rn (ビット 8-11)、m = Rm (ビット 4-7)、d4 / d8 / d12 = 変位、i = imm8
 OPS = [
     (0xffff, 0x0009, 'nop'), (0xffff, 0x000b, 'rts'), (0xffff, 0x0008, 'clrt'), (0xffff, 0x0018, 'sett'),
     (0xffff, 0x0028, 'clrmac'), (0xffff, 0x0019, 'div0u'), (0xffff, 0x002b, 'rte'), (0xffff, 0x001b, 'sleep'),
@@ -143,7 +143,7 @@ def dsp_f(img, addr, base):
 
 
 def decode(img, addr, base=None, cpu='sh2'):
-    """one instruction at bus address addr: (text, literal address or None)"""
+    """バスの番地 addr の命令 1 つ: (文字, 定数の番地か None)"""
     text, lit, _ = decode_ex(img, addr, base, cpu)
     return text, lit
 

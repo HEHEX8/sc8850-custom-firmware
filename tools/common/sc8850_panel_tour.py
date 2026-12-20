@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Panel tour: opens every screen and function reachable from the front panel in the emulator (the owner's manual's
-screen tables, the SHIFT combinations, the power-on key combinations, the hidden debug screens) and saves one LCD
-strip per path, so docs/パネル操作.md can be checked against the firmware.
+"""パネルの巡回: エミュで前面パネルから届く全ての画面と機能を開き (取扱説明書の画面の表、
+SHIFT の組み合わせ、電源投入時のキーの組み合わせ、隠れたデバッグの画面)、道ごとに液晶の帯を 1 本保存する。
+docs/パネル操作.md をファームと照らせるようにするため。
 
     local/venv/bin/python tools/common/sc8850_panel_tour.py OUTDIR [--only name,name] [--jobs 7]
 
-OUTDIR gets <name>.png (the screens of that path, top to bottom) and index.txt (name: steps).
-Button names are those of sc8850_ui.BTN; 'CursorDown' / 'CursorUp' are the manual's VAR. / INST keys.
+OUTDIR には <name>.png (その道の画面を上から下へ) と index.txt (name: steps) ができる。
+ボタンの名前は sc8850_ui.BTN のもの。'CursorDown' / 'CursorUp' は説明書の VAR. / INST のキー。
 """
 import argparse
 import os
@@ -20,8 +20,8 @@ from sc8850_ui import BTN, SR, Ui  # noqa: E402
 GSR = 'f0 41 10 42 12 40 00 7f 00 41 f7'
 DOWN = ['CursorDown']
 
-# Each path: (name, [step, ...], boot keys or None, MIDI set-up). A step is a button name, a tuple of buttons pressed
-# together (all down at the same instant: a 0.05 s gap is not 'together' for ALL / UTIL; SHIFT combinations work either way), ('enc', d), ('hold', name, s), ('wait', s) or 'shot'.
+# 道ごとに: (名前, [手順, ...], 起動時のキーか None, MIDI の設定)。手順はボタンの名前、一緒に押すボタンのタプル
+# (全てを同じ瞬間に押す: 0.05 s の間があると ALL / UTIL では「一緒」にならない。SHIFT の組み合わせはどちらでも効く)、('enc', d)、('hold', name, s)、('wait', s) か 'shot'。
 PATHS = [
     ('01_part', ['shot', 'F2', 'shot', 'F1', 'CursorDown', 'shot', 'CursorUp', 'shot', 'InstMap', 'shot', 'InstMap', 'InstMap', 'InstMap', 'shot'], None, []),
     ('02_all_parts', [('PartLeft', 'PartRight'), 'shot', 'F2', 'shot', 'F3', 'shot', 'F4', 'shot', 'InstMap', 'shot', 'Exit', 'shot'], None, []),
@@ -44,7 +44,7 @@ PATHS = [
     ('13_boot_version', ['shot', 'F2', 'shot', 'F1', 'shot'], ('F3', 'PartLeft', 'Dec'), []),
     ('14_boot_testmode', ['shot', 'F2', 'shot'] + ['F4', 'shot'] * 9, ('F3', 'PartLeft', 'Inc'), []),
     ('17_debug', [('wait', 1), 'shot', 'F4', 'shot', 'F1', 'shot', 'CursorDown', ('enc', 5), 'shot', 'Exit', 'shot', 'F4', 'shot'], None,
-     ['f0 43 10 4c 00 00 7e 00 f7', 'b0 00 7e', 'b0 20 00', 'c0 38']),       # stock firmware: bug #10 -> internal error popup
+     ['f0 43 10 4c 00 00 7e 00 f7', 'b0 00 7e', 'b0 20 00', 'c0 38']),       # 純正のファーム: 不具合 #10 -> 内部エラーの窓
     ('15_boot_updater_prog', ['shot'], ('F2', 'Edit', 'Exit', 'Mute'), []),
     ('16_boot_updater_param', ['shot'], ('F3', 'Edit', 'Exit', 'Mute'), []),
 ]
@@ -69,7 +69,7 @@ def lines_for(steps, setup):
             u.press(st[1], hold=st[2])
         elif st[0] == 'wait':
             u.wait(st[1])
-        else:                                  # pressed together: all down at once (ALL / UTIL need it), up in reverse
+        else:                                  # 一緒に押す: 全てを一度に押し (ALL / UTIL はこれが要る)、逆の順に離す
             u.lines += [f'button {BTN[b]} 1' for b in st] + [f'wait {int(0.1 * SR)}'] + [f'button {BTN[b]} 0' for b in reversed(st)]
             u.wait(0.3)
     return u

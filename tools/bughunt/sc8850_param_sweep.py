@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Exhaustive SysEx parameter sweep: writes every value to every parameter ID (local/definitions/
-rom_param_ids.json; 1-byte parameters 0-127, wider ones a set of edge patterns) and asks the
-firmware (xptrace 'rangescan') whether that parameter is then outside its own range on any
-sub-number. Hits go to OUT/hits.tsv as 'pid address bytes<TAB>R pid sub value lo hi'.
+"""SysEx のパラメーターを総当たりで掃く: 全てのパラメーター ID に全ての値を書き (local/definitions/
+rom_param_ids.json。1 バイトのパラメーターは 0-127、それより広いものは端の型の組)、
+そのパラメーターがどれかの副番号で自分の範囲を外れたかをファームに聞く (xptrace 'rangescan')。
+当たりは OUT/hits.tsv に 'pid address bytes<TAB>R pid sub value lo hi' の形で書く。
 
     local/venv/bin/python tools/bughunt/sc8850_param_sweep.py OUT [--jobs 2] [--mode gs]
 """
@@ -22,7 +22,7 @@ from sc8850_fuzz import MODES, roland  # noqa: E402
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 PIDS = json.load(open(os.path.join(ROOT, 'local', 'definitions', 'rom_param_ids.json')))
 WIDE = [0x00, 0x01, 0x08, 0x0f, 0x10, 0x3f, 0x40, 0x7f]
-SKIP = {0x00007f, 0x40007f}     # system / GS reset
+SKIP = {0x00007f, 0x40007f}     # システム / GS リセット
 
 
 def values(size):

@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Measures the insertion-effect DSP (LSP, MB87837) of the module instruction by instruction (round 85): a test program
-goes into the LSP through the custom firmware's LSPWRITE (30 0D, the stock write protocol), runs, and the ring is read back
-with LSPDUMP (30 0C) and peek; the same messages run in the emulator (its ring read with xptrace 'lspring'). Each test
-builds an input X from immediates, stores it to a work cell, runs the instruction under test and stores A (or B) to its
-result cell; result cells are 4 apart from ring offset 0x20, so offsets 0x21-0x23 + 4k hold result k all pass long and
-the hardware's one-read-a-sample dump (offsets two apart) sees each. Results 0 / last are markers.
+"""実機のインサーションエフェクトの DSP (LSP、MB87837) を命令ごとに測る (第 85 回)。試験のプログラムを
+改造ファームの LSPWRITE (30 0D、純正の書きの手順) で LSP へ入れて走らせ、リングを LSPDUMP (30 0C) と peek で
+読み戻す。同じメッセージをエミュでも走らせる (リングは xptrace の 'lspring' で読む)。試験はどれも、
+即値から入力 X を作って作業の升に蓄え、試す命令を走らせ、A (または B) を結果の升に蓄える。結果の升は
+リングのずれ 0x20 から 4 つおきなので、ずれ 0x21-0x23 + 4k が周の間ずっと結果 k を持ち、
+実機の 1 標本に 1 回読む吸い出し (ずれ 2 つおき) でもどれかが見える。結果 0 と最後は目印。
 
     local/venv/bin/python tools/firmware/sc8850_lspprobe.py hw  [--set N]
     local/venv/bin/python tools/firmware/sc8850_lspprobe.py emu IMAGE.bin [--set N]
-    local/venv/bin/python tools/firmware/sc8850_lspprobe.py both IMAGE.bin [--set N]     (the table side by side)
+    local/venv/bin/python tools/firmware/sc8850_lspprobe.py both IMAGE.bin [--set N]     (表を並べて出す)
 
-The module keeps the test program until an EFX setting changes or a GS reset (the tool ends with a GS reset).
-Word fields (tools/dsp/lsp_dis.py): ii (opcode / store source / ERAM bits), rr (shift-5 bit, ring offset or immediate 1-4
-= 1 << 7 / 12 / 17 / 22, or special: replace bit 0x20 and slot), cc (coefficient).
+実機は EFX の設定が変わるか GS リセットまで試験のプログラムを持ち続ける (道具は最後に GS リセットを送る)。
+語の欄 (tools/dsp/lsp_dis.py): ii (命令の番号 / 蓄えの源 / ERAM のビット)、rr (shift-5 のビット、リングのずれか即値 1-4
+= 1 << 7 / 12 / 17 / 22、または特殊: 置き換えのビット 0x20 と枠)、cc (係数)。
 """
 import argparse
 import os
@@ -25,10 +25,10 @@ import sc8850_usbflash_send as H  # noqa: E402
 import sc8850_lspdump as D  # noqa: E402
 
 LSPWRITE = 13
-BASE, LAST = 0x0a, 0x16f          # program slots (host 0x80 + slot); the framework (0-9, 0x170-) stays
-RES0, RSTEP, NRES = 0x20, 4, 21   # result cells 0x20, 0x24, ... 0x70
+BASE, LAST = 0x0a, 0x16f          # プログラムの枠 (ホスト 0x80 + 枠)。枠組み (0-9、0x170-) はそのまま
+RES0, RSTEP, NRES = 0x20, 4, 21   # 結果の升 0x20, 0x24, ... 0x70
 MARK0, MARK1 = 0x123456, 0x2a5a5a
-WORK = (0x08, 0x0c, 0x10, 0x14, 0x18)   # work cells (rotating use)
+WORK = (0x08, 0x0c, 0x10, 0x14, 0x18)   # 作業の升 (順に使い回す)
 
 
 def sx(v):
@@ -36,9 +36,9 @@ def sx(v):
     return v - (1 << 24) if v & 0x800000 else v
 
 
-# ---- word builders
+# ---- 語を作る処理
 def mac(m, cc, acc='A', replace=False, store=None, shift5=False, absv=False):
-    """acc (+)= R[m] * cc / 2^(7|5); store 'A' / 'B' / 'Araw' writes that accumulator's history (3 back) to R[m] first."""
+    """acc (+)= R[m] * cc / 2^(7|5)。store 'A' / 'B' / 'Araw' は、先にその累算器の履歴 (3 つ前) を R[m] へ書く。"""
     op = 0xa0 if absv else ((0x20 if replace else 0) | (0x40 if acc == 'B' else 0))
     src = {None: 0, 'A': 0x08, 'B': 0x10, 'Araw': 0x18}[store]
     return ((op | src) << 16) | (((0x80 if shift5 else 0) | m) << 8) | (cc & 0xff)
@@ -55,7 +55,7 @@ def special(slot, cc=0, src=None, replace=True, accB=False):
 
 
 def fine(ucc, acc='A', replace=False):
-    """imm50: acc (+)= (R[previous word's offset] * ucc >> 7) >> 8 (special slot 0x10 without a source)"""
+    """imm50: acc (+)= (R[前の語のずれ] * ucc >> 7) >> 8 (源のない特殊な枠 0x10)"""
     return special(0x10, ucc, None, replace, accB=(acc == 'B'))
 
 
@@ -64,9 +64,9 @@ def store(m, src='A'):
 
 
 def build(x, acc='A'):
-    """words that leave x in acc: x = 32768 c4 + 1024 c3 + 32 c2 + c1 (the four immediates, |c| < 128)"""
+    """acc に x を残す語: x = 32768 c4 + 1024 c3 + 32 c2 + c1 (4 つの即値、|c| < 128)"""
     pre, r = [], x
-    while abs(r) > 127 * 32768:          # beyond 4.16 M: whole 1 << 22 steps first
+    while abs(r) > 127 * 32768:          # 4.16 M を超えるなら、先に 1 << 22 の段を丸ごと
         c = 127 if r > 0 else -128
         pre.append(c)
         r -= c * 32768
@@ -78,7 +78,7 @@ def build(x, acc='A'):
     cs.append(r)
     assert all(-128 <= c <= 127 for c in cs), x
     ws = [imm(4, c, acc) for c in pre] + [imm(k, c, acc) for k, c in zip((4, 3, 2, 1), cs)]
-    ws[0] |= (0x20 << 16)                # the first one replaces
+    ws[0] |= (0x20 << 16)                # 最初の 1 つは置き換え
     return ws
 
 
@@ -93,7 +93,7 @@ class Prog:
         self.w += [0] * n
 
     def result(self, name, src='A'):
-        """store src's history (3 back) to the next result cell; the caller pads before so the value is the one wanted"""
+        """src の履歴 (3 つ前) を次の結果の升に蓄える。欲しい値になるよう、呼ぶ側が前に詰め物を置く"""
         self.w.append(store(RES0 + RSTEP * self.nres, src))
         self.names.append(name)
         self.nres += 1
@@ -111,7 +111,7 @@ def marker(p, v):
 
 
 def set0():
-    """multiplies and rounding, imm50, MUL, jump words' accumulator writes, saturation, abs"""
+    """掛け算と丸め、imm50、MUL、跳びの語の累算器への書き、飽和、abs"""
     p = Prog()
     marker(p, MARK0)
     for x, cc, s5 in ((-1, 1, False), (-255, 1, False), (-129, -1, False), (1000001, -3, False), (-1000001, -3, False),
@@ -127,7 +127,7 @@ def set0():
         p.emit(mac(WORK[1], 0, 'A', True, 'A'), fine(ucc, replace=True))   # A = (x * ucc >> 7) >> 8
         p.pad(2)
         p.result(f'fine x={x} ucc={ucc:#x}')
-    # MUL: coef1 = c (special 0x14 takes A's history), then A = R[w] * coef1.hi >> 7 (+ lo)
+    # MUL: coef1 = c (特殊 0x14 は A の履歴を取る)、そのあと A = R[w] * coef1.hi >> 7 (+ lo)
     for x, c in ((-1000, 0x7d2000), (1000, 0x7d2000), (-3, 0x123456)):
         p.emit(*build(c))
         p.pad(2)
@@ -135,11 +135,11 @@ def set0():
         p.emit(*build(x))
         p.pad(2)
         p.emit(mac(WORK[2], 0, 'A', True, 'A'))                             # R[w] <- x
-        p.emit(0x80 << 16 | (WORK[2] << 8) | 0x09)                         # A = R[w] * coef1.hi >> 7 (replace)
+        p.emit(0x80 << 16 | (WORK[2] << 8) | 0x09)                         # A = R[w] * coef1.hi >> 7 (置き換え)
         p.emit(0x80 << 16 | (WORK[2] << 8) | 0x41)                         # A += R[w] * coef1.lo >> 7
         p.pad(2)
         p.result(f'mul x={x} coef1={c:#x}')
-    # jump words: A after jmp.neg A (src = A 3 back = x, cc = destination byte); dest = 2 words on (path unchanged)
+    # 跳びの語: jmp.neg A のあとの A (src = 3 つ前の A = x、cc = 跳び先のバイト)。跳び先 = 2 語先 (道は変わらない)
     for x, form in ((34, 'negA'), (-34, 'negA'), (34, 'nonnegB')):
         p.emit(*build(x, 'B' if form.endswith('B') else 'A'))
         if form.endswith('B'):
@@ -153,7 +153,7 @@ def set0():
         p.result(f'A after jump {form} src={x}')
         if form.endswith('B'):
             p.result(f'B after jump {form} src={x} (3 back)', 'B')
-    # saturation of the stored history: 2^23 + 5 stored saturated and raw
+    # 蓄えた履歴の飽和: 2^23 + 5 を飽和ありと生で蓄える
     p.emit(*build(4194304), imm(4, 0x7f), imm(1, 5))   # 4194304 + 4161536 + 5
     p.pad(2)
     p.result('ASat of 8355845')
@@ -162,23 +162,23 @@ def set0():
 
 
 def set1():
-    """store / read timing, the same-word store + read, imm50 on its own, MUL hi / lo separately"""
+    """蓄えと読みの時刻、同じ語での蓄え + 読み、imm50 単独、MUL の hi / lo を別々に"""
     p = Prog()
     marker(p, MARK0)
     cells = iter(range(0x08, 0x1f))
-    def put(x):                     # x into a fresh work cell (A's history stored), returns the cell
+    def put(x):                     # x を新しい作業の升へ (A の履歴を蓄える)。升を返す
         w = next(cells)
         p.emit(*build(x))
         p.pad(2)
         p.emit(store(w))
         return w
-    for d in (1, 2, 3):             # A = R[w] * 1.0 read d words after the store
+    for d in (1, 2, 3):             # 蓄えの d 語後に A = R[w] * 1.0 で読む
         w = put(-5000 - d)
         p.pad(d - 1)
         p.emit(mac(w, 0x20, 'A', True, None, shift5=True))
         p.pad(2)
         p.result(f'read R[w] {d} after its store (x={-5000 - d})')
-    p.emit(*build(-7007))           # store + read in one word
+    p.emit(*build(-7007))           # 1 語で蓄え + 読み
     p.pad(2)
     w = next(cells)
     p.emit(mac(w, 0x20, 'A', True, 'A', shift5=True))
@@ -196,7 +196,7 @@ def set1():
         p.pad(2)
         p.emit(special(0x14, 0, 'A', replace=False))
         p.pad(3)
-        p.emit(0x80 << 16 | (w << 8) | (0x41 if lo else 0x09) | (0x08 if lo else 0))   # replace (hi) / replace (lo)
+        p.emit(0x80 << 16 | (w << 8) | (0x41 if lo else 0x09) | (0x08 if lo else 0))   # 置き換え (hi) / 置き換え (lo)
         p.pad(2)
         p.result(f'mul {"lo" if lo else "hi"} x={x} coef1={c:#x}')
     marker(p, MARK1)
@@ -204,7 +204,7 @@ def set1():
 
 
 def set2():
-    """stock forms only (special words carry rr bit 0x40): imm50 after a MAC on the same cell, coef1 + MUL, jumps"""
+    """純正の形だけ (特殊な語は rr のビット 0x40 を持つ): 同じ升への MAC のあとの imm50、coef1 + MUL、跳び"""
     p = Prog()
     marker(p, MARK0)
     cells = iter(range(0x08, 0x1f))
@@ -218,14 +218,14 @@ def set2():
     for x, cc, ucc in ((-300, 0x7f, 0xc0), (300, 0x7f, 0xc0), (-300, 0xff, 0x80), (300, 0xff, 0x80), (-1000001, 0x7f, 0xc0)):
         w = put(x)
         p.pad(3)
-        p.emit(mac(w, cc, 'A', True), S(0x10, ucc))        # A = R[w] * cc / 128; A += fine (stock c050..)
+        p.emit(mac(w, cc, 'A', True), S(0x10, ucc))        # A = R[w] * cc / 128; A += fine (純正の c050..)
         p.pad(2)
         p.result(f'stock blocker term x={x} cc={cc:#x} fine={ucc:#x}')
     for x, c in ((-1000, 0x7d2000), (1000000, 0x400000), (-3, 0x123456)):
         w = put(x)
         p.emit(*build(c))
         p.pad(2)
-        p.emit(S(0x14, 0, 'A'))                             # coef1 A (stock c854..)
+        p.emit(S(0x14, 0, 'A'))                             # coef1 A (純正の c854..)
         p.pad(3)
         p.emit(0x80 << 16 | (w << 8) | 0x09, 0x80 << 16 | (w << 8) | 0x41)   # A = R[w] * coef1.hi >> 7; A += .lo
         p.pad(2)
@@ -241,7 +241,7 @@ def set2():
         p.emit(S(0x0d if form.startswith('neg') else 0x0e, (dest + 0x80) // 2, acc))
         p.pad(dest - here - 1 + 2)
         p.result(f'A after stock jump {form} src={x}')
-    # does a special store its source to R[rr & 0x7f]? coef2 A (c855..) with A = 4321, then read R[0x55]
+    # 特殊な語は源を R[rr & 0x7f] へ蓄えるか? A = 4321 で coef2 A (c855..)、そのあと R[0x55] を読む
     p.emit(*build(4321))
     p.pad(2)
     p.emit(S(0x15, 0, 'A'))
@@ -254,7 +254,7 @@ def set2():
 
 
 def set3():
-    """abs MACs, accumulator range (beyond 24 bits), saturated / raw stores, MUL negate, B accumulator"""
+    """abs の MAC、累算器の範囲 (24 ビットを超える)、飽和あり / 生の蓄え、MUL の符号反転、B の累算器"""
     p = Prog()
     marker(p, MARK0)
     cells = iter(range(0x08, 0x1f))
@@ -271,7 +271,7 @@ def set3():
         p.emit(W(0xa0, w, 0x80))
         p.pad(2)
         p.result(f'abs(x * -1.0) x={x}')
-    w = put(3000000)                                                  # A = x * -4.0 = -12 M (beyond 24 bits)
+    w = put(3000000)                                                  # A = x * -4.0 = -12 M (24 ビットを超える)
     p.pad(1)
     p.emit(W(0x20, w, 0x80, True))
     p.pad(2)
@@ -280,7 +280,7 @@ def set3():
     p.emit(W(0x20, w, 0x80, True))
     p.pad(2)
     p.result('Araw of 3 M * -4.0', 'Araw')
-    p.emit(W(0x20, w, 0x80, True), W(0x00, w, 0x7f, True))            # -12 M + 11.9 M: back in range?
+    p.emit(W(0x20, w, 0x80, True), W(0x00, w, 0x7f, True))            # -12 M + 11.9 M: 範囲に戻るか?
     p.pad(2)
     p.result('3M * -4.0 + 3M * 3.97 (ASat)')
     p.emit(W(0x20, w, 0x80, True), W(0x00, w, 0x80, True), W(0x00, w, 0x80, True))   # -36 M
@@ -314,7 +314,7 @@ def set3():
 
 
 def set4():
-    """MUL: does it matter what runs between the coefficient load and the MUL, and the negate flag?"""
+    """MUL: 係数の読み込みと MUL の間に何が走るかで変わるか、それと符号反転の印は?"""
     p = Prog()
     marker(p, MARK0)
     cells = iter(range(0x08, 0x1f))
@@ -340,7 +340,7 @@ def set4():
 
 
 def set5():
-    """MUL cc bit 0: coef1 = 0x400000, coef2 = 0x200000 (both set), x = 1e6 or -1e6; the stock cc forms with bit 0 clear"""
+    """MUL の cc のビット 0: coef1 = 0x400000、coef2 = 0x200000 (両方を設定)、x = 1e6 か -1e6。ビット 0 が 0 の純正の cc の形"""
     p = Prog()
     marker(p, MARK0)
     cells = iter(range(0x08, 0x1f))
@@ -355,7 +355,7 @@ def set5():
     p.emit((0xc8 << 16) | (0x54 << 8))                                # coef1 A = 0x400000
     p.emit(*build(0x200000))
     p.pad(2)
-    p.emit((0xc8 << 16) | (0x55 << 8))                                # coef2 A = 0x200000 (both kept all pass)
+    p.emit((0xc8 << 16) | (0x55 << 8))                                # coef2 A = 0x200000 (両方とも周の間ずっと保つ)
     for cc, x, sh5 in ((0x08, 1000000, False), (0x0a, 1000000, False), (0x0e, 1000000, False), (0x0a, -1000000, False),
                        (0x0e, 1000000, True), (0x02, 1000000, False), (0x42, 1000000, False), (0x46, 1000000, False),
                        (0x0b, 1000000, False), (0x43, 1000000, False), (0x41, 1000000, False), (0x40, 1000000, False)):
@@ -369,8 +369,8 @@ def set5():
 
 
 def set6():
-    """stock imm50 (c050..) after a zero-coefficient word: does it read R[previous offset] or the multiplier's last
-    operand? A decoy MAC on B reads 7777 * 1.0 just before"""
+    """係数 0 の語のあとの純正の imm50 (c050..): R[前のずれ] を読むか、掛け算器の最後の
+    被演算数を読むか? 直前に B へのおとりの MAC が 7777 * 1.0 を読む"""
     p = Prog()
     marker(p, MARK0)
     cells = iter(range(0x08, 0x1f))
@@ -381,14 +381,14 @@ def set6():
         p.emit(store(w))
         return w
     decoy = put(-777700)
-    FINE = lambda ucc: (0xc0 << 16) | (0x50 << 8) | ucc               # A += fine (stock form)
+    FINE = lambda ucc: (0xc0 << 16) | (0x50 << 8) | ucc               # A += fine (純正の形)
     for x, prev, ucc in ((300000, 'A = R*0', 0x80), (300000, 'A = R*0', 0xc0), (300000, 'A = 0; A += R*0', 0x80),
                          (300000, 'A = R*1/128', 0x80), (300000, 'A = #1<<22*0', 0x80), (300000, 'A = #1<<22*0', 0x20),
                          (300000, 'A = #1<<12*1', 0x80), (300000, 'A = R*0 no decoy', 0x80)):
         w = put(x)
         p.pad(3)
         if 'no decoy' not in prev:
-            p.emit(mac(decoy, 0x20, 'B', True, None, shift5=True))  # B = decoy * 1.0 (multiplier operand -777700)
+            p.emit(mac(decoy, 0x20, 'B', True, None, shift5=True))  # B = decoy * 1.0 (掛け算器の被演算数 -777700)
         if prev.startswith('A = R*0'):
             p.emit(mac(w, 0, 'A', True))
         elif prev == 'A = 0; A += R*0':
@@ -407,24 +407,24 @@ def set6():
 
 
 def ctrl_words(base):
-    """six pad words whose ii bits 0-2 spell an ERAM base (3 bits each, the sixth only when odd)"""
+    """ii のビット 0-2 で ERAM の基点を表す詰め物の語 6 つ (1 つ 3 ビット、6 つ目は奇数のときだけ)"""
     cs = [(base >> (3 * i)) & 7 for i in range(6)]
     assert cs[5] & 1 or cs[5] == 0
     return [c << 16 for c in cs]
 
 
 def set7():
-    """ERAM: X written every sample at base B (c850.. eram.write A, address from the six words after pc - 8), read back
-    d samples later at base B + d (c8fa20: A = ERAM * 1.0, address from the six words after pc - 12)"""
+    """ERAM: 標本ごとに基点 B へ X を書き (c850.. eram.write A、アドレスは pc - 8 の後の 6 語から)、
+    d 標本後に基点 B + d で読み戻す (c8fa20: A = ERAM * 1.0、アドレスは pc - 12 の後の 6 語から)"""
     p = Prog()
     marker(p, MARK0)
     for k, (x, d) in enumerate(((123457, 1), (-123457, 1), (15, 1), (-15, 1), (-1, 1), (1, 1), (8388607, 1),
                                 (-8388608, 1), (-123457, 7), (-123457, 300))):
         base = 0x1000 * (k + 1)
-        p.emit(*build(x))                                   # A = x (4 words)
-        p.emit(0, *ctrl_words(base), 0)                     # write start (pc - 8), six address words, pc - 1
-        p.emit((0xc8 << 16) | (0x50 << 8))                  # eram.write A (A's history: x)
-        p.emit(0, *ctrl_words(base + d), 0, 0, 0, 0, 0)     # read start (pc - 12), six address words, five more
+        p.emit(*build(x))                                   # A = x (4 語)
+        p.emit(0, *ctrl_words(base), 0)                     # 書きの始まり (pc - 8)、アドレスの語 6 つ、pc - 1
+        p.emit((0xc8 << 16) | (0x50 << 8))                  # eram.write A (A の履歴: x)
+        p.emit(0, *ctrl_words(base + d), 0, 0, 0, 0, 0)     # 読みの始まり (pc - 12)、アドレスの語 6 つ、さらに 5 つ
         p.emit((0xc8 << 16) | (0xfa << 8) | 0x20)           # A = eram.read0 * 1.0
         p.pad(2)
         p.result(f'ERAM x={x} read {d} later')
@@ -433,8 +433,8 @@ def set7():
 
 
 def set8():
-    """ERAM: how many samples until a write can be read back (d = 1..8), and long delays (size / aliasing): one write
-    of x = -123457 at base 0, reads at 0 + d"""
+    """ERAM: 書いてから何標本で読み戻せるか (d = 1..8) と、長い遅れ (大きさ / 折り返し): 基点 0 に
+    x = -123457 を 1 回書き、0 + d で読む"""
     p = Prog()
     marker(p, MARK0)
     p.emit(*build(-123457))
@@ -450,7 +450,7 @@ def set8():
     return p
 
 
-MARK_READ, MARK_WRITE = 2, 6             # the ii bits 0-2 of the word that starts an ERAM address (stock programs)
+MARK_READ, MARK_WRITE = 2, 6             # ERAM のアドレスを始める語の ii のビット 0-2 (純正のプログラム)
 
 
 ERAM_TAIL = [0, 0, 0, 0, 0]
@@ -462,14 +462,14 @@ def eram_read(p, base, cc=0x20, replace=True, mark=MARK_READ):
 
 
 def eram_write(p, base):
-    """eram.write A at pc with the address words after pc - 8 (A's history 3 back is written)"""
+    """pc で eram.write A、アドレスの語は pc - 8 の後 (A の 3 つ前の履歴を書く)"""
     p.emit(MARK_WRITE << 16, *ctrl_words(base), 0)
     p.emit((0xc8 << 16) | (0x50 << 8))
 
 
 def set9(tests=((0x1000, (1, 2, 3, 7, 300, 0x4000)), (0x9000, (1, 5)))):
-    """ERAM addresses with moving data: a counter in ERAM (base B: v = read(B + 1) + 16 each sample, so the cell holds the
-    sample count), then reads at B + d minus the counter: -16 d when the read sees the write of d samples ago"""
+    """動くデータで ERAM のアドレスを見る: ERAM に数え役 (基点 B: 標本ごとに v = read(B + 1) + 16 なので、升は
+    標本の数を持つ)、そのあと B + d で読んで数え役を引く: 読みが d 標本前の書きを見ていれば -16 d"""
     p = Prog()
     marker(p, MARK0)
     c = 0x08
@@ -478,7 +478,7 @@ def set9(tests=((0x1000, (1, 2, 3, 7, 300, 0x4000)), (0x9000, (1, 5)))):
         p.emit(imm(1, 16))                     # A += 16
         p.pad(2)
         p.emit(store(c))                       # R[c] <- v(t)
-        eram_write(p, B)                       # ERAM[B] <- v(t)  (history: the same A)
+        eram_write(p, B)                       # ERAM[B] <- v(t)  (履歴: 同じ A)
         for d in ds:
             eram_read(p, B + d)
             p.emit(mac(c, 0x80, 'A'))          # A += R[c] * -1.0
@@ -490,8 +490,8 @@ def set9(tests=((0x1000, (1, 2, 3, 7, 300, 0x4000)), (0x9000, (1, 5)))):
 
 
 def set10(layout='emu', ds=(1, 2, 3, 5, 7, 8, 9, 16, 64, 513, 4097)):
-    """ERAM read addresses, one counter (base 0x2000), reads at 0x2000 + d with the address digits placed per layout:
-    'emu' = words pc-11 .. pc-6 (the emulator's rule), 'near' = pc-6 .. pc-1"""
+    """ERAM の読みのアドレス。数え役 1 つ (基点 0x2000)、配置ごとにアドレスの桁を置いて 0x2000 + d で読む:
+    'emu' = 語 pc-11 .. pc-6 (エミュの決まり)、'near' = pc-6 .. pc-1"""
     p = Prog()
     marker(p, MARK0)
     B, c = 0x2000, 0x08
@@ -514,7 +514,7 @@ def set10(layout='emu', ds=(1, 2, 3, 5, 7, 8, 9, 16, 64, 513, 4097)):
 
 
 def set13():
-    """tap2+coef1 (d853..): coef1 = the raw A's low 10 bits << 13 (emulator); A = R[w] * coef1.hi >> 7 (+ .lo), R[w] = 2^20"""
+    """tap2+coef1 (d853..): coef1 = 生の A の下 10 ビット << 13 (エミュ)。A = R[w] * coef1.hi >> 7 (+ .lo)、R[w] = 2^20"""
     p = Prog()
     marker(p, MARK0)
     w = 0x08
@@ -545,8 +545,8 @@ CASES16 = tuple((x, 0x55, 0x86) for x in (-3, -6, -7, -8, -9, -10, -11, -12, -16
 
 
 def set14(cases=None):
-    """negative small values through hi + low-byte coefficient pairs (PH / Rotary's feedback filter 0x02a / 0x02b: 0x55 +
-    low 0x86; its 0x02e: 0x7f), round 89: the emulator floors each product and sticks at -5, the hardware decays to 0"""
+    """負の小さな値を hi + 下のバイトの係数の組に通す (PH / Rotary のフィードバックのフィルター 0x02a / 0x02b: 0x55 +
+    下 0x86、その 0x02e: 0x7f)。第 89 回: エミュは積ごとに切り下げて -5 で止まり、実機は 0 まで減衰する"""
     p = Prog()
     marker(p, MARK0)
     cells = iter(range(0x08, 0x1f))
@@ -558,7 +558,7 @@ def set14(cases=None):
         p.pad(3)
         p.emit(mac(w, hi, 'A', True))
         if lo is not None:
-            p.emit(fine(lo) | 0x4000)           # the stock form c050.. (rr bit 0x40)
+            p.emit(fine(lo) | 0x4000)           # 純正の形 c050.. (rr のビット 0x40)
         p.pad(2)
         p.result(f'x={x} * hi {hi:#x}' + (f' + lo {lo:#x}' if lo is not None else ''))
     marker(p, MARK1)
@@ -571,8 +571,8 @@ SEQ17 = ((-20, 'imm'), (-20, 'mac+lo+imm'), (100, 'mac+lo+imm'), (-20, 'lo+imm')
 
 
 def set17():
-    """immediate adds after a low-byte word (round 89 bias words: PH / Rotary 0x01e-0x023 = A += R * -0.93, low byte 0x70,
-    A += 1 << 7 * 4, -, store): x then the sequence, A's history stored 1 / 2 / 3 words after the add"""
+    """下のバイトの語のあとの即値の足し算 (第 89 回の偏りの語: PH / Rotary 0x01e-0x023 = A += R * -0.93、下のバイト 0x70、
+    A += 1 << 7 * 4、-、store): x のあとにその並び、足し算の 1 / 2 / 3 語後に A の履歴を蓄える"""
     p = Prog()
     marker(p, MARK0)
     cells = iter(range(0x08, 0x1f))
@@ -616,9 +616,9 @@ def set17():
 
 
 def set18():
-    """MUL write-back timing (round 89: an A = R[c] placed right after PH / Rotary's 0x044-0x046 MULs came out ~4096 high
-    on the hardware): coef1 = c, x in a work cell, A = x * coef1.hi (+ .lo), then n zero words, then A = 5 (replace) and
-    A += 3; A's history stored after"""
+    """MUL の書き戻しの時刻 (第 89 回: PH / Rotary の 0x044-0x046 の MUL の直後に置いた A = R[c] が、実機で約 4096
+    高く出た): coef1 = c、x を作業の升に、A = x * coef1.hi (+ .lo)、続いて 0 の語を n 個、続いて A = 5 (置き換え) と
+    A += 3。そのあと A の履歴を蓄える"""
     p = Prog()
     marker(p, MARK0)
     c, x = 0x400000, 1000
@@ -632,14 +632,14 @@ def set18():
     p.pad(3)
     for lo in (False, True):
         for gap in (0, 1, 2, 3):
-            p.emit(0x80 << 16 | (w << 8) | 0x09)                   # A = R[w] * coef1.hi >> 7 (replace)
+            p.emit(0x80 << 16 | (w << 8) | 0x09)                   # A = R[w] * coef1.hi >> 7 (置き換え)
             if lo:
                 p.emit(0x80 << 16 | (w << 8) | 0x41)               # A += R[w] * coef1.lo >> 7
             p.pad(gap)
             p.emit(imm(1, 5, replace=True), imm(1, 3))
             p.pad(2)
             p.result(f'mul{"+lo" if lo else ""}, {gap} gap, A = 5; A += 3')
-    for gap in (0, 1, 2):                                          # the immediate-operand MUL of PH / Rotary 0x045 / 0x046
+    for gap in (0, 1, 2):                                          # PH / Rotary 0x045 / 0x046 の即値を被演算数にする MUL
         p.emit(imm(1, 0, replace=True), 0x80 << 16 | (2 << 8) | 0x01, 0x80 << 16 | (2 << 8) | 0x41)
         p.pad(gap)
         p.emit(imm(1, 5, replace=True), imm(1, 3))
@@ -650,9 +650,9 @@ def set18():
 
 
 def set19(srcs=('A',)):
-    """ERAM write rounding from A (c850 00) and from B (d050 00) with small values (round 90: GTR Multi 3's 672 ms
-    delay, written from B, holds -384 / -128 on the hardware where the emulator keeps -272): x written every sample at
-    base, read back one sample later (the round 88 forms: start word with ERAM bits 6 / 2)"""
+    """小さな値での、A から (c850 00) と B から (d050 00) の ERAM の書きの丸め (第 90 回: GTR Multi 3 の 672 ms の
+    ディレイは B から書き、実機では -384 / -128 を保つが、エミュは -272 を保つ): 標本ごとに基点へ x を書き、
+    1 標本後に読み戻す (第 88 回の形: ERAM のビット 6 / 2 の始まりの語)"""
     p = Prog()
     marker(p, MARK0)
     k = 0
@@ -675,8 +675,8 @@ SETS = {0: set0, 1: set1, 2: set2, 3: set3, 4: set4, 5: set5, 6: set6, 7: set7, 
         11: lambda: set10('near'), 12: lambda: (globals().__setitem__('ERAM_TAIL', [0, 0, 0, 0x601e00, 0xe05000]), set10())[1]}
 
 
-CONFIG = 0x3fff          # LSPWRITE address that writes the config register
-WRAP_CONFIG = None       # (stop, run) config words around the program load, e.g. (0x1021, 0x1001); None = untouched
+CONFIG = 0x3fff          # 設定のレジスターを書く LSPWRITE のアドレス
+WRAP_CONFIG = None       # プログラムの読み込みの前後の (止める, 動かす) 設定の語、例 (0x1021, 0x1001)。None = 触らない
 
 
 def messages(p):
@@ -695,7 +695,7 @@ def gs_reset():
 
 
 def decode_hw(ring, n):
-    """result k from the hardware dump (index i <-> offset 2i + c)"""
+    """実機の吸い出しからの結果 k (番号 i <-> ずれ 2i + c)"""
     idx = [i for i in range(128) if sx(ring[i]) == MARK0]
     if not idx:
         return None
@@ -712,9 +712,9 @@ def decode_hw(ring, n):
 
 
 def decode_sweep(vals, n):
-    """result k from the sweep (address 0 read once a sample = the ring's offsets in turn, one a read): the cell written
-    for result k (offset RES0 + 4k), counted from where marker 0's run starts; the other three cells of a result can be
-    overwritten by special words (they store their source to R[rr & 0x7f] on the hardware)"""
+    """掃きからの結果 k (アドレス 0 を 1 標本に 1 回読む = 1 回の読みごとにリングのずれを順に): 結果 k のために書いた升
+    (ずれ RES0 + 4k) を、目印 0 の並びが始まる所から数える。結果のほかの 3 升は
+    特殊な語に上書きされうる (実機では源を R[rr & 0x7f] へ蓄える)"""
     v = [sx(x) for x in vals]
     for i in range(1, len(v) - RSTEP * n):
         if v[i] == MARK0 and v[i - 1] != MARK0:
@@ -726,7 +726,7 @@ def efx_type(t):
     return D.gs(0x400300, [t >> 8, t & 0xff])
 
 
-SETUP_TYPE = 0x0150     # Stereo Delay: the firmware sets the LSP's config to 0x1001 (ERAM on) for it; Thru gets 0x0001
+SETUP_TYPE = 0x0150     # Stereo Delay: ファームはこれのために LSP の設定を 0x1001 (ERAM オン) にする。Thru では 0x0001
 
 
 def run_hw(p):
@@ -758,7 +758,7 @@ def main():
     ap.add_argument('mode', choices=['hw', 'emu', 'both'])
     ap.add_argument('image', nargs='?')
     ap.add_argument('--set', type=int, default=0)
-    ap.add_argument('--config', help='stop,run config words around the load (hex), e.g. 1021,1001')
+    ap.add_argument('--config', help='読み込みの前後の 止める,動かす 設定の語 (16 進)、例 1021,1001')
     a = ap.parse_args()
     global WRAP_CONFIG
     if a.config:
@@ -769,7 +769,7 @@ def main():
     for k, name in enumerate(p.names):
         h = hw[k] if hw else None
         e = emu[k] if emu else None
-        flag = '' if h is None or e is None or h == e else '   <-- differs'
+        flag = '' if h is None or e is None or h == e else '   <-- 違う'
         print(f'{k:2d} {name:40s} hw {h if h is not None else "-":>10} emu {e if e is not None else "-":>10}{flag}')
 
 

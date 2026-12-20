@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""A small text assembler for the SH-2 instructions the custom firmware stubs use, so that new stubs can be written as
-mnemonics instead of hand-encoded words.
+"""改造ファームの stub が使う SH-2 の命令向けの、小さな文字のアセンブラー (assembler)。新しい stub を、手で組んだ語でなく
+命令の名前 (ニーモニック / mnemonic) で書けるようにする。
 
     from sh2asm import assemble
     code = assemble(org, '''
-        start:  mov.l   @(4,r14),r1     ; comments after ';' or '!'
+        start:  mov.l   @(4,r14),r1     ; コメントは ';' か '!' の後
                 mov     #0x20,r3
                 bsr     sub
                 nop
-                mov.l   #0x1000600,r1   ; a 32-bit literal from the pool after the code
+                mov.l   #0x1000600,r1   ; コードの後ろの定数プールから 32 ビットの定数
                 rts
                 nop
     ''')
 
-Operands: rN, #imm (8-bit signed, or any 32-bit value with mov.l #v,rN / mov.w #v,rN through the literal pool),
-@rN, @rN+, @-rN, @(disp,rN), @(r0,rN), labels for branches. Branch ranges are checked. Literals go to the end, or to a `.pool` line (put one after an unconditional
-branch or rts and its delay slot when the code is longer than the literals' reach).
+被演算子: rN、#imm (8 ビットの符号付き。mov.l #v,rN / mov.w #v,rN なら定数プールを通してどんな 32 ビットの値でも)、
+@rN、@rN+、@-rN、@(disp,rN)、@(r0,rN)、分岐にはラベル。分岐の届く範囲は確かめる。定数は末尾か `.pool` の行に置く (コードが定数の届く範囲より
+長いときは、無条件の分岐か rts とその遅延スロット / delay slot の後に 1 つ置く)。
 """
 import re
 import struct
@@ -25,7 +25,7 @@ R = r'r(1[0-5]|[0-9])'
 
 def _reg(s):
     m = re.fullmatch(R, s)
-    assert m, f'register expected: {s}'
+    assert m, f'レジスターのはず: {s}'
     return int(m.group(1))
 
 
@@ -35,7 +35,7 @@ def _imm(s, labels=None):
     return int(s[1:], 0)
 
 
-# (mnemonic, operand pattern) -> encoder(args) ; patterns use n / m for registers, i for imm8, d for displacement
+# (命令の名前, 被演算子の形) -> 組み立て(引数) ; 形ではレジスターに n / m、imm8 に i、変位に d を使う
 TWO = {
     'mov': 0x6003, 'add': 0x300c, 'sub': 0x3008, 'and': 0x2009, 'or': 0x200b, 'xor': 0x200a, 'tst': 0x2008,
     'cmp/eq': 0x3000, 'cmp/hs': 0x3002, 'cmp/ge': 0x3003, 'cmp/hi': 0x3006, 'cmp/gt': 0x3007, 'neg': 0x600b,
@@ -69,10 +69,10 @@ def assemble(org, text):
             ops = [o.strip() for o in re.split(r',(?![^(]*\))', parts[1])] if len(parts) > 1 else []
             lines.append(('ins', parts[0].lower(), ops))
 
-    words, labels, fix, lits = [], {}, [], []   # fix: (index, kind, target); lits: (index, size, value), not yet placed
+    words, labels, fix, lits = [], {}, [], []   # fix: (位置, 種類, 跳び先)、lits: (位置, 大きさ, 値)、まだ置いていないもの
 
     def flush():
-        """Place the pending literals here (longs 4-aligned, then words) and resolve their displacements."""
+        """待っている定数をここに置き (ロングを 4 の倍数に揃えて先に、次に語)、その変位を決める。"""
         if not lits:
             return
         if (org + 2 * len(words)) % 4:
@@ -89,11 +89,11 @@ def assemble(org, text):
         for idx, size, v in lits:
             pc = org + 2 * idx
             d = (pool_l[v] - ((pc + 4) & ~3)) // 4 if size == 4 else (pool_w[v] - (pc + 4)) // 2
-            assert 0 <= d < 256, f'literal {v:#x} out of reach: add a .pool nearer'
+            assert 0 <= d < 256, f'定数 {v:#x} に届かない: もっと近くに .pool を置く'
             words[idx] |= d
         lits.clear()
 
-    in_slot = False                             # the instruction being assembled is a delay slot
+    in_slot = False                             # 組み立て中の命令が遅延スロット / delay slot か
     for item in lines:
         if item[0] == 'label':
             assert item[1] not in labels, f'duplicate label {item[1]}'
@@ -101,18 +101,18 @@ def assemble(org, text):
             continue
         _, mn, ops = item
         if in_slot:
-            # A PC-relative load in a delay slot takes its PC from the branch destination (+2) on the SH-1/2/3, not from
-            # its own address (the SH-1/SH-2 programming manual, MOV immediate / MOVA): the stock emulator core computed it
-            # from the slot's address, so the stub of Build 0024 ran in the emulator and froze the module (round 68).
+            # SH-1/2/3 では、遅延スロットの中の PC 相対の読み込みは、自分の番地でなく跳び先 (+2) から PC を取る
+            # (SH-1/SH-2 のプログラミング・マニュアル、MOV immediate / MOVA)。元のエミュのコアはスロットの番地から求めていたので、
+            # Build 0024 の stub はエミュでは動き、本体は固まった (第 68 回)。
             assert not (mn == 'mova' or (mn in ('mov.w', 'mov.l') and ops and ops[0].startswith('#'))), \
-                f'{mn} {ops}: no PC-relative load in a delay slot (put it before the branch)'
+                f'{mn} {ops}: 遅延スロットに PC 相対の読み込みは置けない (分岐の前に置く)'
         if mn == '.align':                      # 2026-12-19: 次の命令を 4 の倍数の番地に (ずれていれば nop を 1 つ。跳び先の取り出しを 1 回で済ませる)
-            assert not in_slot, '.align in a delay slot'
+            assert not in_slot, '遅延スロットに .align がある'
             if (org + 2 * len(words)) % 4:
                 words.append(0x0009)
             continue
         in_slot = mn in ('bt/s', 'bf/s', 'bra', 'bsr', 'jmp', 'jsr', 'rts', 'rte')
-        if mn == '.pool':                       # only after an unconditional branch / rts and its delay slot
+        if mn == '.pool':                       # 無条件の分岐 / rts とその遅延スロットの後だけ
             flush()
             continue
         w = None
@@ -147,7 +147,7 @@ def assemble(org, text):
             m = re.fullmatch(r'@' + R + r'\+', ops[0])
             w = 0x4026 | int(m.group(1)) << 8
         elif mn in IMM_R0 and ops[0].startswith('#'):
-            assert _reg(ops[1]) == 0, f'{mn} #imm needs r0'
+            assert _reg(ops[1]) == 0, f'{mn} #imm には r0 が要る'
             v = _imm(ops[0])
             assert -128 <= v < 256, v
             w = IMM_R0[mn] | (v & 0xff)
@@ -163,7 +163,7 @@ def assemble(org, text):
         elif mn.startswith('mov'):
             w = _mov(mn, ops, words, lits)
         else:
-            raise ValueError(f'unknown instruction {mn} {ops}')
+            raise ValueError(f'知らない命令 {mn} {ops}')
         assert w is not None, (mn, ops)
         words.append(w)
     flush()
@@ -171,7 +171,7 @@ def assemble(org, text):
         words.append(0x0009)
     for idx, kind, target in fix:
         pc = org + 2 * idx
-        assert target in labels, f'unknown label {target}'
+        assert target in labels, f'知らないラベル {target}'
         if kind == 'mova':
             d = (labels[target] - ((pc + 4) & ~3)) // 4
             assert 0 <= d < 256 and labels[target] % 4 == 0, f'mova {target}'
@@ -179,10 +179,10 @@ def assemble(org, text):
             continue
         d = (labels[target] - (pc + 4)) // 2
         if kind in BRANCH8:
-            assert -128 <= d < 128, f'{kind} {target} out of range ({d})'
+            assert -128 <= d < 128, f'{kind} {target} が範囲の外 ({d})'
             words[idx] |= d & 0xff
         else:
-            assert -2048 <= d < 2048, f'{kind} {target} out of range ({d})'
+            assert -2048 <= d < 2048, f'{kind} {target} が範囲の外 ({d})'
             words[idx] |= d & 0xfff
     return b''.join(struct.pack('>H', x) for x in words), labels
 
@@ -192,14 +192,14 @@ def _mov(mn, ops, words, lits):
     src, dst = ops
     if mn == 'mov' and src.startswith('#'):
         v = _imm(src)
-        assert -128 <= v < 128, f'mov #{v}: use mov.l #'
+        assert -128 <= v < 128, f'mov #{v}: mov.l # を使う'
         return 0xe000 | _reg(dst) << 8 | (v & 0xff)
-    if src.startswith('#'):                     # mov.l / mov.w #value,rN through the pool
+    if src.startswith('#'):                     # mov.l / mov.w #値,rN を定数プールを通して
         assert size in (2, 4)
         lits.append((len(words), size, _imm(src)))
         return (0xd000 if size == 4 else 0x9000) | _reg(dst) << 8
     sz = {1: 0, 2: 1, 4: 2}[size]
-    if re.fullmatch(R, src):                    # store
+    if re.fullmatch(R, src):                    # 書き込み
         m = _reg(src)
         if dst.startswith('@-'):
             return 0x2004 | sz | _reg(dst[2:]) << 8 | m << 4
@@ -212,11 +212,11 @@ def _mov(mn, ops, words, lits):
             assert disp % size == 0 and 0 <= disp // size < 16, dst
             if size == 4:
                 return 0x1000 | n << 8 | m << 4 | disp // 4
-            assert m == 0, 'byte / word store with displacement needs r0'
+            assert m == 0, '変位付きのバイト / 語の書き込みには r0 が要る'
             return (0x8000 if size == 1 else 0x8100) | n << 4 | disp // size
         mm = re.fullmatch(r'@' + R, dst)
         return 0x2000 | sz | int(mm.group(1)) << 8 | m << 4
-    n = _reg(dst)                               # load
+    n = _reg(dst)                               # 読み込み
     mm = re.fullmatch(r'@' + R + r'\+', src)
     if mm:
         return 0x6004 | sz | n << 8 | int(mm.group(1)) << 4
@@ -229,7 +229,7 @@ def _mov(mn, ops, words, lits):
         assert disp % size == 0 and 0 <= disp // size < 16, src
         if size == 4:
             return 0x5000 | n << 8 | m << 4 | disp // 4
-        assert n == 0, 'byte / word load with displacement needs r0'
+        assert n == 0, '変位付きのバイト / 語の読み込みには r0 が要る'
         return (0x8400 if size == 1 else 0x8500) | m << 4 | disp // size
     mm = re.fullmatch(r'@' + R, src)
     assert mm, src

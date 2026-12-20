@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Does each system effect on its own return to digital silence? (#37 kind of residuals in the reverb / chorus / delay)
-No insertion effect: GS reset, one effect's macro and parameters, part 1 sent only to it (CC 91 / 93 / 94 = 127, the
-others 0, its sends to the other effects 0), a loud piano chord for 1.5 s, then TAIL seconds of silence; the
-emulator's raw 24-bit output of the last 10 s (share of nonzero samples, mean, rms) and when it last moved.
+"""システムのエフェクトは、それぞれ単独で、デジタルの無音に戻るか? (リバーブ / コーラス / ディレイに残る、#37 の種類の残り)
+挿入エフェクトなし: GS リセット、1 つのエフェクトのマクロとパラメーター、パート 1 をそれだけに送る (CC 91 / 93 / 94 = 127、
+ほかは 0、ほかのエフェクトへの送りは 0)、大きなピアノの和音を 1.5 秒、その後 TAIL 秒の無音。
+最後の 10 秒のエミュの 24 ビットの生の出力 (0 でないサンプルの割合、平均、rms) と、最後に動いた時刻を見る。
 
     local/venv/bin/python tools/bughunt/sc8850_sysfx_silence.py ROMDIR OUT.json [--tail 30] [--jobs 9] [--only cho,dly,rev]
 
-GS addresses (40 01 xx): reverb 31 character, 34 time; chorus 38 macro, 3B feedback, 3F / 40 sends to reverb / delay;
-delay 50 macro, 59 feedback, 5A send to reverb.
+GS の番地 (40 01 xx): リバーブ 31 キャラクター、34 タイム。コーラス 38 マクロ、3B フィードバック、3F / 40 リバーブ / ディレイへの送り。
+ディレイ 50 マクロ、59 フィードバック、5A リバーブへの送り。
 """
 import argparse
 import json
@@ -65,7 +65,7 @@ def main():
     ap.add_argument('--tail', type=float, default=30)
     ap.add_argument('--jobs', type=int, default=9)
     ap.add_argument('--only', default='rev,cho,dly')
-    ap.add_argument('--fbmax', action='store_true', help='only the maximum-feedback chorus / delay settings (use a long --tail)')
+    ap.add_argument('--fbmax', action='store_true', help='フィードバックが最大のコーラス / ディレイの設定だけ (--tail を長くする)')
     a = ap.parse_args()
     cfgs = configs(a.only.split(','))
     if a.fbmax:
@@ -75,9 +75,9 @@ def main():
     out = {}
     for name, r in res:
         out[name] = r
-        lm = 'never silent' if r['nonzero'] else f"silent from {r['last_move']:.1f} s"
-        print(f"{name:22s} {'ok' if r['nonzero'] == 0 else 'RESIDUAL':8s} nonzero {r['nonzero']:.3f} "
-              f"mean {r['mean'][0]:+.1f}/{r['mean'][1]:+.1f} rms {r['rms']:.1f}  {lm}")
+        lm = '無音にならない' if r['nonzero'] else f"{r['last_move']:.1f} 秒から無音"
+        print(f"{name:22s} {'ok' if r['nonzero'] == 0 else 'RESIDUAL':8s} 0 でない割合 {r['nonzero']:.3f} "
+              f"平均 {r['mean'][0]:+.1f}/{r['mean'][1]:+.1f} rms {r['rms']:.1f}  {lm}")
     json.dump(out, open(a.out, 'w'), indent=1)
 
 

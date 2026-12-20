@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Does the output return to digital silence after each insertion-effect type? (#14 / #37 kind of residuals in the EFX)
-For each of the 65 EFX types (data ROM name table): the shared stimulus of tools/common/sc8850_stimulus.py (the same messages
-and timing as tools/hwtest/sc8850_hwtest_tail.py on the hardware: GS reset, the type, part 1 through the EFX, sends 0, a
-chord, release, 50 ms after every message), then TAIL seconds of silence; the emulator's raw output
-(24-bit) of the last 10 s: share of nonzero samples, mean (DC) and rms in LSB, and when the output last moved.
+"""インサーションエフェクトの各タイプのあと、出力がデジタルの無音に戻るか (#14 / #37 の類の EFX の残り)。
+65 の EFX タイプ (データ ROM の名前の表) のそれぞれで、tools/common/sc8850_stimulus.py の共通の刺激 (実機での
+tools/hwtest/sc8850_hwtest_tail.py と同じメッセージと時刻: GS リセット、タイプ、パート 1 を EFX へ、センド 0、
+和音、離鍵、メッセージごとに 50 ms あける) を送り、続けて TAIL 秒の無音。エミュの生の出力
+(24 ビット) の最後の 10 秒について、0 でない標本の割合、平均 (DC) と rms (LSB 単位)、出力が最後に動いた時刻を出す。
 
     local/venv/bin/python tools/bughunt/sc8850_efx_silence.py ROMDIR OUT.json [--tail 30] [--jobs 8] [--only 0121,...] [--sys0]
 """
@@ -27,7 +27,7 @@ SR = 32000
 
 
 def job(roms, t, tail, sys0=False, seed=0):
-    """the shared stimulus (tools/common/sc8850_stimulus.py: the hardware's sysexio timing, 50 ms after every message)"""
+    """共通の刺激 (tools/common/sc8850_stimulus.py: 実機の sysexio の時刻、メッセージごとに 50 ms あける)"""
     lines = ['wait 32000'] + S.emu_lines(S.efx_tail(efx_type=t, seed=seed, sys0=sys0), 'midip 0') + [f'wait {int(tail * SR)}']
     d = tempfile.mkdtemp()
     raw = os.path.join(d, 'a.raw')
@@ -36,7 +36,7 @@ def job(roms, t, tail, sys0=False, seed=0):
     a = np.round(np.fromfile(raw, np.float32).reshape(-1, 2).astype(np.float64) * 2 ** 23)
     end = a[-10 * SR:]
     nz = np.nonzero(np.any(a != 0, axis=1))[0]
-    off = len(a) / SR - tail                       # the release (last note-off + 50 ms), seconds into the raw output
+    off = len(a) / SR - tail                       # 離鍵 (最後のノートオフ + 50 ms) の、生の出力の頭からの秒
     return dict(nonzero=float((end != 0).mean()), mean=[float(end[:, 0].mean()), float(end[:, 1].mean())],
                 rms=float(np.sqrt((end ** 2).mean())), last_move=float(nz[-1] / SR - off) if len(nz) else None,
                 tail=tail)
@@ -61,8 +61,8 @@ def main():
     for (t, name), r in res:
         out['%04x' % t] = dict(name=name, **r)
         flag = 'INVALID' if r['last_move'] is None else 'ok' if r['nonzero'] == 0 else 'RESIDUAL'
-        lm = 'no sound at all' if r['last_move'] is None else 'never silent' if r['nonzero'] else \
-            f"silent from {r['last_move']:.1f} s"
+        lm = '音がまったく出ない' if r['last_move'] is None else '無音にならない' if r['nonzero'] else \
+            f"{r['last_move']:.1f} 秒から無音"
         print(f"{t:04x} {name:16s} {flag:8s} nonzero {r['nonzero']:.3f} mean {r['mean'][0]:+.1f}/{r['mean'][1]:+.1f} rms {r['rms']:.1f}  {lm}")
     json.dump(out, open(a.out, 'w'), indent=1)
 

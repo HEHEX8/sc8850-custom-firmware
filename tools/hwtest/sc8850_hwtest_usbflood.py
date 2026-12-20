@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Hardware test for bug candidate #16 (round 70): with more than ~6000 MIDI messages a second on USB port A, do port B's
-notes wait until the flood ends? (Emulator: none of port B's notes sound during the flood, then all at once about a second
-after it; the emulator's USB sub-MCU is only a behavioural model, so the hardware decides.)
+"""バグ候補 #16 (第 70 回) の実機の試験: USB のポート A に 1 秒あたり約 6000 を超える MIDI のメッセージがあると、ポート B の
+音符は洪水が終わるまで待たされるか? (エミュ: 洪水の間はポート B の音符が 1 つも鳴らず、終わって約 1 秒後に
+まとめて鳴る。エミュの USB のサブ MCU は振る舞いの模型にすぎないので、決めるのは実機。)
 
-SC8850_USB_FLOOD.mid, two tracks with SMF port meta events (SMF Capture Studio and local/bin/smfplay "SC-8850 Part" send them
-to Part A / Part B):
-  port A (Part A, ch 1): pitch bend messages at 8000 a second from 2.0 to 5.0 s (24,000 messages), part 1 silent;
-  port B (Part B, ch 1): a short woodblock note every 0.25 s from 1.0 to 7.0 s (25 notes).
+SC8850_USB_FLOOD.mid、SMF のポートのメタイベントつきのトラック 2 つ (SMF Capture Studio と local/bin/smfplay "SC-8850 Part" は、それを
+Part A / Part B へ送る):
+  ポート A (Part A、ch 1): 2.0 から 5.0 秒まで 1 秒あたり 8000 個のピッチベンド (24,000 個)、パート 1 は無音;
+  ポート B (Part B、ch 1): 1.0 から 7.0 秒まで 0.25 秒ごとに短いウッドブロックの音符 (25 個)。
 
     local/venv/bin/python tools/hwtest/sc8850_hwtest_usbflood.py make OUTDIR
-    local/venv/bin/python tools/hwtest/sc8850_hwtest_usbflood.py measure REC.wav     (each note's delay against the SMF)
+    local/venv/bin/python tools/hwtest/sc8850_hwtest_usbflood.py measure REC.wav     (それぞれの音符の SMF に対する遅れ)
 """
 import os
 import struct
@@ -20,7 +20,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import toolpath  # noqa: E402,F401
 
-DIV, TEMPO = 960, 500000                 # 1920 ticks a second
+DIV, TEMPO = 960, 500000                 # 1 秒あたり 1920 tick
 RATE, FLOOD = 8000, (2.0, 5.0)
 NOTES = [1.0 + 0.25 * i for i in range(25)]
 GS_RESET = bytes.fromhex('f0 41 10 42 12 40 00 7f 00 41 f7')
@@ -36,7 +36,7 @@ def vlq(v):
 
 
 def track(events, port, name):
-    """events: [(seconds, bytes)] -> MTrk with a name, a port meta event and the events in time order."""
+    """events: [(秒, バイト列)] -> 名前、ポートのメタイベント、時刻の順の事象を持つ MTrk。"""
     data = b'\x00\xff\x03' + vlq(len(name)) + name.encode() + b'\x00\xff\x21\x01' + bytes([port])
     last = 0
     for t, m in sorted(events, key=lambda e: e[0]):
@@ -49,12 +49,12 @@ def track(events, port, name):
 
 
 def make(out):
-    a = [(0.0, GS_RESET), (0.5, bytes([0xb0, 7, 0]))]                        # part A1: volume 0 (the bends are only load)
+    a = [(0.0, GS_RESET), (0.5, bytes([0xb0, 7, 0]))]                        # パート A1: 音量 0 (ベンドは負荷だけ)
     n = int((FLOOD[1] - FLOOD[0]) * RATE)
     for i in range(n):
         v = 0x2000 + int(0x1000 * np.sin(i / 50))
         a.append((FLOOD[0] + i / RATE, bytes([0xe0, v & 0x7f, v >> 7])))
-    b = [(0.5, bytes([0xc0, 115])), (0.55, bytes([0xb0, 7, 110]))]            # part B1: Woodblock
+    b = [(0.5, bytes([0xc0, 115])), (0.55, bytes([0xb0, 7, 110]))]            # パート B1: Woodblock
     for t in NOTES:
         b += [(t, bytes([0x90, 76, 120])), (t + 0.08, bytes([0x80, 76, 0]))]
     b.append((8.0, bytes([0xb0, 123, 0])))
@@ -83,15 +83,15 @@ def measure(path):
         else:
             i += 1
     if not ons:
-        print('no notes found')
+        print('音符が見つからない')
         return
-    t0 = ons[0] - NOTES[0]                    # the first note (before the flood) sets the time origin
-    print(f'{path}: {len(ons)} onsets (expect {len(NOTES)})')
+    t0 = ons[0] - NOTES[0]                    # 最初の音符 (洪水の前) が時刻の原点を決める
+    print(f'{path}: 立ち上がり {len(ons)} 個 (見込み {len(NOTES)} 個)')
     for k, t in enumerate(NOTES):
         got = [o - t0 for o in ons if abs(o - t0 - t) < 0.2 or (FLOOD[0] <= t <= FLOOD[1] and t - 0.01 < o - t0 < FLOOD[1] + 3)]
         late = (min(got, key=lambda o: abs(o - t)) - t) if got else None
         tag = 'flood' if FLOOD[0] <= t <= FLOOD[1] else ''
-        print(f'  note {k + 1:2d} at {t:5.2f} s {tag:5s} -> ' + (f'{late * 1000:+7.1f} ms' if late is not None else 'missing'))
+        print(f'  音符 {k + 1:2d} {t:5.2f} 秒 {tag:5s} -> ' + (f'{late * 1000:+7.1f} ms' if late is not None else 'なし'))
     print('  onsets:', ' '.join(f'{o - t0:.2f}' for o in ons))
 
 

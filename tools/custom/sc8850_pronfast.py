@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""PRON's note-on request handling without the pointless copies (note-on latency).
+"""PRON のノート・オンの依頼の扱いから、無駄な写しを除く (ノート・オンの遅れ)。
 
-The internal-ROM routine 0x97c0 (called from flash 0x2070c4 for every pending note-on request) copies the whole request
-slot, 0x450 = 1104 B, into the work area 0x10006f4 with interrupts masked, then processes the request's partial entries
-through 0x98bc / 0x9946 (which copy 68 B of the first voice into 0x10006b0 with the byte copy 0x840 and hand it to each
-linked voice, again with 0x840). Measured over the coverage workloads and nine ROM songs (tools/firmware/sc8850_workarea.py
-variant, local/analysis/pron_workarea.json): of the 1104 B the ROM reads only the count word at +0x220 and the pointer at
-+0x268 (both by 0x97c0 itself) and writes nothing; 0x10006b0 is never read or written except by the copies. Under
-load the 1104 B copy was 1.0 ms of a 2.3 ms note-on (several requests queue up).
+内蔵 ROM の手順 0x97c0 (待っているノート・オンの依頼ごとにフラッシュ 0x2070c4 から呼ばれる) は、依頼の枠まるごと
+0x450 = 1104 B を、割り込みを止めて作業域 0x10006f4 へ写し、その後に依頼のパーシャルの項を
+0x98bc / 0x9946 で処理する (最初のボイスの 68 B をバイトの写し 0x840 で 0x10006b0 へ写し、つながった
+各ボイスへ渡す。そこでも 0x840)。網羅の仕事と ROM の 9 曲で測ると (tools/firmware/sc8850_workarea.py の
+変種、local/analysis/pron_workarea.json): 1104 B のうち ROM が読むのは +0x220 の数の語と +0x268 の
+ポインターだけ (どちらも 0x97c0 自身)、書くものはない。0x10006b0 は写し以外では読みも書きもされない。負荷の
+下では、1104 B の写しが 2.3 ms のノート・オンのうち 1.0 ms だった (依頼がいくつも溜まる)。
 
-0x97c0-0x9b74 (0x97c0, 0x98bc, 0x9946, 0x99e4, 0x9af4 and their pools; the BSRs stay inside) is relocated into free
-flash with two literals replaced: 0x780 (the 1104 B copy) -> a copy of just those two values, 0x840 (the 68 B byte copy)
--> a long copy through the ROM's unrolled entry when both ends are 4-aligned (the voices are), else 0x840. The flash
-caller's literal 0x2071b8 points at the clone. The clone runs from flash (slower fetches, about +0.07 ms a note) but
-saves the copies (about -0.25 ms a note at idle, more under load).
+0x97c0-0x9b74 (0x97c0、0x98bc、0x9946、0x99e4、0x9af4 とそのプール。BSR は中に留まる) を空きの
+フラッシュへ移し、リテラルを 2 つ替える: 0x780 (1104 B の写し) -> その 2 つの値だけの写し、0x840 (68 B のバイトの写し)
+-> 両端が 4 バイト境界なら (ボイスはそう) ROM の展開した入口を通る long の写し、そうでなければ 0x840。フラッシュの
+呼び手のリテラル 0x2071b8 は写しを指す。写しはフラッシュから動く (命令の読みが遅く、1 音約 +0.07 ms) が、
+写しを省く (待機時に 1 音約 -0.25 ms、負荷の下ではもっと)。
 
     local/venv/bin/python tools/custom/sc8850_pronfast.py > patch.txt
 """
@@ -41,7 +41,7 @@ def irom():
 
 
 def copy2():
-    """In place of 0x780(r0 = 1104, r1 = work area, r2 = request): the count word and the pointer only."""
+    """0x780(r0 = 1104、r1 = 作業域、r2 = 依頼) の代わり: 数の語とポインターだけ。"""
     a = Asm(COPY2)
     a.lit(0, COUNT_OFF)
     a.w += [0x032d, 0x0135]                 # mov.w @(r0,r2),r3 ; mov.w r3,@(r0,r1)
@@ -52,14 +52,14 @@ def copy2():
 
 
 def copy68_long():
-    """In place of 0x840(r0 = 68, r1 = dst, r2 = src): 16 longs through the ROM's 64 B entry and one more; byte copy
-    when either end is not 4-aligned."""
+    """0x840(r0 = 68、r1 = dst、r2 = src) の代わり: ROM の 64 B の入口で 16 個の long と、もう 1 個。どちらかの端が
+    4 バイト境界でなければバイトの写し。"""
     a = Asm(COPY68L)
     a.w += [0x6313, 0x232b, 0x6033, 0xc803]   # mov r1,r3 ; or r2,r3 ; mov r3,r0 ; tst #3,r0
     a.br(0x8b, 'bytes')
     a.w += [0x4f22]                         # sts.l pr,@-r15
     a.lit(3, 0x796)
-    a.w += [0x430b, 0x2f36]                 # jsr @r3 ; push r3 (the entry ends with rts ; pop r3)
+    a.w += [0x430b, 0x2f36]                 # jsr @r3 ; push r3 (入口は rts ; pop r3 で終わる)
     a.w += [0xe040, 0x032e, 0x0136]         # mov #64,r0 ; mov.l @(r0,r2),r3 ; mov.l r3,@(r0,r1)
     a.w += [0x4f26, 0x000b, 0x0009]
     a.label('bytes')

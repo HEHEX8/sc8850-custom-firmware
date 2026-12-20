@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""ctypes wrapper of tools/dsp/liblspsim.dylib (gearmulator's LSP interpreter, built by tools/dsp/build_lspsim.sh):
-the same model as tools/dsp/lsp_sim.py, about a thousand times faster.
+"""tools/dsp/liblspsim.dylib (gearmulator の LSP 解釈器、tools/dsp/build_lspsim.sh で作る) の ctypes の包み:
+tools/dsp/lsp_sim.py と同じ模型で、約 1000 倍速い。
 
     from lspfast import Fast
-    m = Fast(words)                 # 384 program words
-    m.load_ring(view, accs)         # optional, instruction view as xptrace 'lspring' writes it
-    outL, outR = m.run(n, inL=None, inR=None)   # numpy int32 arrays
+    m = Fast(words)                 # 384 個のプログラムの語
+    m.load_ring(view, accs)         # 任意。xptrace の 'lspring' が書く命令の見方で
+    outL, outR = m.run(n, inL=None, inR=None)   # numpy の int32 の配列
     m2 = m.copy()
 """
 import ctypes
@@ -25,7 +25,7 @@ for name, args in (('sim_free', [ctypes.c_void_p]), ('sim_copy', [ctypes.c_void_
 
 
 def two_delay_slots(on):
-    """Global: a taken jump lands two instructions after the jump word (hardware hypothesis)."""
+    """全体: 跳ぶ跳びは跳びの語の 2 命令後に着く (実機についての仮説)。"""
     _lib.sim_two_delay_slots(int(bool(on)))
 
 
@@ -59,15 +59,15 @@ class Fast:
         _lib.sim_load_ring(self.h, _ptr(v), _ptr(a))
 
     def set_eram(self, values):
-        """ERAM words (EramSize, the stored 20-bit form)."""
+        """ERAM の語 (EramSize 個、蓄える 20 ビットの形)。"""
         _lib.sim_set_eram(self.h, _ptr(np.ascontiguousarray(values, np.int32)))
 
     def exec_eram(self):
-        """True when the program needs execution-order ERAM addresses (a jump target in an access's window)."""
+        """プログラムが実行の順の ERAM の番地を要するとき True (アクセスの窓の中に跳び先がある)。"""
         return bool(_lib.sim_exec_eram(self.h))
 
     def force_exec_eram(self, on):
-        """Override the execution-order ERAM choice (False: the static addresses, as before 2026-10-03)."""
+        """実行の順の ERAM の選び方を上書きする (False: 2026-10-03 より前と同じく静的な番地)。"""
         _lib.sim_force_exec_eram(self.h, int(bool(on)))
 
     def ring(self):

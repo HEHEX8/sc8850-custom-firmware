@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Formulas behind the insertion EFX parameter -> coefficient tables (program ROM 0x227f9a-0x22f380,
-found in round 13, local/analysis/efx_param_tables.json), checked against the ROM: each row prints
-the largest difference between the table and the formula over the values it covers.
+"""インサーション EFX のパラメーター -> 係数の表 (プログラム ROM 0x227f9a-0x22f380、
+第 13 回に見つけた、local/analysis/efx_param_tables.json) の裏にある式を、ROM と照らして確かめる: 各行は
+その行が覆う値での、表と式のいちばん大きな差を出す。
 
     local/venv/bin/python tools/dsp/sc8850_efx_coef.py [PROGRAM.bin]
 
-v is the parameter value 0-127 as the table is indexed (the panel shows coarser steps for some:
-HF Damp and the shelving gains take every 8th / one value per dB). fs = 32 kHz (the LSP rate).
-Not covered (no closed form found): Phaser Manual 0x22839a (+ byte table 0x22849a; close to a
-first-order all-pass coefficient, A/(f+B)+C off by up to 200), Lo-Fi filters 0x228c9a/d1a/d9a
-(7-bit), Rotary / Humanizer Accel 0x229f02 (1..10, 12, 16, 32, 64, 128, 255), 3D Azimuth 0x22f0cd,
-and the parametric EQ 5-byte records (0x22c7ae.., 0x22dad2..), which are in the LSP's coefficient
-encoding.
+v は表の引き方どおりのパラメーターの値 0-127 (パネルはいくつかを粗い刻みで出す:
+HF Damp と棚のゲインは 8 つおき / 1 dB に 1 つの値を取る)。fs = 32 kHz (LSP の頻度)。
+覆わないもの (閉じた式が見つからない): Phaser Manual 0x22839a (+ バイトの表 0x22849a。1 次の
+オールパスの係数に近く、A/(f+B)+C で最大 200 ずれる)、Lo-Fi のフィルター 0x228c9a/d1a/d9a
+(7 ビット)、Rotary / Humanizer の Accel 0x229f02 (1..10、12、16、32、64、128、255)、3D の Azimuth 0x22f0cd、
+パラメトリック EQ の 5 バイトのレコード (0x22c7ae..、0x22dad2..)。これらは LSP の係数の
+符号化による。
 """
 import math
 import os
@@ -37,20 +37,20 @@ def main():
         t = words(addr, n, signed)
         idx = vals if vals is not None else range(n)
         err = max(abs(t[i] - formula(i)) for i in idx)
-        print(f'{addr:06x}  {name:<44s} max diff {err:8.1f}')
+        print(f'{addr:06x}  {name:<44s} 最大の差 {err:8.1f}')
 
-    def onepole(f):                      # one-pole low-pass whose -3 dB point is exactly f
+    def onepole(f):                      # -3 dB の点がちょうど f の 1 極の低域通過
         c = 2 - math.cos(2 * math.pi * f / FS)
         return c - math.sqrt(c * c - 1)
 
-    def shelf(fc, high, v, which):       # first-order shelf (bilinear): the corner fc stays, the other end moves by the gain
+    def shelf(fc, high, v, which):       # 1 次の棚 (双一次変換): 角の fc は留まり、反対の端がゲインだけ動く
         g = 10 ** (max(-12, min(12, v - 64)) / 20)
         k0 = math.tan(math.pi * fc / FS)
         kz, kp = (k0, k0 / g) if not high else (k0, k0 * g)
         if g < 1:
             kz, kp = (k0 * g, k0) if not high else (k0 / g, k0)
         z, pl = (1 - kz) / (1 + kz), (1 - kp) / (1 + kp)
-        # H(z) = b0 (1 - z z^-1) / (1 - p z^-1), b0 so the far end (DC for high, Nyquist for low) is 0 dB
+        # H(z) = b0 (1 - z z^-1) / (1 - p z^-1)。b0 は遠い端 (高域なら DC、低域ならナイキスト) が 0 dB になるように
         b0 = (1 - pl) / (1 - z) if high else (1 + pl) / (1 + z)
         return {0: b0 * 8192, 1: -b0 * z * 32768, 2: pl * 32768}[which]
 

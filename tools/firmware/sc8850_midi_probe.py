@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Probes which MIDI messages the SC-8850 firmware acts on, on the 88EmuCli emulation
-(tools/firmware/emu_probe.py): every control change, every RPN and NRPN number, drum-key NRPNs, Roland
-model IDs, universal SysEx candidates and the SysEx addresses found in the program ROM but not
-in the manual. Writes the tests that changed the sound, with what changed.
+"""SC-8850 のファームがどの MIDI メッセージに反応するかを、88EmuCli のエミュ (tools/firmware/emu_probe.py) で探る。
+すべてのコントロールチェンジ、すべての RPN と NRPN の番号、ドラムの鍵ごとの NRPN、Roland の
+モデル ID、ユニバーサル SysEx の候補、プログラム ROM にはあるが説明書にない SysEx のアドレスを試す。
+音を変えた試験を、何が変わったかと合わせて書き出す。
 
     local/venv/bin/python tools/firmware/sc8850_midi_probe.py -o local/definitions/probe_results.json [--only cc,nrpn]
 """
@@ -54,7 +54,7 @@ def param_tests(kind, msb_range, lsb_range, value, base, key=None):
 
 
 def model_tests():
-    # master volume to a low value through each model ID (address 40 00 04, GS layout)
+    # モデル ID ごとに、マスターボリュームを低い値にする (アドレス 40 00 04、GS の配置)
     t = []
     for m in range(0x00, 0x80):
         t.append(({'kind': 'model', 'model': m}, MEL | {'setup': setup(0), 'pre': [P.roland(m, [0x40, 0, 4], [0x20])]}))

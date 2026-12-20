@@ -1,51 +1,50 @@
 #!/usr/bin/env python3
-"""Fix the insertion EFX's input DC blockers at the source (bug candidate #14, LSP side).
+"""挿入 EFX の入力の DC ブロッカー (DC blocker) を元から直す (バグ候補 #14、LSP 側)。
 
-Almost every SC-8850 EFX program (65 programs, ~110 places) has the same leaky DC blocker:
+SC-8850 の EFX のプログラムのほとんど (65 本、約 110 か所) に、同じ漏れのある DC ブロッカーがある:
 
-    k-5  A = R[s]                      state s
-    k-4  R75 <- x;  A += R75 * 0.9922  y = s + 0.998 x (with the fine term at k-3)
-    k-3  A += (R75 * u) >> 15          (imm50 fine tune)
-    k-2  -                             (free word)
+    k-5  A = R[s]                      状態 s
+    k-4  R75 <- x;  A += R75 * 0.9922  y = s + 0.998 x (k-3 の細かい項と合わせて)
+    k-3  A += (R75 * u) >> 15          (imm50 の微調整)
+    k-2  -                             (空きの語)
     k-1  A = R[s]
     k    R[t] <- y;  A += R[t] * -1/128   floor(-y/128)
     k+1  A += (R[t] * 0x80) >> 15        floor(y/256)      -> s + L(y), L = floor(-y/128) + floor(y/256)
-    k+4  R[s-1] <- A                   the new state (read 3 instructions back, i.e. after k+1)
+    k+4  R[s-1] <- A                   新しい状態 (3 命令前を読む、つまり k+1 の後の値)
 
-The LSP shifts toward minus infinity: for y > 0, L <= -1 and s returns to 0; for y in -256..-129, the two
-terms cancel and s stops, for -128..-1, L = -1 drifts s down into that band. So the blocker's output
-y keeps a small negative DC with no input, which the effect's later stages (a compressor at full gain at
-silence, distortion) can amplify to -42 dBFS.
+LSP の右シフトは負の無限大の向きに丸める: y > 0 なら L <= -1 で s は 0 に戻る。y が -256..-129 なら 2 つの
+項が打ち消し合って s が止まり、-128..-1 なら L = -1 で s がその帯へ下がっていく。なので、入力がなくても
+ブロッカーの出力 y に小さな負の DC が残り、エフェクトの後段 (無音で利得が最大のコンプレッサー、
+ディストーション) がそれを -42 dBFS まで持ち上げることがある。
 
-The fix makes the negative side the mirror of the positive one: L + 2 when y < 0 (= -L(-y) except at
-exact multiples of 128, where it is one LSP unit more). The extra instructions go to a block in the
-program's free tail, reached by a jump from the free word k-2 (k-1 runs in the jump's delay slot, so
-every instruction sees the same accumulator history as before):
+直しは負の側を正の側の鏡写しにする: y < 0 のとき L + 2 (= -L(-y)。ただし 128 のちょうど倍数では
+LSP の 1 単位だけ多い)。足す命令は、プログラムの空いた尾のブロックに置き、空きの語 k-2 からの跳びで入る
+(k-1 は跳びの遅延スロット / delay slot で走るので、どの命令も前と同じアキュムレーターの履歴を見る):
 
     X0  orig k              X1  orig k+1             X2  A = R[t] * 1.0        X3  -
     X4  R[s-1] <- A (s+L)   X5  jmp.nonneg A (y) -> X8                         X6  A = R[s-1] * 1.0
-    X7  A += 2              X8  jmp -> k+2            X9  - (delay slot)
+    X7  A += 2              X8  jmp -> k+2            X9  - (遅延スロット)
 
-The original store at k+4 then reads the corrected value (three instructions back is X9). The free tail
-starts with a jump to the framework at 0x170, so the blocks run only when called.
+元の k+4 の格納は、直した値を読む (3 命令前は X9)。空いた尾は、0x170 の枠組み (framework) への跳びで
+始まるので、ブロックは呼ばれたときだけ走る。
 
-    local/venv/bin/python tools/custom/lsp_blockfix.py check        # every program: sites, idle and noise tests (lsp_sim)
+    local/venv/bin/python tools/custom/lsp_blockfix.py check        # 全プログラム: 直す所、無入力と雑音の試験 (lsp_sim)
 
-2026-10-04 (Builds 0017+): patch3() replaces patch(). What was learned from Builds 0005 / 0016 on the hardware:
-  - the LSP has TWO delay slots after a jump word (confirmed: the Build 0005 render of demo 01 under that model matches
-    the hardware capture, 57 Hz line at -34.7 dB in both). The k-2 entry above ran k as a delay slot and again in the
-    block (floor(-y/128) twice);
-  - every ERAM address is built from bits 16-18 of the 13 instructions actually executed before the transfer, so an
-    inserted block shifts them. fit_windows() gives the block's own words the bits of the stock words they displace;
-  - only encodings the stock programs use: jmp = 0xc86f.. / 0xc86e.., "A = 2" = 0x200102, "A += R[x] * 1.0" = 0x00xx20.
-block3: entered from a free word after the state store (or re-doing the store), reads y (or a positive copy) and the
-state cell, adds 2 when y < 0; the same under one or two delay slots. With a scratch ring cell it saves / restores A.
-block4: entered from k-2 (two delay slots), for template-A blockers block3 cannot reach.
-2026-10-08 (round 85, hardware LSP readback): a stock conditional jump has ONE delay slot, and the jump word itself writes A
-(A = src * its destination byte, replace). The blocks here were made under the two-slot, A-unchanged model; the ones kept
-(LSP_KEEP) are confirmed on the hardware and give the same result under the new emulator rules. New corrections: never let
-a store read A from before a jump (hand60 recomputes A after it). inplace3: the correction in
-free words of the program, for programs whose tail is full.
+2026-10-04 (Build 0017 以降): patch3() が patch() に代わる。Build 0005 / 0016 を実機で試して分かったこと:
+  - LSP は跳びの語の後に遅延スロットが 2 つある (確かめ: その模型で鳴らした Build 0005 のデモ 01 が実機の録音と
+    一致する。どちらも 57 Hz の線が -34.7 dB)。上の k-2 からの入口は、k を遅延スロットで走らせ、ブロックの中でも
+    もう一度走らせていた (floor(-y/128) が 2 回);
+  - ERAM の番地はどれも、転送の前に実際に走った 13 命令のビット 16〜18 から作られるので、ブロックを差し込むと
+    ずれる。fit_windows() は、ブロック自身の語に、それが押しのけた純正の語のビットを与える;
+  - 純正のプログラムが使う符号化だけを使う: jmp = 0xc86f.. / 0xc86e..、"A = 2" = 0x200102、"A += R[x] * 1.0" = 0x00xx20。
+block3: 状態の格納の後の空きの語から入り (または格納をやり直し)、y (または正の写し) と状態のセルを読み、
+y < 0 なら 2 を足す。遅延スロットが 1 つでも 2 つでも同じ。作業用のリングのセルがあれば A を退避 / 復帰する。
+block4: k-2 から入る (遅延スロット 2 つ)。block3 が届かない型 A のブロッカー用。
+2026-10-08 (第 85 回、実機の LSP の読み戻し): 純正の条件つきの跳びは遅延スロットが 1 つで、跳びの語そのものが A を書く
+(A = src * 跳び先のバイト、置き換え)。ここのブロックは遅延スロット 2 つ・A は変わらない、という模型で作った。残したもの
+(LSP_KEEP) は実機で確かめてあり、新しいエミュの決まりでも同じ結果になる。新しい直しの決まり: 格納が跳びより前の A を
+読まないようにする (hand60 は跳びの後で A を計算し直す)。inplace3: 尾が満杯のプログラムのために、プログラムの
+空きの語に直しを置く。
 """
 import json
 import os
@@ -58,13 +57,13 @@ from lsp_sim import Lsp, decode, S_RD0, S_WLATCH  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LSPDIR = os.path.join(ROOT, 'local', 'rom', 'unpacked', 'lsp')
-BASE, LAST = 0x0a, 0x16f           # program words load at slot 0x0a ..; the framework starts at 0x170
+BASE, LAST = 0x0a, 0x16f           # プログラムの語はスロット 0x0a から読み込まれる。枠組みは 0x170 から
 FRAMEWORK = 0x170
 
 
 def protected(n):
-    """Program slots the firmware rewrites with parameter values (local/analysis/lsp_params.json, by the EFX
-    types that use program n): never used for jumps or corrections, even when the ROM word is zero."""
+    """ファームがパラメーターの値で書き換えるプログラムのスロット (local/analysis/lsp_params.json、プログラム n を使う
+    EFX の種類から): ROM の語が 0 でも、跳びにも直しにも使わない。"""
     idx = json.load(open(os.path.join(LSPDIR, 'index.json')))['programs']
     types = [u['type'] for p in idx if p['program'] == n for u in p['usedBy']]
     P = json.load(open(os.path.join(ROOT, 'local', 'analysis', 'lsp_params.json')))
@@ -77,10 +76,10 @@ def protected(n):
 
 
 def eram_windows(words):
-    """Program slots inside an ERAM transfer's control window (the 12 instructions up to a read, 8 up to a write).
-    The LSP builds the ERAM address from the control bits of the instructions it actually executes, so a jump or a
-    changed word in a window corrupts the address on the hardware (Build 0005: Lo-Fi 1 latched into a saturated
-    2823 Hz tone). lsp_sim / the emulator take the window statically from the slots and did not show it."""
+    """ERAM の転送の制御の窓 (読みまでの 12 命令、書きまでの 8 命令) の中にあるプログラムのスロット。
+    LSP は ERAM の番地を実際に走った命令の制御ビットから作るので、窓の中の跳びや変えた語は、実機で番地を
+    壊す (Build 0005: Lo-Fi 1 が飽和した 2823 Hz の音に張り付いた)。lsp_sim とエミュは窓をスロットから静的に取るので、
+    これが見えなかった。"""
     img = [0] * BASE + list(words)
     L = Lsp(img)
     out = set()
@@ -101,7 +100,7 @@ def programs():
 
 
 def framework():
-    """Slots 0-9 and 0x170-0x17a as the firmware writes them (from a live dump: identical for every type)."""
+    """ファームが書くとおりのスロット 0〜9 と 0x170〜0x17a (動いている機械の吸い出しから: どの種類でも同じ)。"""
     w = Lsp.read_dumplsp(os.path.join(ROOT, 'local', 'builds', 'lsp_framework.dump'))
     return w[:BASE], w[FRAMEWORK:]
 
@@ -115,7 +114,7 @@ def is_imm50(w):
 
 
 def find_sites(words, protect=frozenset()):
-    """Template-A blockers in a program image (slot-indexed list). Returns (k, s, t, reason or None)."""
+    """プログラムの像 (スロットを添え字にした並び) の中の型 A のブロッカー。(k, s, t, 理由 または None) を返す。"""
     sites = []
     for k in range(6, len(words) - 5):
         a, b = words[k], words[k + 1]
@@ -126,32 +125,32 @@ def find_sites(words, protect=frozenset()):
         s = (ld >> 8) & 0x7f
         why = None
         if words[k - 2] != 0 or k - 2 in protect:
-            why = 'k-2 not free'
+            why = 'k-2 が空いていない'
         elif not (is_mac(ld) and (ld >> 16) & 0x20 and (ld >> 16) & 0x18 == 0 and ld & 0xff == 0x20 and ld & 0x8000):
-            why = 'k-1 is not A = R[s] * 1.0'
+            why = 'k-1 が A = R[s] * 1.0 でない'
         elif (a >> 16) & 0x18 != 0x08 or (a >> 16) & 0x40:
-            why = 'k does not store A'
+            why = 'k が A を格納しない'
         elif (a >> 16) & 7 or (b >> 16) & 7:
-            why = 'ERAM address bits on a moved word'
+            why = '動かす語に ERAM の番地のビットがある'
         else:
             st = words[k + 4]
             if not (is_mac(st) and (st >> 16) & 0x18 == 0x08 and (st >> 8) & 0x7f == (s - 1) & 0x7f and st & 0xff == 0):
-                why = 'no state store at k+4'
+                why = 'k+4 に状態の格納がない'
             elif (k + 2) % 2 and not movable_delay(words[k + 2]):
-                why = 'return address k+2 odd and k+2 cannot run in the delay slot'
+                why = '戻り先 k+2 が奇数で、k+2 を遅延スロットで走らせられない'
             else:
                 for j in (k + 2, k + 3):
                     if words[j] and (words[j] >> 16) & 0x08 and (words[j] >> 16) & 0xe0 not in (0x80,) and (words[j] >> 16) & 0x18 in (0x08, 0x18):
                         if not ((words[j] >> 16) & 0xe0 in (0xc0, 0xe0) and 0x1a <= (words[j] >> 8) & 0x1f <= 0x1d):
-                            why = 'k+2/k+3 read A history'
+                            why = 'k+2/k+3 が A の履歴を読む'
         sites.append((k, s, t, why))
     return sites
 
 
 def movable_delay(w):
-    """Can this word run in the return jump's delay slot (one step later relative to the A history, after a
-    jump special in program order)? Not if it reads the A history, uses the previous word's memOffs
-    (imm50), carries ERAM address bits or is an ERAM access / jump."""
+    """この語を戻りの跳びの遅延スロットで走らせられるか (A の履歴に対して 1 歩遅れる。プログラムの順で
+    跳びの特殊命令の後)? A の履歴を読む語、前の語の memOffs を使う語 (imm50)、ERAM の番地のビットを持つ語、
+    ERAM の読み書き / 跳びの語は不可。"""
     if w == 0:
         return True
     ii, slot = (w >> 16) & 0xff, (w >> 8) & 0x1f
@@ -164,7 +163,7 @@ def movable_delay(w):
 
 
 def acc_of(w):
-    """Accumulator an op writes: 'A' / 'B' / None."""
+    """命令が書くアキュムレーター: 'A' / 'B' / None。"""
     if not w:
         return None
     ii = (w >> 16) & 0xff
@@ -180,7 +179,7 @@ def src_of(w):
 
 
 def ring_writes(w):
-    """memOffs this word writes to the ring (store with a source, or the specials that write cells)."""
+    """この語がリングに書く memOffs (src つきの格納、またはセルを書く特殊命令)。"""
     if not w:
         return set()
     ii, rr = (w >> 16) & 0xff, (w >> 8) & 0xff
@@ -197,7 +196,7 @@ def ring_writes(w):
 
 
 def replaces(w, x):
-    """Does this word replace accumulator x without reading it?"""
+    """この語は、アキュムレーター x を読まずに置き換えるか?"""
     if not w or acc_of(w) != x:
         return False
     ii, rr, cc = (w >> 16) & 0xff, (w >> 8) & 0xff, w & 0xff
@@ -211,7 +210,7 @@ def replaces(w, x):
 
 
 def reads(w, x):
-    """Does this word read accumulator x as the running value (accumulate) or its history (source)?"""
+    """この語は、アキュムレーター x を途中の値 (足し込み) として、またはその履歴 (src) として読むか?"""
     if not w:
         return False
     if src_of(w) == x:
@@ -223,22 +222,22 @@ def reads(w, x):
             if not (slot in (0x18, 0x1e) or 0x1a <= slot <= 0x1d or (src_of(w) is None and slot == 0x10)):
                 return False
         elif ii & 0xe0 != 0x80 and cc == 0:
-            return False                      # zero-coefficient accumulate: no write, no read
+            return False                      # 係数 0 の足し込み: 書きも読みもしない
         return True
     return False
 
 
 def dead_after(img, start, x):
-    """Is accumulator x dead from slot 'start' on (sequential code)? The history reads (stores and jumps with
-    source x) at start .. start+2 see the three instructions before them, i.e. the block's last words instead of
-    the original ones, so none may be there -- even after a replace at 'start' (2026-10-04: Lo-Fi's R117 <- A right
-    after the return, which a replace at the return had hidden)."""
+    """アキュムレーター x は、スロット 'start' から先で死んでいるか (順に走るコード)? 履歴の読み (src が x の
+    格納と跳び) は、start .. start+2 では、その前の 3 命令、つまり元の語ではなくブロックの最後の語を見るので、
+    そこには 1 つもあってはならない -- 'start' で置き換えがあっても (2026-10-04: 戻りの直後の Lo-Fi の R117 <- A を、
+    戻りでの置き換えが隠していた)。"""
     if any(src_of(img[pc]) == x for pc in range(start, min(start + 3, len(img)))):
         return False
     for pc in range(start, min(FRAMEWORK, len(img))):
         w = img[pc]
         if (w >> 16) & 0xe0 in (0xc0, 0xe0) and (w >> 8) & 0x1f in (0x0d, 0x0e, 0x0f) and pc != start:
-            return False                      # a jump: stop analysing, be conservative
+            return False                      # 跳び: 調べるのをやめ、安全側に倒す
         if reads(w, x):
             return False
         if replaces(w, x):
@@ -247,13 +246,13 @@ def dead_after(img, start, x):
 
 
 def state_sites(img, skip=()):
-    """Every blocker with its y cell, state cell and state store: (k, t, cell, q)."""
+    """どのブロッカーも、y のセル、状態のセル、状態の格納と組にする: (k, t, cell, q)。"""
     out = []
     for k in range(6, FRAMEWORK - 6):
         a, b = img[k], img[k + 1]
         if k in skip or not (is_mac(a) and a & 0xff == 0xff and is_imm50(b) and b & 0xff == 0x80):
             continue
-        x = acc_of(a)                       # the leak's accumulator (y itself may come from the other one)
+        x = acc_of(a)                       # 漏れのアキュムレーター (y そのものはもう一方から来ることもある)
         if src_of(a) is None:
             continue
         t = (a >> 8) & 0x7f
@@ -279,7 +278,7 @@ def state_sites(img, skip=()):
 
 
 def find_post_sites(img, skip=(), protect=frozenset()):
-    """Blockers fixed after their state store: (k, t, state cell, acc, J) or (k, reason)."""
+    """状態の格納の後で直すブロッカー: (k, t, 状態のセル, acc, J) または (k, 理由)。"""
     out = []
     for k in range(6, FRAMEWORK - 6):
         a, b = img[k], img[k + 1]
@@ -287,21 +286,21 @@ def find_post_sites(img, skip=(), protect=frozenset()):
             continue
         x = acc_of(a)
         if src_of(a) is None:
-            out.append((k, 'y not stored'))
+            out.append((k, 'y を格納していない'))
             continue
         t = (a >> 8) & 0x7f
         s = None
-        for j in range(k + 2, k + 5):                       # template B: X += R[s] * 1.0
+        for j in range(k + 2, k + 5):                       # 型 B: X += R[s] * 1.0
             w = img[j]
             if is_mac(w) and acc_of(w) == x and not replaces(w, x) and w & 0xff == 0x20 and (w >> 8) & 0x80 and src_of(w) is None:
                 s = (w >> 8) & 0x7f
                 break
-        if s is None:                                       # template A: X = R[s] * 1.0 just before
+        if s is None:                                       # 型 A: 直前に X = R[s] * 1.0
             w = img[k - 1]
             if is_mac(w) and acc_of(w) == x and replaces(w, x) and w & 0xff == 0x20 and (w >> 8) & 0x80:
                 s = (w >> 8) & 0x7f
         if s is None:
-            out.append((k, 'no state read found'))
+            out.append((k, '状態の読みが見つからない'))
             continue
         cell = (s - 1) & 0x7f
         q = None
@@ -311,14 +310,14 @@ def find_post_sites(img, skip=(), protect=frozenset()):
                 q = j
                 break
         if q is None:
-            out.append((k, 'no state store found'))
+            out.append((k, '状態の格納が見つからない'))
             continue
         J = None
         for j in range(q - 1, min(q + 24, FRAMEWORK - 3)):
-            # j = q - 1: the store itself runs in the jump's delay slot, before the block
+            # j = q - 1: 格納そのものが跳びの遅延スロットで、ブロックの前に走る
             if j == q:
                 continue
-            # a free word to jump from; the return is j + 2 (even), or j + 3 when j + 2 is a free word too
+            # 跳び元にする空きの語。戻り先は j + 2 (偶数)、j + 2 も空きの語なら j + 3
             if img[j] == 0 and j not in protect and (j % 2 == 0 or img[j + 2] == 0):
                 if any(t in ring_writes(img[i]) for i in range(k + 1, j + 2)) or \
                         any(cell in ring_writes(img[i]) for i in range(q + 1, j + 2)) or \
@@ -327,11 +326,11 @@ def find_post_sites(img, skip=(), protect=frozenset()):
                 J = j
                 break
         if J is None:
-            out.append((k, 'no free even word after the store'))
+            out.append((k, '格納の後に偶数の空きの語がない'))
             continue
         ret = J + 2 if J % 2 == 0 else J + 3
-        # the block runs between the delay slot J + 1 and the return: the other accumulator's history read
-        # right after the return must not have changed in the delay slot
+        # ブロックは遅延スロット J + 1 と戻りの間に走る: 戻りの直後に読むもう一方のアキュムレーターの履歴が、
+        # 遅延スロットで変わっていてはならない
         def other_ok(y):
             other = 'B' if y == 'A' else 'A'
             if acc_of(img[J + 1]) == other and writes_acc(img[J + 1]):
@@ -339,15 +338,15 @@ def find_post_sites(img, skip=(), protect=frozenset()):
             return True
         acc = next((y for y in ('A', 'B') if dead_after(img, ret, y) and other_ok(y)), None)
         if acc is None:
-            out.append((k, 'no dead accumulator at the return'))
+            out.append((k, '戻りで死んでいるアキュムレーターがない'))
             continue
         out.append((k, t, cell, acc, J))
     return out
 
 
 def touches(w, x):
-    """Does an original word use accumulator x at all (writes it, reads it, or reads its history)? A
-    zero-coefficient accumulate counts too: the firmware may write a parameter into its coefficient."""
+    """元の語はアキュムレーター x を少しでも使うか (書く、読む、その履歴を読む)? 係数 0 の
+    足し込みも数える: ファームがその係数にパラメーターを書くことがある。"""
     if not w:
         return False
     if src_of(w) == x:
@@ -378,7 +377,7 @@ def is_jumpish(w):
 
 
 def jumps(img):
-    """(jump special slot, destination) of every jump in a program image."""
+    """プログラムの像の中の、すべての跳びの (跳びの特殊命令のスロット, 跳び先)。"""
     out = []
     for pc in range(1, FRAMEWORK):
         w = img[pc]
@@ -388,8 +387,8 @@ def jumps(img):
 
 
 def y_copies(img, k, t):
-    """Cells holding y's sign later in the sample: t itself, and copies made as Z = R[t] * c (c > 0, MAC
-    replace) and stored from Z's history. With the floor shift, c * y keeps y's sign (negative stays <= -1)."""
+    """そのサンプルの後のほうで y の符号を持つセル: t そのものと、Z = R[t] * c (c > 0、MAC の置き換え) で作り
+    Z の履歴から格納した写し。floor のシフトでも c * y は y の符号を保つ (負は <= -1 のまま)。"""
     out = [t]
     for j in range(k + 1, min(k + 24, FRAMEWORK)):
         w = img[j]
@@ -400,7 +399,7 @@ def y_copies(img, k, t):
             for i in range(j + 3, min(j + 8, FRAMEWORK)):
                 v = img[i]
                 if src_of(v) == z and is_mac(v) and v & 0xff == 0 or (src_of(v) == z and is_mac(v)):
-                    # z unchanged between j and i - 3, so the store reads Z = c * y
+                    # j と i - 3 の間で z は変わらないので、格納は Z = c * y を読む
                     if all(not (acc_of(img[m]) == z and writes_acc(img[m])) for m in range(j + 1, i - 2)):
                         out.append((v >> 8) & 0x7f)
                     break
@@ -416,12 +415,12 @@ def inplace(img, k, t, cell, q0, taken, why=None, protect=frozenset()):
 
 
 def inplace1(img, k, t, cell, q0, taken, protect=frozenset()):
-    """Place the correction (if y = R[t] < 0: R[cell] += 2) in free words after the state store q0, among
-    original words that leave the accumulator alone. Returns [(slot, word)] or None."""
+    """直し (y = R[t] < 0 なら R[cell] += 2) を、状態の格納 q0 の後の空きの語の、アキュムレーターに触れない
+    元の語の間に置く。[(スロット, 語)] または None を返す。"""
     for x in ('B', 'A'):
         ab = 0x40 if x == 'B' else 0
         srcb = 0x10 if x == 'B' else 0x08
-        limit = FRAMEWORK - 1                 # anywhere after the store, as long as y and the state survive
+        limit = FRAMEWORK - 1                 # y と状態が残っている限り、格納の後のどこでもよい
         free = [pc for pc in range(q0 + 1, limit) if img[pc] == 0 and pc not in taken and pc not in protect
                 and not is_imm50(img[pc + 1])]
         for p0 in free:
@@ -442,8 +441,8 @@ def inplace1(img, k, t, cell, q0, taken, protect=frozenset()):
                     continue
                 if any(p0 - 2 <= j <= q or p0 < d <= q + 1 for j, d in jumps(img) if j not in (p1,)):
                     continue
-                # a taken skip removes one pipeline step: the three original words after it must not read
-                # an accumulator history (it would be one instruction off)
+                # 跳ばれる skip はパイプラインの 1 段を取り除く: その後の元の 3 語は、アキュムレーターの履歴を
+                # 読んではならない (1 命令ずれる)
                 if any(src_of(img[i]) for i in range(p1 + 3, p1 + 6) if i not in (q,)):
                     continue
                 if any(t in ring_writes(img[i]) for i in range(k + 1, p0 + 1)):
@@ -463,7 +462,7 @@ def inplace1(img, k, t, cell, q0, taken, protect=frozenset()):
 
 
 def post_block(items, at, ret):
-    """items: [(t, cell)] corrected with accumulator x; returns the words (at even)."""
+    """items: アキュムレーター x で直す [(t, cell)]。語を返す (at は偶数)。"""
     t0, c0, x = items[0][0], items[0][1], items[0][2]
     ab = 0x40 if x == 'B' else 0
     srcb = 0x10 if x == 'B' else 0x08
@@ -472,7 +471,7 @@ def post_block(items, at, ret):
         b = 6 * i
         out[b] = ((0x20 | ab) << 16) | ((0x80 | t) << 8) | 0x20            # X = R[t] * 1.0  (y)
         out[b + 3] = ((0xc0 | srcb) << 16) | (0x0e << 8) | ((at + b + 6 + 0x80) // 2)   # jmp.nonneg X(y)
-        out[b + 4] = ((0x20 | ab) << 16) | ((0x80 | cell) << 8) | 0x20     # X = R[cell] * 1.0 (delay)
+        out[b + 4] = ((0x20 | ab) << 16) | ((0x80 | cell) << 8) | 0x20     # X = R[cell] * 1.0 (遅延スロット)
         out[b + 5] = (ab << 16) | (0x01 << 8) | 2                           # X += 2
         out[b + 8] = ((srcb | ab) << 16) | (cell << 8)                      # R[cell] <- X
     out += [jmp('always', ret), 0]
@@ -498,7 +497,7 @@ def block(words, k, s, t, at):
 
 
 def nudge(c, at, step=1):
-    """Ten words at even slot 'at': R[c] += step if R[c] < 0 (see tools/custom/lsp_tailfix.py)."""
+    """偶数のスロット 'at' に置く 10 語: R[c] < 0 なら R[c] += step (tools/custom/lsp_tailfix.py を参照)。"""
     return [(0x20 << 16) | ((0x80 | c) << 8) | 0x20, 0, 0,
             jmp('nonneg', at + 6, src_a=True), 0,
             (0x00 << 16) | (0x01 << 8) | step, 0, 0,
@@ -506,8 +505,8 @@ def nudge(c, at, step=1):
 
 
 def nudge_run(cells, at):
-    """R[c] += 1 if R[c] < 0 for each cell, six words a cell: the next cell's load may come before the
-    previous cell's store, which reads the accumulator three instructions back. 'at' even."""
+    """セルごとに R[c] < 0 なら R[c] += 1、1 セル 6 語: 次のセルの読み込みが、前のセルの格納 (3 命令前の
+    アキュムレーターを読む) より前に来てもよいように。'at' は偶数。"""
     out = [0] * (6 * len(cells) + 4)
     for i, c in enumerate(cells):
         b = 6 * i
@@ -519,9 +518,9 @@ def nudge_run(cells, at):
 
 
 def patch(words, nudges=(), post=True, inline=True, tail=True, protect=frozenset()):
-    """words: the program as the ROM holds it (loaded at slot 0x0a). nudges: state cells (memOffs) to nudge
-    toward zero at the end of the program. post: fix the blockers the inline block cannot take after their
-    state store. Returns (new words, sites fixed, all sites); new words is None when it does not fit."""
+    """words: ROM にあるとおりのプログラム (スロット 0x0a に読み込まれる)。nudges: プログラムの終わりで 0 の向きに
+    少し動かす状態のセル (memOffs)。post: 行内のブロックが取れないブロッカーを、状態の格納の後で直す。
+    (新しい語, 直した所, すべての所) を返す。収まらないとき新しい語は None。"""
     img = [0] * BASE + list(words) + [0] * (LAST + 1 - BASE - len(words))
     sites = find_sites(img, protect)
     used = [x for x in sites if x[3] is None] if inline else []
@@ -529,7 +528,7 @@ def patch(words, nudges=(), post=True, inline=True, tail=True, protect=frozenset
     if post:
         done = {k for k, _, _, _ in used}
         posts = [p for p in find_post_sites(img, skip=done, protect=protect) if len(p) == 5]
-    # in place first (no tail needed); the remaining posts use tail blocks
+    # まずその場で直す (尾は要らない)。残りの post は尾のブロックを使う
     inpl, taken = [], set()
     if post:
         for p in find_post_sites(img, skip={k for k, _, _, _ in used}):
@@ -541,7 +540,7 @@ def patch(words, nudges=(), post=True, inline=True, tail=True, protect=frozenset
                 inpl.append((k, t, pl))
                 taken |= {sl for sl, _ in pl}
                 taken |= {sl + 1 for sl, _ in pl}
-                for sl, word in pl:              # the next placement must see these words (spans may not overlap)
+                for sl, word in pl:              # 次の配置はこの語を見なければならない (範囲が重なってはならない)
                     img[sl] = word
         done_in = {k for k, _, _ in inpl}
         posts = [p for p in posts if p[0] not in done_in] if tail else []
@@ -551,7 +550,7 @@ def patch(words, nudges=(), post=True, inline=True, tail=True, protect=frozenset
     groups = {}
     for k, t, cell, acc, J in posts:
         groups.setdefault((J, acc), []).append((t, cell, acc))
-    at = max([BASE + len(words)] + [sl + 1 for _, _, pl in inpl for sl, _ in pl])   # after in-place words in the tail
+    at = max([BASE + len(words)] + [sl + 1 for _, _, pl in inpl for sl, _ in pl])   # 尾の中で、その場の直しの語の後
     at += at % 2
     nlen = (6 * len(nudges) + 4) if nudges else 0
     blen = sum(6 * len(v) + 6 for v in groups.values())
@@ -560,7 +559,7 @@ def patch(words, nudges=(), post=True, inline=True, tail=True, protect=frozenset
         if inline:
             return patch(words, nudges, post, inline=False, protect=protect)
         if tail:
-            return patch(words, (), post, inline=False, tail=False, protect=protect)   # in-place fixes only
+            return patch(words, (), post, inline=False, tail=False, protect=protect)   # その場の直しだけ
         return None, used, sites
     if nudges:
         img[at:at + nlen] = nudge_run(nudges, at)
@@ -600,7 +599,7 @@ def check_one(item):
     if not allk:
         return None
     if new is None:
-        return f'{n:2d} {name:14s} no room ({len(w)} words)', False
+        return f'{n:2d} {name:14s} 場所がない ({len(w)} 語)', False
     r = np.random.RandomState(1)
     noise = (r.randn(16000) * 600000).astype(np.int32)
     a, b = Fast(full(w, fw)), Fast(full(new, fw))
@@ -610,7 +609,7 @@ def check_one(item):
     ia = a.run(64000)[0][-1]
     ib = b.run(64000)[0][-1]
     ok = 0 <= ib < 256
-    return (f'{n:2d} {name:14s} fixed {len(used)}/{len(allk)}  noise: max diff {da / 256:.2f} XP LSB  idle out {ia} -> {ib} {"ok" if ok else "NOT ZERO"}'), ok
+    return (f'{n:2d} {name:14s} 直した {len(used)}/{len(allk)}  雑音: 最大の差 {da / 256:.2f} XP LSB  無入力の出力 {ia} -> {ib} {"ok" if ok else "NOT ZERO"}'), ok
 
 
 def check():
@@ -619,29 +618,29 @@ def check():
         res = [r for r in ex.map(check_one, programs()) if r]
     for line, _ in res:
         print(line, flush=True)
-    print(f'{sum(ok for _, ok in res)} of {len(res)} programs idle at zero after the patch')
+    print(f'{len(res)} 本のうち、直した後に無入力で 0 になるプログラム {sum(ok for _, ok in res)} 本')
 
 
 if __name__ == '__main__':
     check()
 
-# --- blocks that behave the same whether a taken jump runs one or two instructions after it ------------------------
-# The stock programs never depend on the difference: the word right after a jump is 0 or wanted either way, and the
-# word after that is overwritten at the destination. Build 0005 / 0016's blocks did depend on it (the "+2" sat two
-# words after the conditional jump, so it always ran; a block's first word sat two words after the tail's jump to the
-# framework, so it ran every sample), and the Overdrive types rang on the hardware (-21 dB) while the emulator, which
-# runs one delay slot, showed nothing. Rules here: the second word after every jump is 0; the entry jump sits in the
-# free word k+2 AFTER the blocker, so k, k+1 run in place; the block stores the state (same value either way), then
-# corrects it after the store.
+# --- 跳ばれた跳びの後に 1 命令走っても 2 命令走っても同じに振る舞うブロック ------------------------
+# 純正のプログラムはこの違いに頼らない: 跳びの直後の語は 0 か、どちらでも欲しい語で、その次の
+# 語は跳び先で上書きされる。Build 0005 / 0016 のブロックはこれに頼っていた (「+2」が条件つきの跳びの 2 語後に
+# あったのでいつも走り、ブロックの最初の語が尾から枠組みへの跳びの 2 語後にあったので
+# 毎サンプル走った)。Overdrive の種類は実機で鳴った (-21 dB) が、遅延スロットを 1 つで走らせるエミュでは
+# 何も出なかった。ここの決まり: どの跳びも 2 語後は 0。入口の跳びはブロッカーの「後」の空きの語 k+2 に置くので、
+# k と k+1 はその場で走る。ブロックは状態を格納し (どちらでも同じ値)、格納の後で
+# それを直す。
 #   X0  R[s-1] <- A (s+L)      X1  A = R[t] * 1.0 (y)     X2  0            X3  0
 #   X4  jmp.nonneg A -> X8     X5  A = R[s-1] * 1.0       X6  0            X7  A += 2
-#   X8  0                      X9  0                      X10 R[s-1] <- A  X11 jmp -> k+5 (or k+5's word, jmp -> k+6)
-#   X12 0                      X13 0                      (X14 0  X15 0 for the odd case)
+#   X8  0                      X9  0                      X10 R[s-1] <- A  X11 jmp -> k+5 (または k+5 の語、jmp -> k+6)
+#   X12 0                      X13 0                      (奇数の場合は X14 0  X15 0)
 
 def find_sites2(words, protect=frozenset()):
-    """Template-A blockers usable with the post-store block: (k, s, t, j, reason or None), j = the free word that
-    takes the entry jump (k+2 .. k+13; the word two after it must be 0 or the state store k+4, so that a second delay
-    slot runs nothing new)."""
+    """格納の後のブロックで使える型 A のブロッカー: (k, s, t, j, 理由 または None)。j は入口の跳びを置く
+    空きの語 (k+2 .. k+13。その 2 語後は 0 か状態の格納 k+4 でなければならない。2 つ目の遅延スロットで
+    新しいことが走らないように)。"""
     sites = []
     for k in range(6, len(words) - 18):
         a, b = words[k], words[k + 1]
@@ -654,51 +653,51 @@ def find_sites2(words, protect=frozenset()):
         why, j = None, None
         st = words[k + 4]
         if not (is_mac(ld) and (ld >> 16) & 0x20 and (ld >> 16) & 0x18 == 0 and ld & 0xff == 0x20 and ld & 0x8000):
-            why = 'k-1 is not A = R[s] * 1.0'
+            why = 'k-1 が A = R[s] * 1.0 でない'
         elif (a >> 16) & 0x18 != 0x08 or (a >> 16) & 0x40:
-            why = 'k does not store A'
+            why = 'k が A を格納しない'
         elif not (is_mac(st) and (st >> 16) & 0x18 == 0x08 and (st >> 8) & 0x7f == cell and st & 0xff == 0):
-            why = 'no state store at k+4'
+            why = 'k+4 に状態の格納がない'
         else:
             reasons = []
             for jj in range(k + 2, k + 14):
-                r = jj + 3 + ((jj + 3) % 2)              # return target (even); for odd jj+3 its word is copied
-                if words[jj] != 0 or (words[jj + 2] != 0 and jj + 2 != k + 4):   # k+4 (the state store) may run as a second delay slot: same value
-                    reasons.append(f'{jj - k}:not free'); continue
+                r = jj + 3 + ((jj + 3) % 2)              # 戻り先 (偶数)。jj+3 が奇数ならその語を写す
+                if words[jj] != 0 or (words[jj + 2] != 0 and jj + 2 != k + 4):   # k+4 (状態の格納) は 2 つ目の遅延スロットで走ってもよい: 同じ値
+                    reasons.append(f'{jj - k}:空いていない'); continue
                 if any(x in protect for x in range(jj, r + 1)):
-                    reasons.append(f'{jj - k}:protected'); continue
+                    reasons.append(f'{jj - k}:守る語'); continue
                 if any(is_jumpish(words[x]) for x in range(jj + 1, r + 1)):
-                    reasons.append(f'{jj - k}:jump'); continue
+                    reasons.append(f'{jj - k}:跳び'); continue
                 if jj > k + 2 and any(t in ring_writes(words[x]) or cell in ring_writes(words[x]) for x in range(k + 5, jj + 2) if x != k + 4):
-                    reasons.append(f'{jj - k}:t/cell rewritten'); continue
+                    reasons.append(f'{jj - k}:t/cell を書き換える'); continue
                 if jj + 1 <= k + 3 and src_of(words[jj + 1]) == 'A' and jj + 1 >= k + 2:
                     pass
                 if not dead_after(words, r, 'A'):
-                    reasons.append(f'{jj - k}:A read after'); continue
+                    reasons.append(f'{jj - k}:後で A を読む'); continue
                 if (jj + 3) % 2 and ((words[jj + 3] >> 16) & 7 or src_of(words[jj + 3]) == 'A'):
-                    reasons.append(f'{jj - k}:copied word unsafe'); continue
+                    reasons.append(f'{jj - k}:写す語が危ない'); continue
                 j = jj
                 break
             if j is None:
-                why = 'no entry: ' + ' '.join(reasons)
+                why = '入口がない: ' + ' '.join(reasons)
         sites.append((k, s, t, j, why))
     return sites
 
 
 def jmp_stock(cond, dest):
-    """Jump words exactly as the stock programs encode them (59 / 31 cases): jmp.nonneg = 0xc86e.., jmp always = 0xc86f..
-    (Builds 0005 / 0016 used 0xc00f.. for the unconditional jump, a form no stock program has.)"""
+    """純正のプログラムが符号化するとおりの跳びの語 (59 / 31 例): jmp.nonneg = 0xc86e..、無条件の jmp = 0xc86f..
+    (Build 0005 / 0016 は無条件の跳びに 0xc00f.. を使っていた。純正のどのプログラムにもない形)。"""
     assert dest % 2 == 0 and 0 <= dest <= 0x17e
     return (0xc86e00 if cond == 'nonneg' else 0xc86f00) | ((dest + 0x80) // 2)
 
 
 def block2(words, k, s, t, j, at):
-    """The block for a site entered from the free word j. Every word is an encoding the stock programs use; the
-    second word after each jump is 0 (or the state store), so one or two delay slots give the same result.
-      X0  R[s-1] <- A   (only for j = k+2: with one delay slot the original store k+4 is skipped; the same value)
+    """空きの語 j から入る所のためのブロック。どの語も純正のプログラムが使う符号化で、どの跳びの
+    2 語後も 0 (または状態の格納) なので、遅延スロットが 1 つでも 2 つでも同じ結果になる。
+      X0  R[s-1] <- A   (j = k+2 のときだけ: 遅延スロットが 1 つだと元の格納 k+4 が跳ばれる。同じ値)
       X1  A = R[t] * 1.0 (y)   X2 0   X3 0   X4 jmp.nonneg A -> X12   X5 0   X6 0
       X7  A = 2 (0x200102)     X8 A += R[s-1] * 1.0     X9 0   X10 0   X11 R[s-1] <- A
-      X12 jmp -> r   X13 0   X14 0        (odd r: X12 = r's word, X13 jmp -> r+1, X14 0, X15 0)"""
+      X12 jmp -> r   X13 0   X14 0        (r が奇数: X12 = r の語、X13 jmp -> r+1、X14 0、X15 0)"""
     cell = (s - 1) & 0x7f
     out = [(0x08 << 16) | (cell << 8) if j == k + 2 else 0,            # X0
            (0x20 << 16) | ((0x80 | t) << 8) | 0x20,                     # X1
@@ -718,7 +717,7 @@ def block2(words, k, s, t, j, at):
 
 
 def patch2(words, protect=frozenset()):
-    """Returns (new words or None, sites fixed, all sites)."""
+    """(新しい語 または None, 直した所, すべての所) を返す。"""
     img = [0] * BASE + list(words) + [0] * (LAST + 1 - BASE - len(words))
     sites = find_sites2(img, protect)
     used = [x for x in sites if x[4] is None]
@@ -727,7 +726,7 @@ def patch2(words, protect=frozenset()):
 
     def need(u):
         return 4 + sum(len(block2(img, k, s_, t, j, 0)) + len(block2(img, k, s_, t, j, 0)) % 2 for k, s_, t, j, _ in u)
-    while used and at + need(used) > LAST + 1:      # drop the last sites until the tail holds the blocks
+    while used and at + need(used) > LAST + 1:      # 尾にブロックが収まるまで、後ろの所から落とす
         used = used[:-1]
     if not used:
         return None, used, sites
@@ -743,11 +742,11 @@ def patch2(words, protect=frozenset()):
     return img[BASE:LAST + 1], used, sites
 
 
-# --- entry anywhere after the state store (every blocker shape, tools/custom/lsp_blockfix.py 2026-10-04) ------------------
+# --- 状態の格納の後のどこからでも入る (どの形のブロッカーも、tools/custom/lsp_blockfix.py 2026-10-04) ------------------
 
 def y_cells(img, k, t):
-    """(cell, slot of its store) for every cell that holds y's sign later in the sample: t itself (slot k) and copies
-    Z = R[t] * c (0 < c < 1, MAC replace) stored from Z's history (y_copies with the store slot)."""
+    """そのサンプルの後のほうで y の符号を持つセルごとに (セル, その格納のスロット): t そのもの (スロット k) と、
+    Z = R[t] * c (0 < c < 1、MAC の置き換え) で作り Z の履歴から格納した写し (y_copies に格納のスロットを添えたもの)。"""
     out = [(t, k)]
     for j in range(k + 1, min(k + 24, FRAMEWORK)):
         w = img[j]
@@ -765,7 +764,7 @@ def y_cells(img, k, t):
 
 
 def ctrl(w):
-    """The bits an instruction contributes to an ERAM address when it runs inside a transfer's window."""
+    """命令が転送の窓の中で走ったときに、ERAM の番地に与えるビット。"""
     return (w >> 16) & 7
 
 
@@ -779,9 +778,9 @@ def jump_dest(w):
 
 
 def exec_order(img, start, stop, two_delay, taken, limit=600):
-    """Slots executed from 'start' until one >= stop (jumps followed; a conditional jump goes the 'taken' way)."""
+    """'start' から、stop 以上のスロットに来るまでに走るスロット (跳びはたどる。条件つきの跳びは「跳ぶ」側へ)。"""
     seq, pc, pending = [], start, None
-    while not (stop <= pc < FRAMEWORK) and len(seq) < limit:        # a block in the tail (>= FRAMEWORK) is followed
+    while not (stop <= pc < FRAMEWORK) and len(seq) < limit:        # 尾 (>= FRAMEWORK) のブロックはたどる
         seq.append(pc)
         w = img[pc]
         nxt = pc + 1
@@ -798,8 +797,8 @@ def exec_order(img, start, stop, two_delay, taken, limit=600):
 
 
 def eram_params(seq_words, idx):
-    """(tap, base) of an ERAM transfer, as Lsp._eram computes them, for the transfer at index idx of a word list
-    (the words before it in executed order)."""
+    """語の並びの添え字 idx の転送について、Lsp._eram が計算するとおりの ERAM の転送の (tap, base)
+    (その前の語は走った順)。"""
     o = decode(seq_words[idx] & 0xffffff)
     rd, wr = S_RD0 <= o.slot <= S_RD0 + 3, o.slot == S_WLATCH
     start = idx - (8 if wr else 12)
@@ -824,11 +823,11 @@ def eram_params(seq_words, idx):
 
 
 def fit_windows(stock, new, lo, hi, accesses, own, cases=((False, False), (False, True), (True, False), (True, True))):
-    """Make the ERAM transfers at slots lo .. hi see, in the executed order of the new program, the control bits the
-    stock program gives them statically (the LSP builds ERAM addresses from the control bits of the 13 instructions
-    it actually executed before a transfer: Build 0005). The fix's own words ('own': slots whose bits 16-18 are free
-    to set, i.e. everything but its jumps) take the bits of the stock words they displace; a displaced original
-    word must already match. cases: (two delay slots, correction taken). Returns {slot: ctrl} to apply, or None."""
+    """スロット lo .. hi の ERAM の転送が、新しいプログラムの走る順の中で、純正のプログラムが静的に与える
+    制御ビットを見るようにする (LSP は ERAM の番地を、転送の前に実際に走った 13 命令の制御ビットから
+    作る: Build 0005)。直し自身の語 ('own': ビット 16〜18 を自由に置けるスロット、つまり跳び以外のすべて) は、
+    押しのけた純正の語のビットを取る。押しのけられた元の語は、もともと合っていなければならない。
+    cases: (遅延スロット 2 つか, 直しが跳ばれるか)。当てる {スロット: ctrl} か None を返す。"""
     acc = [p for p in accesses if lo <= p <= hi]
     if not acc:
         return {}
@@ -852,7 +851,7 @@ def fit_windows(stock, new, lo, hi, accesses, own, cases=((False, False), (False
     trial = list(new)
     for x, v in req.items():
         trial[x] = (trial[x] & ~0x070000) | (v << 16)
-    for two, taken in cases:                      # the full address rule, including the write-start adjustment
+    for two, taken in cases:                      # 書き始めの調整を含む、番地の決まりのすべて
         seq = exec_order(trial, lo - 16, hi + 1, two, taken)
         for p in acc:
             i = seq.index(p)
@@ -867,7 +866,7 @@ def windows_ok(stock, new, lo, hi, accesses):
 
 
 def ring_reads(words):
-    """memOffs the program reads from the ring (any MAC with a coefficient, imm50's previous cell, specials)."""
+    """プログラムがリングから読む memOffs (係数のある MAC、imm50 の前のセル、特殊命令)。"""
     out = set()
     L = Lsp(list(words) + [0] * max(0, 0x180 - len(words)))
     for pc, o in enumerate(L.ins):
@@ -884,8 +883,8 @@ def ring_reads(words):
 
 
 def scratch_cells(words, params=frozenset()):
-    """Ring cells a block may use as scratch: never read by the program this sample, and ageing (memOffs + 1 per
-    sample) into cells that are written before they are read again. Parameter slots are taken as read + written."""
+    """ブロックが作業用に使ってよいリングのセル: このサンプルでプログラムが読まず、古くなって (1 サンプルごとに
+    memOffs + 1) 次に読まれる前に書かれるセルに移るもの。パラメーターのスロットは読み + 書きとみなす。"""
     words = analysis_view(words, params)
     reads, writes = ring_reads(words), set()
     for pc, w in enumerate(words):
@@ -893,13 +892,13 @@ def scratch_cells(words, params=frozenset()):
         if pc in params:
             reads.add((w >> 8) & 0x7f); writes.add((w >> 8) & 0x7f)
     out = []
-    for f in range(0x08, 0x70):                   # 1-4 encode immediates, 0 / 5-7 and 0x70+ are the I/O and junction cells
+    for f in range(0x08, 0x70):                   # 1〜4 は即値を表し、0 / 5〜7 と 0x70 以上は入出力とつなぎのセル
         ok = f not in reads and f not in writes
         m = f
         while ok:
             m = (m + 1) & 0x7f
             if m in writes:
-                break                         # overwritten before anyone reads the aged scratch value
+                break                         # 古くなった作業用の値を誰かが読む前に上書きされる
             if m in reads or m == f:
                 ok = False
         if ok:
@@ -908,9 +907,9 @@ def scratch_cells(words, params=frozenset()):
 
 
 def analysis_view(words, params):
-    """The program as the liveness / ring analysis must see it: a parameter slot's coefficient byte is whatever the
-    firmware writes (the ROM often holds 0 there, which reads as an inert word), so give it a nonzero coefficient.
-    Bits 8-23 (op class, cell, control bits) are what the ROM holds: the firmware only writes the coefficient."""
+    """生き死に / リングの解析が見るべきプログラム: パラメーターのスロットの係数のバイトは、ファームが書く
+    もの (ROM ではそこが 0 のことが多く、何もしない語に見える) なので、0 でない係数を与える。
+    ビット 8〜23 (命令の種類、セル、制御ビット) は ROM のまま: ファームが書くのは係数だけ。"""
     out = list(words)
     for x in params:
         if x < len(out) and out[x] and out[x] & 0xff == 0:
@@ -919,58 +918,58 @@ def analysis_view(words, params):
 
 
 def find_sites3(words, params=frozenset(), windows=None, scratch=(), end=None):
-    """Every blocker (state_sites: k, y cell t, state cell, state store q) with the free word j that takes the entry
-    jump and the cell y is read from: (k, t, cell, q, j, yc, reason or None, extra). The block runs after the store
-    q (q in the delay slot, or re-done as X0 when q is the second word after j), reads R[yc] (y or a positive
-    multiple of it) and R[cell] and conditionally rewrites R[cell]; so j may be anywhere up to the next rewrite of
-    R[yc] / R[cell]. Needs: words j and j+2 free (j+2 may be q), j and a copied word not parameter slots, no jump
-    or ERAM transfer near, the ERAM transfers after the return seeing the same control bits (fit_windows), no read
-    of R[cell] after q, no imm50 whose previous word changes, and A dead at the return r (= j+3, or j+4 with j+3
-    copied into the block) -- or, with a scratch cell, A saved at the entry and restored before the return.
-    extra = {'save': scratch cell or None, 'ctrl': {block index: control bits}}."""
+    """どのブロッカー (state_sites: k、y のセル t、状態のセル、状態の格納 q) も、入口の跳びを置く空きの語 j と
+    y を読むセルと組にする: (k, t, cell, q, j, yc, 理由 または None, extra)。ブロックは格納 q の後に走り
+    (q は遅延スロットで走るか、q が j の 2 語後なら X0 としてやり直す)、R[yc] (y かその正の倍数) と R[cell] を読み、
+    条件つきで R[cell] を書き換える。なので j は、次に R[yc] / R[cell] を書き換える所までならどこでもよい。
+    条件: 語 j と j+2 が空き (j+2 は q でもよい)、j と写す語がパラメーターのスロットでない、近くに跳び
+    や ERAM の転送がない、戻りの後の ERAM の転送が同じ制御ビットを見る (fit_windows)、q の後に R[cell] の読みが
+    ない、前の語が変わる imm50 がない、そして戻り先 r (= j+3、または j+3 をブロックに写すなら j+4) で A が死んでいる
+    -- または、作業用のセルがあれば、入口で A を退避して戻りの前に復帰する。
+    extra = {'save': 作業用のセル または None, 'ctrl': {ブロックの添え字: 制御ビット}}。"""
     out = []
     rom = words
     words = analysis_view(rom, params)
     accesses = eram_accesses(words)
     jlist = jumps(words)
     scratch = list(scratch)
-    claimed = set()                          # entry words (j .. j + 4) already given to an earlier blocker (round 84:
-    claimed_j = {}                           # Tremolo's two blockers both took j = 25, the second jump replacing the first);
-    for k, t, cell, q in state_sites(words):  # the same j again is allowed: patch3 merges such blockers into one block
+    claimed = set()                          # 前のブロッカーにもう与えた入口の語 (j .. j + 4) (第 84 回:
+    claimed_j = {}                           # Tremolo の 2 つのブロッカーがどちらも j = 25 を取り、2 つ目の跳びが 1 つ目を置き換えた);
+    for k, t, cell, q in state_sites(words):  # 同じ j をもう一度取るのはよい: patch3 はそのようなブロッカーを 1 つのブロックにまとめる
         reasons, found = [], None
         for yc, yat in y_cells(words, k, t):
             if yat in params:
-                continue                         # a copy scaled by a parameter: its sign is not y's for sure
+                continue                         # パラメーターで倍率をかけた写し: 符号が y と同じとは限らない
             for jj in range(max(k + 2, yat - 1), min(end or len(words), FRAMEWORK - 6)):
                 r = jj + 3 + ((jj + 3) % 2)
                 if words[jj] != 0 or (words[jj + 2] != 0 and jj + 2 != q):
                     continue
                 if jj not in claimed_j and claimed & set(range(jj, jj + 5)):
-                    reasons.append(f'{jj - k}:entry overlaps'); continue
+                    reasons.append(f'{jj - k}:入口が重なる'); continue
                 if jj in claimed_j and (claimed_j[jj] or not dead_after(words, jj + 3 + ((jj + 3) % 2), 'A')):
-                    reasons.append(f'{jj - k}:shared entry needs A dead'); continue
+                    reasons.append(f'{jj - k}:入口を分け合うには A が死んでいる必要'); continue
                 if jj + 3 <= q:
-                    reasons.append(f'{jj - k}:before the store'); continue
+                    reasons.append(f'{jj - k}:格納より前'); continue
                 if jj in params or (r == jj + 4 and jj + 3 in params):
-                    reasons.append(f'{jj - k}:parameter slot'); continue
+                    reasons.append(f'{jj - k}:パラメーターのスロット'); continue
                 if any(jj - 16 <= a <= r + 15 or jj - 16 <= d <= r + 15 for a, d in jlist):
-                    reasons.append(f'{jj - k}:jump near'); continue
+                    reasons.append(f'{jj - k}:近くに跳び'); continue
                 if any(jj + 1 <= p <= r - 1 for p in accesses):
-                    reasons.append(f'{jj - k}:ERAM transfer inside'); continue
+                    reasons.append(f'{jj - k}:中に ERAM の転送'); continue
                 if any((yc in ring_writes(words[x]) and x != yat or cell in ring_writes(words[x]) and x != q) for x in range(k + 1, jj + 3)):
-                    reasons.append(f'{jj - k}:y/cell rewritten'); break
+                    reasons.append(f'{jj - k}:y/cell を書き換える'); break
                 if any(is_mac(words[x]) and (words[x] >> 8) & 0x7f == cell and words[x] & 0xff for x in range(q + 1, jj + 3)):
-                    reasons.append(f'{jj - k}:cell read'); break
+                    reasons.append(f'{jj - k}:cell を読む'); break
                 if is_imm50(words[jj + 1]) or is_imm50(words[r]) or (r == jj + 4 and is_imm50(words[r - 1])):
                     reasons.append(f'{jj - k}:imm50'); continue
                 if r == jj + 4 and (src_of(words[jj + 3]) == 'A' or writes_acc(words[jj + 3]) and acc_of(words[jj + 3]) == 'A'):
-                    reasons.append(f'{jj - k}:copied word uses A'); continue
+                    reasons.append(f'{jj - k}:写す語が A を使う'); continue
                 save = None
                 if not dead_after(words, r, 'A'):
-                    # save / restore: the words after the return then see A as after j+1; only the history read at
-                    # r itself (the value after j) could differ, when j+1 writes A
+                    # 退避 / 復帰: 戻りの後の語は j+1 の後の A を見る。違いうるのは r そのものでの
+                    # 履歴の読み (j の後の値) だけで、j+1 が A を書くとき
                     if not scratch or (writes_acc(words[jj + 1]) and acc_of(words[jj + 1]) == 'A' and src_of(words[r]) == 'A'):
-                        reasons.append(f'{jj - k}:A read after'); continue
+                        reasons.append(f'{jj - k}:後で A を読む'); continue
                     save = scratch[0]
                 trial = list(rom) + [0] * max(0, 0x1a0 - len(rom))
                 blk = block3(trial, yc, cell, q, jj, FRAMEWORK, save)
@@ -979,7 +978,7 @@ def find_sites3(words, params=frozenset(), windows=None, scratch=(), end=None):
                 own = {FRAMEWORK + i for i, w in enumerate(blk) if not is_jumpish(w)}
                 req = fit_windows(rom, trial, jj, r + 14, accesses, own)
                 if req is None:
-                    reasons.append(f'{jj - k}:ERAM window'); continue
+                    reasons.append(f'{jj - k}:ERAM の窓'); continue
                 found = (jj, yc, {'save': save, 'ctrl': {x - FRAMEWORK: v for x, v in req.items()}})
                 break
             if found:
@@ -996,9 +995,9 @@ def find_sites3(words, params=frozenset(), windows=None, scratch=(), end=None):
 
 
 def block3(words, yc, cell, q, j, at, save=None, ctrl_bits=None):
-    """block2 for a (yc, cell, q, j) site: X0 re-does the state store only when q is the second word after j. With
-    'save' (a scratch cell), X2 saves A's history (the value A has after j+2) and X12 restores it before the return
-    jump, so the words after the return see A as before. ctrl_bits: {index: bits 16-18} from fit_windows."""
+    """(yc, cell, q, j) の所のための block2: X0 は、q が j の 2 語後のときだけ状態の格納をやり直す。
+    'save' (作業用のセル) があれば、X2 で A の履歴 (j+2 の後の A の値) を退避し、X12 で戻りの跳びの前に
+    復帰するので、戻りの後の語は前と同じ A を見る。ctrl_bits: fit_windows からの {添え字: ビット 16〜18}。"""
     out = [(0x08 << 16) | (cell << 8) if j + 2 == q else 0,
            (0x20 << 16) | ((0x80 | yc) << 8) | 0x20,
            (0x08 << 16) | (save << 8) if save is not None else 0,
@@ -1022,14 +1021,14 @@ def block3(words, yc, cell, q, j, at, save=None, ctrl_bits=None):
 
 
 def block3m(words, items, j, at, ctrl_bits=None):
-    """block3 for several blockers sharing the entry j (items: [(yc, cell, q, save)]): their bodies one after another,
-    then one return."""
+    """入口 j を分け合う複数のブロッカーのための block3 (items: [(yc, cell, q, save)]): それぞれの本体を順に並べ、
+    最後に戻りを 1 つ置く。"""
     out = []
     for yc, cell, q, save in items:
         b = block3(words, yc, cell, q, j, at + len(out), save)
         body = 12 + (1 if save is not None else 0)
         if out and b[0]:
-            b[0] = 0                         # only the first body may re-do a store
+            b[0] = 0                         # 格納をやり直してよいのは最初の本体だけ
         out += b[:body]
     tail = block3(words, items[-1][0], items[-1][1], items[-1][2], j, at + len(out) - 12 - (1 if items[-1][3] is not None else 0),
                   items[-1][3])
@@ -1039,16 +1038,16 @@ def block3m(words, items, j, at, ctrl_bits=None):
     return out
 
 
-BLOCK = 18          # the longest block (15 .. 17 words, kept even)
+BLOCK = 18          # 最も長いブロック (15 .. 17 語、偶数に揃える)
 
 
 def inplace3(words, k, t, cell, q, taken, params=frozenset(), accesses=None):
-    """The correction in free words of the program itself, for programs without a free tail:
+    """空いた尾がないプログラムのために、プログラム自身の空きの語に置く直し:
          p0  A = R[yc] * 1.0 (y)   p0+1  A = 2   p0+2  A += R[cell] * 1.0   p1 = p0+3  jmp.nonneg A(y) -> p1+4
-         p1+1, p1+2  original words (delay slots; zero or not touching A)   p1+3  R[cell] <- A   p1+4 (even) ...
-    With one or two delay slots the same words run; a taken jump skips only the store (and the second delay slot,
-    a word that does not touch A). Needs A dead from p1+4 (its history reads at p1+4 .. p1+6 would see the
-    correction). Returns [(slot, word)] or None."""
+         p1+1, p1+2  元の語 (遅延スロット。0 か A に触れない語)   p1+3  R[cell] <- A   p1+4 (偶数) ...
+    遅延スロットが 1 つでも 2 つでも同じ語が走る。跳ばれる跳びが飛ばすのは格納 (と 2 つ目の遅延スロットの、
+    A に触れない語) だけ。p1+4 から A が死んでいる必要がある (p1+4 .. p1+6 での履歴の読みが
+    直しを見てしまう)。[(スロット, 語)] または None を返す。"""
     rom = words
     words = analysis_view(rom, params)
     accesses = eram_accesses(words) if accesses is None else accesses
@@ -1068,7 +1067,7 @@ def inplace3(words, k, t, cell, q, taken, params=frozenset(), accesses=None):
             if any(touches(words[x], 'A') or is_jumpish(words[x]) or is_imm50(words[x]) or x in taken for x in mid):
                 continue
             if any(is_imm50(words[x]) for x in (p0 + 1, p0 + 2, p1 + 1, p1 + 4)):
-                continue                         # a word whose previous word changes
+                continue                         # 前の語が変わる語
             if any(p0 - 16 <= a <= p1 + 19 or p0 - 16 <= d <= p1 + 19 for a, d in jlist):
                 continue
             if any(p0 <= p <= p1 + 3 for p in accesses):
@@ -1095,13 +1094,13 @@ def inplace3(words, k, t, cell, q, taken, params=frozenset(), accesses=None):
 
 
 def block4(words, k, t, cell, at, f, ctrl_bits=None):
-    """The two-delay-slot block entered from the free word k-2 (the hardware's jump: k-1 and k run as delay slots,
-    so the block starts with the imm50 of k+1):
-      X0  jmp.nonneg A (history = y, from k-3) -> X8     X1  A += R[t] * 0 (gives X2 its previous cell t)
-      X2  copy of k+1 (imm50: A = s + L(y))              X3  A = 2        X4  0
-      X5  R[f] <- A (scratch: the history of X2, s + L(y))                X6  A += R[f] * 1.0      X7  0
-      X8  jmp -> k+2 (odd k+2: X8 = copy of k+2, X9 jmp -> k+3)   then two zero words
-    k+4 (or the store up to k+6) then stores the history two words after the return jump: X6, or X2 when taken."""
+    """空きの語 k-2 から入る、遅延スロット 2 つ用のブロック (実機の跳び: k-1 と k が遅延スロットで走るので、
+    ブロックは k+1 の imm50 から始まる):
+      X0  jmp.nonneg A (履歴 = y、k-3 から) -> X8     X1  A += R[t] * 0 (X2 に前のセル t を与える)
+      X2  k+1 の写し (imm50: A = s + L(y))              X3  A = 2        X4  0
+      X5  R[f] <- A (作業用: X2 の履歴、s + L(y))                X6  A += R[f] * 1.0      X7  0
+      X8  jmp -> k+2 (k+2 が奇数: X8 = k+2 の写し、X9 jmp -> k+3)   その後に 0 の語を 2 つ
+    そして k+4 (または k+6 までの格納) が、戻りの跳びの 2 語後の履歴を格納する: X6、跳ばれたときは X2。"""
     out = [jmp_stock('nonneg', at + 8),
            (0x00 << 16) | ((0x80 | t) << 8),
            words[k + 1],
@@ -1123,8 +1122,8 @@ BLOCK4 = 12
 
 
 def find_sites4(words, params=frozenset(), skip=()):
-    """Template-A blockers for block4: (k, t, cell, reason or None). k-2 free, k+2 .. q-1 leave A alone (q = the
-    state store, k+4 .. k+6), A dead after it, no jump or ERAM transfer near, imm50 at k+1 (copied)."""
+    """block4 のための型 A のブロッカー: (k, t, cell, 理由 または None)。k-2 が空き、k+2 .. q-1 が A に触れない (q =
+    状態の格納、k+4 .. k+6)、その後 A が死んでいる、近くに跳びや ERAM の転送がない、k+1 に imm50 (写す)。"""
     out = []
     words = analysis_view(words, params)
     accesses = eram_accesses(words)
@@ -1135,35 +1134,35 @@ def find_sites4(words, params=frozenset(), skip=()):
         ld, a, b = words[k - 1], words[k], words[k + 1]
         why = None
         if not (k + 4 <= q <= k + 6):
-            why = 'state store not at k+4 .. k+6'
+            why = '状態の格納が k+4 .. k+6 にない'
         elif not (is_mac(ld) and replaces(ld, 'A') and ld & 0xff == 0x20 and (ld >> 8) & 0x7f == (cell + 1) & 0x7f):
-            why = 'k-1 is not A = R[s] * 1.0'
+            why = 'k-1 が A = R[s] * 1.0 でない'
         elif src_of(a) != 'A' or acc_of(a) != 'A' or not is_imm50(b) or acc_of(b) != 'A':
-            why = 'k / k+1 not the A-form blocker'
+            why = 'k / k+1 が A の形のブロッカーでない'
         elif words[k - 2] != 0:
-            why = 'k-2 not free'
+            why = 'k-2 が空いていない'
         elif (k - 2) in params:
-            why = 'k-2 a parameter slot'
+            why = 'k-2 がパラメーターのスロット'
         elif any(touches(words[x], 'A') or is_jumpish(words[x]) or is_imm50(words[x]) for x in range(k + 2, q)):
-            why = 'k+2 .. q-1 use A'
+            why = 'k+2 .. q-1 が A を使う'
         elif (k + 2) % 2 and ((k + 2) in params or is_imm50(words[k + 3])):
-            why = 'k+2 cannot be copied'
+            why = 'k+2 を写せない'
         elif not dead_after(words, q + 1, 'A'):
-            why = 'A read after the store'
+            why = '格納の後で A を読む'
         elif any(k - 18 <= s_ <= k + 20 or k - 18 <= d <= k + 20 for s_, d in jlist):
-            why = 'jump near'
+            why = '近くに跳び'
         elif any(k - 2 <= p <= q for p in accesses):
-            why = 'ERAM transfer inside'
+            why = '中に ERAM の転送'
         out.append((k, t, cell, why))
     return out
 
 
 def patch3(words, params=frozenset(), windows=None, protect=None, limit=None):
-    """Returns (new words or None, sites fixed, all sites). Blocks go to the free tail: first the delay-slot-agnostic
-    block3 (entry after the state store), then block4 (entry at k-2, two delay slots) for the blockers block3 cannot
-    reach; blockers the tail cannot hold get the in-place correction (inplace3) when the program has the free words.
-    limit: fix at most this many blockers (in that order)."""
-    if protect is not None:                      # old callers: one set for both
+    """(新しい語 または None, 直した所, すべての所) を返す。ブロックは空いた尾に置く: まず遅延スロットの数に
+    よらない block3 (状態の格納の後から入る)、次に block3 が届かないブロッカーに block4 (k-2 から入る、遅延スロット 2 つ)。
+    尾に収まらないブロッカーは、プログラムに空きの語があれば、その場の直し (inplace3) を受ける。
+    limit: 直すブロッカーをこの数までにする (この順で)。"""
+    if protect is not None:                      # 古い呼び出し元: 両方に 1 つの集合
         params = protect
     img = [0] * BASE + list(words) + [0] * (LAST + 1 - BASE - len(words))
     stock = list(img)
@@ -1172,7 +1171,7 @@ def patch3(words, params=frozenset(), windows=None, protect=None, limit=None):
     sites = find_sites3(img, params, scratch=scratch, end=BASE + len(words))
     accesses = eram_accesses(view)
     cand = [x for x in sites if x[6] is None]
-    if limit is not None:                        # tools/dsp/lsp_validate.py: fewer blockers when the full set wobbles at idle
+    if limit is not None:                        # tools/dsp/lsp_validate.py: 全部直すと無入力で揺れるときにブロッカーを減らす
         cand = cand[:limit]
     at = BASE + len(words)
     at += at % 2
@@ -1186,7 +1185,7 @@ def patch3(words, params=frozenset(), windows=None, protect=None, limit=None):
             break
         used.append(site)
         room -= n
-    # blockers sharing an entry word: one merged block, checked against the ERAM windows as a whole
+    # 入口の語を分け合うブロッカー: まとめた 1 つのブロックにし、ERAM の窓に対しても全体で確かめる
     groups = {}
     for site in used:
         groups.setdefault(site[4], []).append(site)
@@ -1194,7 +1193,7 @@ def patch3(words, params=frozenset(), windows=None, protect=None, limit=None):
         if len(grp) < 2:
             continue
         items = [(x[5], x[2], x[3], x[7]['save']) for x in grp]
-        tat = at + 4                         # where the tail's blocks start (after the tail's own jump)
+        tat = at + 4                         # 尾のブロックが始まる所 (尾自身の跳びの後)
         trial = list(img) + [0] * 0x40
         blk = block3m(trial, items, jj, tat)
         trial[jj] = jmp_stock('always', tat)
@@ -1203,7 +1202,7 @@ def patch3(words, params=frozenset(), windows=None, protect=None, limit=None):
         r = jj + 3 + ((jj + 3) % 2)
         req = fit_windows(img, trial, jj, r + 14, accesses, own)
         if req is None:
-            used = [x for x in used if x not in grp[1:]]       # keep the first, drop the merge
+            used = [x for x in used if x not in grp[1:]]       # 最初のものを残し、まとめを落とす
             groups[jj] = grp[:1]
         else:
             groups[jj] = grp
@@ -1214,7 +1213,7 @@ def patch3(words, params=frozenset(), windows=None, protect=None, limit=None):
         j = site[4]
         taken |= {j, j + 1, j + 2, j + 3, j + 4}
     scratch = [f for f in scratch if f not in {x[7].get('save') for x in used}]
-    # block4 for the rest (two delay slots)
+    # 残りに block4 (遅延スロット 2 つ)
     b4 = []
     for k, t, cell, why in find_sites4(img, params, skip={x[0] for x in used}):
         if why or room < BLOCK4 or not scratch or (k - 2) in taken or (limit is not None and len(used) + len(b4) >= limit):
@@ -1275,22 +1274,22 @@ def patch3(words, params=frozenset(), windows=None, protect=None, limit=None):
 
 
 def hand60(words):
-    """Rhodes Multi (program 60, round 85): the stock final DC blockers (L state ring[4c] -> [4b], y ring[7f]; R ring[4e] ->
-    [4d], y ring[7e], slots 0x119-0x127) sit in the dead band and the auto pan after them sweeps that DC across L / R.
-    There are no free 12-word windows, so the output copy at the end (0x162-0x168: ring[77] <- R out, ring[79] <- L out,
-    zero-coefficient words) is folded into two stores in free words, and the correction goes to 0x163-0x16f: the stock
-    code has already stored the state s, so only when y < 0 is s + 2 stored over it. The sign of y is that of the auto
-    pan's output (gain >= 0): A holds L out, B holds R out (B is never written). Stock forms only (jmp.nonneg A 0xc86e,
+    """Rhodes Multi (プログラム 60、第 85 回): 純正の最後の DC ブロッカー (L は状態 ring[4c] -> [4b]、y ring[7f]。R は ring[4e] ->
+    [4d]、y ring[7e]、スロット 0x119〜0x127) が不感帯 (dead band) に止まり、その後のオートパンがその DC を L / R に振る。
+    12 語の空いた窓がないので、終わりの出力の写し (0x162〜0x168: ring[77] <- R の出力、ring[79] <- L の出力、
+    係数 0 の語) を空きの語の 2 つの格納にまとめ、直しを 0x163〜0x16f に置く: 純正の
+    コードがもう状態 s を格納しているので、y < 0 のときだけ s + 2 を上書きする。y の符号はオート
+    パンの出力の符号と同じ (利得 >= 0): A に L の出力、B に R の出力がある (B は書かれない)。純正の形だけを使う (jmp.nonneg A 0xc86e、
     jmp.nonneg B 0xd06e, A = 2, A += R[x] * 1.0, R[x] <- A).
-    The hardware's rules (round 85, read back with tools/firmware/sc8850_lspdump.py): a conditional jump has one delay
-    slot (the word after the jump word), and the jump word itself writes A (A = src * its destination byte), so nothing
-    after a jump may rely on A from before it. The same result under two delay slots (the extra word only adds to A on a
-    path whose store is skipped):
-        160  R[79] <- A (L out)       162  R[77] <- B (R out)
-        163  jmp.nonneg A (L out) -> 16a      164  A = 2 (delay slot)
-        165  A += R[4b]   166  -   167  -     168  R[4b] <- A (s + 2, not taken: y < 0)   169  -
-        16a  jmp.nonneg B (R out) -> 170      16b  A = 2 (delay slot)
-        16c  A += R[4d]   16d  -   16e  -     16f  R[4d] <- A (s + 2)                     170  framework"""
+    実機の決まり (第 85 回、tools/firmware/sc8850_lspdump.py で読み戻した): 条件つきの跳びは遅延スロットが 1 つ
+    (跳びの語の次の語) で、跳びの語そのものが A を書く (A = src * 跳び先のバイト)。なので跳びの後のものは
+    跳びより前の A に頼ってはならない。遅延スロットが 2 つでも同じ結果 (余分な語が A に足すのは、格納が
+    跳ばれる道の上だけ):
+        160  R[79] <- A (L の出力)       162  R[77] <- B (R の出力)
+        163  jmp.nonneg A (L の出力) -> 16a      164  A = 2 (遅延スロット)
+        165  A += R[4b]   166  -   167  -     168  R[4b] <- A (s + 2、跳ばない: y < 0)   169  -
+        16a  jmp.nonneg B (R の出力) -> 170      16b  A = 2 (遅延スロット)
+        16c  A += R[4d]   16d  -   16e  -     16f  R[4d] <- A (s + 2)                     170  枠組み"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert BASE + len(words) - 1 == 0x168 and img[0x160] == 0 and img[0x167] == 0
@@ -1305,16 +1304,16 @@ def hand60(words):
 
 
 def hand57(words):
-    """Cl.Gt.Multi2 (program 57, round 87): the input DC blocker (state ring[07] -> [06] stored at 0x019, y ring[1c] stored
-    at 0x015) sits in the dead band, and the compressor / wah / chorus / delay after it keep its DC moving; fixing it alone
-    leaves only a constant DC that the XP removes (the delay's own blocker can stay). The words cannot move (parameter
-    slots everywhere, written by the type's update function from literal addresses), so the correction runs at the end of
-    the pass, from the stored y and state (neither is rewritten after 0x019), in the pad 0x169 and the free tail (A is
-    free after the stock L-out store reads its history, B after the R-out store):
-        168  R[79] <- A (stock)        169  A = R[1c] (y)          16a  R[77] <- B (stock)
-        16b  B = 2                     16c  B += R[06] (s + L)     16d  jmp.nonneg A (y) -> 170 (framework)
-        16e  - (delay slot)            16f  R[06] <- B (s + L + 2, only when y < 0)
-    Hardware rules (round 85): one delay slot, the jump word writes A (A is not used after it here)."""
+    """Cl.Gt.Multi2 (プログラム 57、第 87 回): 入力の DC ブロッカー (状態 ring[07] -> [06] を 0x019 で格納、y ring[1c] を
+    0x015 で格納) が不感帯に止まり、その後のコンプレッサー / ワウ / コーラス / ディレイがその DC を動かし続ける。これだけを直すと
+    XP が取り除く一定の DC だけが残る (ディレイ自身のブロッカーはそのままでよい)。語は動かせない (至る所が
+    パラメーターのスロットで、種類の更新の関数が直に書いた番地で書く) ので、直しはパスの終わりに、
+    格納済みの y と状態から (どちらも 0x019 の後で書き換えられない)、詰め物 0x169 と空いた尾で走らせる (A は
+    純正の L の出力の格納がその履歴を読んだ後に空き、B は R の出力の格納の後に空く):
+        168  R[79] <- A (純正)        169  A = R[1c] (y)          16a  R[77] <- B (純正)
+        16b  B = 2                     16c  B += R[06] (s + L)     16d  jmp.nonneg A (y) -> 170 (枠組み)
+        16e  - (遅延スロット)            16f  R[06] <- B (s + L + 2、y < 0 のときだけ)
+    実機の決まり (第 85 回): 遅延スロットは 1 つ、跳びの語が A を書く (ここではその後で A を使わない)。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert BASE + len(words) - 1 == 0x16a and img[0x169] == 0
@@ -1327,17 +1326,17 @@ def hand57(words):
 
 
 def sign_fix(img, ycell, scell, acc, a, e, f, i, e2=None, k=2):
-    """the DC-blocker correction without a jump (round 89), so it can sit in free words mid-program where the
-    accumulator acc is unused from a to i - 3 (the jump forms only work in the free tail):
-        a    acc = R[y] * 0                 a+1  acc += low byte 1 of R[y] (t = floor(y / 32768))
-        e    R[75] <- acc; acc = R[75] / 128 (floor: t / 128 = floor(y / 2^22), -1 for -2^22 <= y < 0, else 0)
-        e2   R[75] <- acc; acc = R[75] * -2 (ring[75] is the programs' write-before-read scratch; e >= a + 4, e2 >= e + 3)
-        f    acc += R[s]                    i    R[s] <- acc (s + 2 when y < 0 and |y| < 2^22; i >= f + 3)
-    k (1-4, default 2) is the amount added when y < 0 (a resonant section's state needs more than a blocker's).
-    Without e2 the * -2 sits at e and the correction is -2 floor(y / 32768): it then grows with |y| while playing (-56 dB
-    difference); with e2 it is the ideal correction (tools/dsp/lsp_signfix.py FORM=2). ERAM address digits of the words
-    used are kept; a + 1 must not be in an ERAM window, and the program word after it must not use an immediate (an
-    immediate right after a low-byte word adds 0 on the hardware)"""
+    """跳びを使わない DC ブロッカーの直し (第 89 回)。プログラムの途中の空きの語で、アキュムレーター acc が
+    a から i - 3 まで使われていない所に置ける (跳びの形は空いた尾でしか使えない):
+        a    acc = R[y] * 0                 a+1  acc += R[y] の下位バイト 1 (t = floor(y / 32768))
+        e    R[75] <- acc; acc = R[75] / 128 (floor: t / 128 = floor(y / 2^22)、-2^22 <= y < 0 なら -1、ほかは 0)
+        e2   R[75] <- acc; acc = R[75] * -2 (ring[75] は各プログラムの、読む前に書く作業用。e >= a + 4、e2 >= e + 3)
+        f    acc += R[s]                    i    R[s] <- acc (y < 0 かつ |y| < 2^22 なら s + 2。i >= f + 3)
+    k (1〜4、既定 2) は y < 0 のときに足す量 (共振する部分の状態にはブロッカーより多く要る)。
+    e2 がないと * -2 は e に置かれ、直しは -2 floor(y / 32768) になる: すると演奏中に |y| とともに大きくなる (-56 dB の
+    差)。e2 があれば理想の直しになる (tools/dsp/lsp_signfix.py FORM=2)。使う語の ERAM の番地の桁は
+    残す。a + 1 は ERAM の窓の中にあってはならず、その次のプログラムの語は即値を使ってはならない (下位バイトの語の
+    直後の即値は、実機では 0 を足す)"""
     used = (a, a + 1, e, f, i) + (() if e2 is None else (e2,))
     assert all(img[x] & 0xf8ffff == 0 for x in used) and img[a + 1] == 0
     assert a + 4 <= e < f and i >= f + 3 and (e2 is None or e + 3 <= e2 < f)
@@ -1347,18 +1346,18 @@ def sign_fix(img, ycell, scell, acc, a, e, f, i, e2=None, k=2):
     if e2 is not None:
         img[e] |= (0x20 | bb | st) << 16 | 0x7501
         e = e2
-    img[e] |= (0x20 | bb | st) << 16 | 0xf500 | (-32 * k) & 0xff      # * -k (shift 5; k = 1-4)
+    img[e] |= (0x20 | bb | st) << 16 | 0xf500 | (-32 * k) & 0xff      # * -k (シフト 5。k = 1〜4)
     img[f] |= bb << 16 | (0x80 | scell) << 8 | 0x20
     img[i] |= st << 16 | scell << 8
     return img
 
 
 def add_const(img, cell, k, acc, a, i):
-    """R[cell] += k after the program stored it (round 89): acc = R[cell] at a, acc += k (immediate) at a + 1, R[cell] <- acc
-    at i (>= a + 4; acc unused by the program from a + 2 to i - 3). Moves a feedback filter's zero-input stuck states (floor
-    rounding: a limit cycle or a dead band below 0) to small positive values, which the ERAM write floors to 0 (steps of
-    16). The immediate must not directly follow a low-byte word (50 / d0): there it adds 0 on the hardware (round 89,
-    lspprobe set 17), which is why a single bias word inside the filter's sum did nothing."""
+    """プログラムが格納した後に R[cell] += k (第 89 回): a で acc = R[cell]、a + 1 で acc += k (即値)、i で R[cell] <- acc
+    (i >= a + 4。a + 2 から i - 3 までプログラムは acc を使わない)。帰還のあるフィルターの、無入力で張り付いた状態 (floor の
+    丸め: リミットサイクル / limit cycle か、0 より下の不感帯) を小さな正の値に動かし、ERAM の書き込みがそれを 0 に切り捨てる (16
+    刻み)。即値は下位バイトの語 (50 / d0) の直後に置いてはならない: そこでは実機で 0 を足す (第 89 回、
+    lspprobe の組 17)。フィルターの和の中に 1 語の偏りを入れても何も起きなかったのはこのため。"""
     assert all(img[x] & 0xf8ffff == 0 for x in (a, a + 1, i)) and i >= a + 4
     assert not (img[a - 1] >> 16 & 0xd8 == 0xc0 and img[a - 1] >> 8 & 0x3f == 0x10)
     bb, st = (0x40, 0x10) if acc == 'B' else (0, 0x08)
@@ -1369,42 +1368,42 @@ def add_const(img, cell, k, acc, a, i):
 
 
 def hand43(words):
-    """OD / Rotary (program 43, rounds 87 / 89): both input DC blockers sit in the dead band and the overdrive amplifies
-    their DC: R (state ring[06] -> [05] stored at 0x021, y / 2 stored to ring[0d] at 0x022) and L (state ring[08] ->
-    [07] stored at 0x015, y stored to ring[20] at 0x011). Round 87 fixed R alone (a jump in the free tail) and the
-    hardware kept a small residual; the tail has no room for two, so both use sign_fix mid-program
-    (lsp_signfix.py, the Python model equals the ideal correction)."""
+    """OD / Rotary (プログラム 43、第 87 / 89 回): 入力の DC ブロッカーが 2 つとも不感帯に止まり、オーバードライブが
+    その DC を持ち上げる: R (状態 ring[06] -> [05] を 0x021 で格納、y / 2 を 0x022 で ring[0d] へ) と L (状態 ring[08] ->
+    [07] を 0x015 で格納、y を 0x011 で ring[20] へ)。第 87 回は R だけを直し (空いた尾への跳び)、
+    実機に小さな残りが残った。尾には 2 つ分の場所がないので、どちらもプログラムの途中で sign_fix を使う
+    (lsp_signfix.py。Python の模型は理想の直しと等しい)。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert BASE + len(words) - 1 == 0x16c and img[0x16c] == 0x087700
     assert img[0x021] == 0x080500 and img[0x022] == 0x300d76 and img[0x015] == 0x080700 and img[0x011] == 0x0820ff
     sign_fix(img, 0x0d, 0x05, 'A', 0x87, 0x8b, 0x90, 0x93, e2=0x8f)
     sign_fix(img, 0x20, 0x07, 'A', 0xd9, 0xdd, 0xe1, 0xe4, e2=0xe0)
-    add_const(img, 0x0f, 4, 'A', 0x6e, 0x72)       # the rotary input's 2nd-order filter (0x022-0x02b, y to ring[0f])
-    add_const(img, 0x13, 2, 'A', 0x9b, 0x9f)       # the low-pass before the 512 ms line (0x032-0x037, ring[13])
+    add_const(img, 0x0f, 4, 'A', 0x6e, 0x72)       # ロータリーの入力の 2 次のフィルター (0x022〜0x02b、y を ring[0f] へ)
+    add_const(img, 0x13, 2, 'A', 0x9b, 0x9f)       # 512 ms の線の前のローパス (0x032〜0x037、ring[13])
     return img[BASE:LAST + 1]
 
 
 def hand63(words):
-    """PH / Rotary (program 63, rounds 87 / 89): the input DC blocker (state ring[11] -> [10] stored at 0x015, y / 2
-    stored to ring[16] at 0x016) and the rotary section's (state ring[33] -> [32] stored at 0x113, y stored to ring[76]
-    at 0x10e) both stop in the dead band; round 87 fixed the input one alone (in the tail) and the hardware kept a small
-    residual circling the rotary's ~220-sample delay. Both use sign_fix mid-program (lsp_signfix.py)."""
+    """PH / Rotary (プログラム 63、第 87 / 89 回): 入力の DC ブロッカー (状態 ring[11] -> [10] を 0x015 で格納、y / 2
+    を 0x016 で ring[16] へ) とロータリーの部分のもの (状態 ring[33] -> [32] を 0x113 で格納、y を 0x10e で ring[76]
+    へ) が、どちらも不感帯で止まる。第 87 回は入力のものだけを直し (尾で)、実機には、ロータリーの約 220 サンプルの
+    遅延を回る小さな残りが残った。どちらもプログラムの途中で sign_fix を使う (lsp_signfix.py)。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert BASE + len(words) - 1 == 0x168 and img[0x168] == 0x087700
     assert img[0x015] == 0x081000 and img[0x016] == 0x301676 and img[0x113] == 0x103200 and img[0x10e] == 0x4876ff
     sign_fix(img, 0x16, 0x10, 'A', 0x4a, 0x4f, 0x56, 0x59, e2=0x53)
     sign_fix(img, 0x76, 0x32, 'B', 0x116, 0x11a, 0x120, 0x123, e2=0x11f)
-    add_const(img, 0x18, 4, 'A', 0x5a, 0x5e)       # the 2nd-order filter after the input blocker (0x016-0x01f, ring[18])
-    add_const(img, 0x1c, 2, 'A', 0x5c, 0x60)       # the low-pass before the 512 ms line (0x026-0x02b, ring[1c])
+    add_const(img, 0x18, 4, 'A', 0x5a, 0x5e)       # 入力のブロッカーの後の 2 次のフィルター (0x016〜0x01f、ring[18])
+    add_const(img, 0x1c, 2, 'A', 0x5c, 0x60)       # 512 ms の線の前のローパス (0x026〜0x02b、ring[1c])
     return img[BASE:LAST + 1]
 
 
 def tail_fix(img, at, ycell, scell):
-    """the end-of-pass correction as six words at 'at' (even; A and B free there, the jump lands on at + 6):
-        A = R[y]; B = 2; B += R[s]; jmp.nonneg A -> at + 6; - (delay slot); R[s] <- B (s + 2, only when y < 0)
-    y and s must keep their values from where the blocker stored them to the end of the pass"""
+    """パスの終わりの直しを、'at' に 6 語で置く (偶数。そこでは A と B が空き、跳びは at + 6 に着く):
+        A = R[y]; B = 2; B += R[s]; jmp.nonneg A -> at + 6; - (遅延スロット); R[s] <- B (s + 2、y < 0 のときだけ)
+    y と s は、ブロッカーが格納した所からパスの終わりまで値を保たなければならない"""
     assert at % 2 == 0 and all(img[x] == 0 for x in range(at, at + 6))
     img[at:at + 6] = [0x200020 | ((0x80 | ycell) << 8), 0x600102, 0x400020 | ((0x80 | scell) << 8),
                       jmp_stock('nonneg', at + 6), 0, 0x100000 | (scell << 8)]
@@ -1412,9 +1411,9 @@ def tail_fix(img, at, ycell, scell):
 
 
 def hand62(words):
-    """Rotary Multi (program 62, round 87): the rotary section's DC blocker (state ring[08] -> [07] stored at 0x070, y
-    stored to ring[20] by B at 0x06c) sits in the dead band (the input one does not matter: XPTRACE_LSP_FIXCELLS).
-    The program ends at 0x15b; the correction goes to the free tail (tail_fix at 0x15c)."""
+    """Rotary Multi (プログラム 62、第 87 回): ロータリーの部分の DC ブロッカー (状態 ring[08] -> [07] を 0x070 で格納、y
+    を 0x06c で B から ring[20] へ) が不感帯に止まる (入力のものは影響しない: XPTRACE_LSP_FIXCELLS)。
+    プログラムは 0x15b で終わる。直しは空いた尾に置く (0x15c に tail_fix)。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert BASE + len(words) - 1 == 0x15b and img[0x070] == 0x080700 and img[0x06c] == 0x1020ff
@@ -1422,7 +1421,7 @@ def hand62(words):
 
 
 def sign_fixes(img, spec):
-    """several sign_fix from lsp_signfix.py's PRE notation: "y,s,X,a,e,f,i,e2[,k];..." (hex, k decimal), in that order"""
+    """lsp_signfix.py の PRE の書き方による複数の sign_fix: "y,s,X,a,e,f,i,e2[,k];..." (16 進、k は 10 進)、この順で"""
     for item in spec.split(';'):
         q = item.split(',')
         y, sc, acc = int(q[0], 16), int(q[1], 16), q[2]
@@ -1432,58 +1431,58 @@ def sign_fixes(img, spec):
 
 
 def hand4(words):
-    """Distortion (program 4, round 89): the input DC blocker (state ring[07] -> [06] stored at 0x019, y to ring[10] at
-    0x015) and the two filters after it stop below 0 at zero input (dead bands of the floor rounding): the high-pass
-    (y = 0.94 (x - x1) + 0.875 y1, ring[11], stuck at -7) and the low-pass (0.73, ring[13], stuck at -11). The x2400 gain
-    of the distortion makes them a constant residual (hardware rms 72, emulator 73.5). 's += 2 when negative' on all
-    three (the filters' state is their own output cell) brings every cell to 0 (emulator, XPTRACE_LSP_FIXCELLS +
-    lsptrack); placements from lsp_signfix.py FORM=2, chained."""
+    """Distortion (プログラム 4、第 89 回): 入力の DC ブロッカー (状態 ring[07] -> [06] を 0x019 で格納、y を 0x015 で ring[10] へ)
+    とその後の 2 つのフィルターが、無入力で 0 より下で止まる (floor の丸めの不感帯): ハイパス
+    (y = 0.94 (x - x1) + 0.875 y1、ring[11]、-7 で張り付く) とローパス (0.73、ring[13]、-11 で張り付く)。ディストーションの
+    x2400 の利得で、それが一定の残りになる (実機 rms 72、エミュ 73.5)。3 つすべてに「負なら s += 2」を
+    当てると (フィルターの状態はそれ自身の出力のセル)、どのセルも 0 になる (エミュ、XPTRACE_LSP_FIXCELLS +
+    lsptrack)。配置は lsp_signfix.py FORM=2 から、つなげて。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert img[0x019] == 0x080600 and img[0x015] == 0x0810ff and img[0x01f] == 0x08117f and img[0x025] == 0x28934c
     sign_fixes(img, '10,06,A,99,9d,a1,a4,a0;11,11,A,a2,a6,aa,ad,a9;13,13,A,a7,ab,af,b2,ae;'
-                    '25,25,A,b0,b4,b8,bb,b7,4;'        # + the 97 Hz peaking EQ's state (ring[25], +4: its limit cycle)
-                    '25,25,A,bc,c0,c4,c7,c3,4')        # 2026-10-20: the same again (+8 in all, see hand42)
+                    '25,25,A,b0,b4,b8,bb,b7,4;'        # + 97 Hz のピーキング EQ の状態 (ring[25]、+4: そのリミットサイクル)
+                    '25,25,A,bc,c0,c4,c7,c3,4')        # 2026-10-20: 同じものをもう一度 (合わせて +8、hand42 を参照)
     return img[BASE:LAST + 1]
 
 
 def hand42(words):
-    """OD1 / OD2 (program 42, round 89): both channels as Distortion (hand4). R (OD2): blocker (state ring[09] -> [08],
-    y ring[15]), high-pass ring[16], low-pass ring[18]. L (OD1): blocker (ring[07] -> [06], y ring[0a]), high-pass
-    ring[0b], a second high-pass ring[0c], low-pass ring[0d]. Fixing R's blocker alone left R's filters at -7 / -11
-    (hardware R rms 84); all seven bring every cell to 0 (emulator); placements from lsp_signfix.py FORM=2, chained.
-    2026-10-20 (WYED-M_k.mid paused at 0:56, Build 0082): on the hardware the R peaking EQ (y = 0.950 x - 1.849 x1 + 0.904 x2
-    + 1.849 y1 - 0.854 y2, ring[4e]-[52]) stayed at about -124 in a 16-sample limit cycle (a 2 kHz square of 157 LSB at
-    the output): the floor bias of its words is about -4.7 a sample there, more than the +4, so y never crossed 0 (the
-    emulator's bias is smaller and it reached 0). The same correction a second time in the free tail (+8 in all, written
-    live into the stuck module) took L and R to exact 0 within 0.5 s. L's EQ (ring[25]) gets the second one as well."""
+    """OD1 / OD2 (プログラム 42、第 89 回): 両方のチャンネルを Distortion (hand4) と同じように。R (OD2): ブロッカー (状態 ring[09] -> [08]、
+    y ring[15])、ハイパス ring[16]、ローパス ring[18]。L (OD1): ブロッカー (ring[07] -> [06]、y ring[0a])、ハイパス
+    ring[0b]、2 つ目のハイパス ring[0c]、ローパス ring[0d]。R のブロッカーだけを直すと、R のフィルターが -7 / -11 に残った
+    (実機の R の rms 84)。7 つすべてでどのセルも 0 になる (エミュ)。配置は lsp_signfix.py FORM=2 から、つなげて。
+    2026-10-20 (WYED-M_k.mid を 0:56 で止めた、Build 0082): 実機では R のピーキング EQ (y = 0.950 x - 1.849 x1 + 0.904 x2
+    + 1.849 y1 - 0.854 y2、ring[4e]〜[52]) が約 -124 で 16 サンプルのリミットサイクルに留まった (出力に 157 LSB の
+    2 kHz の矩形波): そこでのその語の floor の偏りは 1 サンプルあたり約 -4.7 で +4 より大きいので、y は 0 を越えなかった (エミュの
+    偏りはもっと小さく、0 に届いた)。同じ直しを空いた尾にもう一度置くと (合わせて +8。張り付いた機械に動かしたまま
+    書き込んだ)、L と R が 0.5 秒のうちにちょうど 0 になった。L の EQ (ring[25]) にも 2 つ目を当てる。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert img[0x015] == 0x080600 and img[0x097] == 0x080800 and img[0x09d] == 0x08167f and img[0x0a3] == 0x28984c
     sign_fixes(img, '15,08,A,10b,110,114,118,113;16,16,A,11b,11f,123,126,122;18,18,A,11d,121,125,128,124;'
                     '0a,06,A,129,12d,131,134,130;0b,0b,A,12b,12f,133,136,132;0c,0c,A,137,13b,13f,142,13e;'
                     '0d,0d,A,139,13d,141,144,140;'
-                    '25,25,A,145,149,14d,150,14c,4;50,50,A,147,14b,14f,152,14e,4;'   # + both peaking EQs' states (+4)
-                    '50,50,A,153,157,15b,15e,15a,4;25,25,A,15f,163,167,16a,166,4')   # 2026-10-20: the same again (+8)
+                    '25,25,A,145,149,14d,150,14c,4;50,50,A,147,14b,14f,152,14e,4;'   # + 両方のピーキング EQ の状態 (+4)
+                    '50,50,A,153,157,15b,15e,15a,4;25,25,A,15f,163,167,16a,166,4')   # 2026-10-20: 同じものをもう一度 (+8)
     return img[BASE:LAST + 1]
 
 
 def hand55(words):
-    """GTR Multi 3 (program 55, round 90): its OD section is Distortion's (hand4): the input DC blocker (state ring[07],
-    y ring[41]), the high-pass (ring[42]) and the low-pass (ring[44]) stop below 0, and the tone filter (t1 ring[47])
-    stops at -25 / -106. Unlike Distortion the DC then goes on into ERAM (the chorus / flanger with an LFO-swept tap and
-    the 672 ms delay), where the floored ERAM words and the moving tap turn it into a never-ending wobble (hardware rms 57
-    at seed 0; the emulator stopped at other values and stayed silent). The second tone-filter cell (ring[49]) found no
-    room. Placements from lsp_signfix.py FORM=2, chained.
-    Round 91: what the hardware kept (rms 55, tones at the chord's pitches) repeats every 5121 samples = the delay line
-    as the type sets it (written at ERAM 16384 by 0x167, read at 21504 by 0x164: 160 ms). Its feedback holds a frozen
-    pattern of -16 / -17 ERAM steps, because the two DC blockers after the OD stop below 0: the one before the chorus
-    (state ring[09] stored by B at 0x103, y in ring[75]) and the one in the delay's feedback (state ring[0b] stored at
-    0x165): DC from both circles through the floored ERAM words. Correcting both states (+2 when negative) leaves the
-    lines at one constant step instead (the model, from the emulator's idle state). No room after the stores, so both
-    corrections sit early in the next pass on ring[0a] / ring[0c], before their first reads at 0x0f9 / 0x15c
-    (lsp_signfix.py ORACLE=09,09 / 0b,0b). The second state-variable filter (ring[3e] / ring[40]: a -60 kick rings on at
-    ~525 Hz in the model) was tried first (Build 0059): hardware 9 of 12 left, no better, dropped."""
+    """GTR Multi 3 (プログラム 55、第 90 回): その OD の部分は Distortion (hand4) と同じ: 入力の DC ブロッカー (状態 ring[07]、
+    y ring[41])、ハイパス (ring[42])、ローパス (ring[44]) が 0 より下で止まり、トーンのフィルター (t1 ring[47]) が
+    -25 / -106 で止まる。Distortion と違い、その DC はさらに ERAM へ進み (LFO で動かすタップのコーラス / フランジャーと
+    672 ms のディレイ)、切り捨てられた ERAM の語と動くタップがそれを終わらない揺れに変える (実機 rms 57、
+    種 0。エミュはほかの値で止まり、無音のままだった)。トーンのフィルターの 2 つ目のセル (ring[49]) は場所が
+    見つからなかった。配置は lsp_signfix.py FORM=2 から、つなげて。
+    第 91 回: 実機に残ったもの (rms 55、和音の音程の音) は 5121 サンプルごとに繰り返す = 種類が置くとおりの
+    遅延線 (0x167 が ERAM 16384 に書き、0x164 が 21504 で読む: 160 ms)。その帰還は ERAM の -16 / -17 刻みの
+    凍った模様を保つ。OD の後の 2 つの DC ブロッカーが 0 より下で止まるため: コーラスの前のもの
+    (状態 ring[09] を 0x103 で B から格納、y は ring[75]) とディレイの帰還の中のもの (状態 ring[0b] を
+    0x165 で格納): 両方からの DC が切り捨てられた ERAM の語を回る。両方の状態を直すと (負なら +2)、
+    線は代わりに一定の 1 刻みに留まる (模型、エミュの無入力の状態から)。格納の後に場所がないので、どちらの
+    直しも次のパスの早い所で ring[0a] / ring[0c] に置く。0x0f9 / 0x15c での最初の読みより前
+    (lsp_signfix.py ORACLE=09,09 / 0b,0b)。2 つ目の状態変数フィルター (ring[3e] / ring[40]: 模型では -60 の蹴りが
+    約 525 Hz で鳴り続ける) を先に試したが (Build 0059): 実機で 12 のうち 9 が残り、良くならず、外した。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert img[0x06d] == 0x4841ff and img[0x078] == 0x100700 and img[0x074] == 0x08427f and img[0x07a] == 0x28c450
@@ -1493,11 +1492,11 @@ def hand55(words):
 
 
 def hand26(words):
-    """Gate Reverb (program 26, round 90): the input DC blocker (state ring[08] -> ring[07] stored at 0x01a) writes its
-    output straight into ERAM (0x014) and keeps y only in the scratch ring[75]; it stops below 0 (the whole ring filled
-    with -228 or so) and the reverb turns that into a residual (emulator 6 of 12 stimuli, hardware 1 of 2). With the
-    input silent y equals the state, so 'state += 2 when the state < 0' (y cell = state cell): every cell 0 and silence
-    for all 12 stimuli (emulator, XPTRACE_LSP_FIXCELLS 07:07). Placement from lsp_signfix.py FORM=2."""
+    """Gate Reverb (プログラム 26、第 90 回): 入力の DC ブロッカー (状態 ring[08] -> ring[07] を 0x01a で格納) は出力を
+    じかに ERAM へ書き (0x014)、y は作業用の ring[75] にしか残さない。0 より下で止まり (リング全体が
+    -228 ほどで埋まる)、リバーブがそれを残りに変える (エミュで 12 の刺激のうち 6、実機で 2 のうち 1)。
+    入力が無音なら y は状態と等しいので、「状態 < 0 なら状態 += 2」(y のセル = 状態のセル): どのセルも 0、
+    12 の刺激すべてで無音 (エミュ、XPTRACE_LSP_FIXCELLS 07:07)。配置は lsp_signfix.py FORM=2 から。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert img[0x01a] == 0x0a0700 and img[0x011] == 0x008820 and img[0x017] == 0x008820
@@ -1506,10 +1505,10 @@ def hand26(words):
 
 
 def hand20(words):
-    """3 Tap Delay (program 20, round 90): as Gate Reverb (hand26), the input DC blocker (state ring[08] -> ring[07]
-    stored at 0x01c) writes into ERAM (0x016) and keeps y only in scratch, with the delay's feedback (ring[0c] * 0.31)
-    added at its input; 'state += 2 when the state < 0'. Emulator: output silent for all 12 stimuli (6 before), the
-    -16 ERAM floor still circulates inside; hardware 3 of 11 stimuli kept a residual before."""
+    """3 Tap Delay (プログラム 20、第 90 回): Gate Reverb (hand26) と同じく、入力の DC ブロッカー (状態 ring[08] -> ring[07]
+    を 0x01c で格納) は ERAM へ書き (0x016)、y は作業用にしか残さない。ディレイの帰還 (ring[0c] * 0.31) が
+    その入力に足される。「状態 < 0 なら状態 += 2」。エミュ: 12 の刺激すべてで出力は無音 (前は 6)、
+    -16 の ERAM の底は中でまだ回る。実機では前は 11 の刺激のうち 3 で残りがあった。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert img[0x01c] == 0x0a0700 and img[0x011] == 0x208820 and img[0x019] == 0x028820
@@ -1518,9 +1517,9 @@ def hand20(words):
 
 
 def hand25(words):
-    """Reverb (program 25, round 90): as Gate Reverb (hand26), the input DC blocker (state ring[08] -> ring[07] stored at
-    0x018) keeps y only in scratch; 'state += 2 when the state < 0'. Before: emulator 8 of 12 stimuli, hardware 7 of 12
-    with a sparse residual (single samples up to 102); after: emulator 12 of 12 silent."""
+    """Reverb (プログラム 25、第 90 回): Gate Reverb (hand26) と同じく、入力の DC ブロッカー (状態 ring[08] -> ring[07] を
+    0x018 で格納) は y を作業用にしか残さない。「状態 < 0 なら状態 += 2」。前: エミュで 12 の刺激のうち 8、実機で 12 のうち 7
+    でまばらな残り (1 サンプルだけで最大 102)。後: エミュで 12 のうち 12 が無音。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert img[0x018] == 0x080700 and img[0x010] == 0x008820 and img[0x015] == 0x008820
@@ -1529,9 +1528,9 @@ def hand25(words):
 
 
 def hand21(words):
-    """4 Tap Delay (program 21, round 90): as 3 Tap Delay (hand20), the input DC blocker (state ring[08] -> ring[07]
-    stored at 0x01c) writes into ERAM and keeps y only in scratch; 'state += 2 when the state < 0'. The hardware kept a
-    residual at stimulus 1 (Build 0056)."""
+    """4 Tap Delay (プログラム 21、第 90 回): 3 Tap Delay (hand20) と同じく、入力の DC ブロッカー (状態 ring[08] -> ring[07]
+    を 0x01c で格納) は ERAM へ書き、y は作業用にしか残さない。「状態 < 0 なら状態 += 2」。実機では
+    刺激 1 で残りがあった (Build 0056)。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert img[0x01c] & 0xf8ffff == 0x080700
@@ -1540,22 +1539,22 @@ def hand21(words):
 
 
 OD_DS_FAMILY_A = ('10,06,A,b8,bc,c0,c3,bf;11,11,A,fa,fe,102,105,101;13,13,A,127,12b,12f,132,12e;'
-                  '25,25,A,129,12d,131,134,130,4')             # programs 27 / 28 / 30 / 31 (-> Chorus / Flanger)
+                  '25,25,A,129,12d,131,134,130,4')             # プログラム 27 / 28 / 30 / 31 (-> Chorus / Flanger)
 OD_DS_FAMILY_B = ('10,06,A,da,de,e2,e5,e1;11,11,A,dc,e0,e4,e7,e3;13,13,A,e8,ec,f0,f3,ef;'
-                  '25,25,A,ea,ee,f2,f5,f1,4')                  # programs 29 / 32 (-> Delay)
-# DS -> Delay (program 32, round 91): the blocker in the 250 ms delay's feedback (state ring[08] stored at 0x0a1, y in
-# ring[76]) holds the delay line at one floored step (-16 / -17); the hardware kept it as a 250 ms pattern (stimulus 4,
-# rms 56, Build 0061). 'state += 2 when y < 0' (the model, from the emulator's idle state: the line goes to 0)
+                  '25,25,A,ea,ee,f2,f5,f1,4')                  # プログラム 29 / 32 (-> Delay)
+# DS -> Delay (プログラム 32、第 91 回): 250 ms のディレイの帰還の中のブロッカー (状態 ring[08] を 0x0a1 で格納、y は
+# ring[76]) が遅延線を切り捨ての 1 刻み (-16 / -17) に留める。実機はそれを 250 ms の模様として残した (刺激 4、
+# rms 56、Build 0061)。「y < 0 なら状態 += 2」(模型、エミュの無入力の状態から: 線は 0 になる)
 DS_DELAY = OD_DS_FAMILY_B + ';76,08,A,f6,fa,fe,101,fd'
 
 
 def hand_od_ds(spec):
-    """OD -> Chorus / Flanger / Delay and DS -> Chorus / Flanger / Delay (programs 27-32, round 90): the front is
-    Distortion's (hand4) with the same ring cells (blocker y ring[10] / state ring[06], high-pass ring[11], low-pass
-    ring[13], the 97 Hz peaking EQ ring[25]); the same four corrections. The stuck DC otherwise feeds the chorus /
-    flanger LFO or the delay (hardware residuals at stimulus 1 for OD -> Chorus / Flanger and DS -> Flanger, emulator
-    2 of 12 for DS -> Delay). Placements from lsp_signfix.py FORM=2 on programs 27 / 32, the free and parameter layouts
-    checked and the model compared with the ideal for each program."""
+    """OD -> Chorus / Flanger / Delay と DS -> Chorus / Flanger / Delay (プログラム 27〜32、第 90 回): 前段は
+    Distortion (hand4) と同じで、リングのセルも同じ (ブロッカーの y ring[10] / 状態 ring[06]、ハイパス ring[11]、ローパス
+    ring[13]、97 Hz のピーキング EQ ring[25])。同じ 4 つの直し。直さないと、張り付いた DC がコーラス /
+    フランジャーの LFO やディレイに入る (実機の残りは OD -> Chorus / Flanger と DS -> Flanger の刺激 1、エミュは
+    DS -> Delay で 12 のうち 2)。配置はプログラム 27 / 32 での lsp_signfix.py FORM=2 から。空きとパラメーターの配置を
+    確かめ、プログラムごとに模型を理想と比べた。"""
     def fix(words):
         img = [0] * (LAST + 1)
         img[BASE:BASE + len(words)] = words
@@ -1566,11 +1565,11 @@ def hand_od_ds(spec):
 
 
 def hand36(words):
-    """Chorus -> Delay (program 36, round 91): the hardware kept a 250 ms pattern (5 of 12 stimuli, rms 52-59, Build
-    0061): the delay line (written at ERAM 16384 by 0x093, read at 24384 by 0x0a0) holds floored -14 .. -17 steps, fed
-    by the input DC blocker (state ring[07] stored at 0x019) and the blocker in the delay's feedback (state ring[09]
-    stored at 0x092, y in ring[76]), both stopped below 0. 'state += 2 when < 0' on the input one and 'state += 1 when y
-    < 0' on the feedback one bring the line to 0 in the model (from the emulator's idle states); both in the free tail."""
+    """Chorus -> Delay (プログラム 36、第 91 回): 実機に 250 ms の模様が残った (12 の刺激のうち 5、rms 52〜59、Build
+    0061): 遅延線 (0x093 が ERAM 16384 に書き、0x0a0 が 24384 で読む) が切り捨ての -14 .. -17 刻みを保つ。
+    もとは入力の DC ブロッカー (状態 ring[07] を 0x019 で格納) とディレイの帰還の中のブロッカー (状態 ring[09]
+    を 0x092 で格納、y は ring[76]) で、どちらも 0 より下で止まる。入力のものに「< 0 なら状態 += 2」、帰還のものに
+    「y < 0 なら状態 += 1」で、模型では線が 0 になる (エミュの無入力の状態から)。どちらも空いた尾に置く。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert BASE + len(words) - 1 == 0x0ca and img[0x019] & 0xffff00 == 0x080700 and img[0x092] & 0xffff00 == 0x080900
@@ -1579,13 +1578,13 @@ def hand36(words):
 
 
 def hand61(words):
-    """Keyboard Multi (program 61, round 91): the hardware kept a 100 ms pattern (2 of 12 stimuli, rms 30-33, Build 0061):
-    the delay (written at ERAM 16384 by 0x162, read at 19584 by 0x160) holds floored -12 .. -14 steps. Its feedback DC
-    blocker (state ring[0d] stored at 0x161, read as ring[0e] at 0x158 / 0x15c; y only in the scratch ring[75], then in
-    B from 0x15f to 0x169) has y below 0 with the state not negative, so a state-sign correction does nothing; 'state +=
-    1 when y < 0' leaves the line at one constant step (the model, from the emulator's idle states). The program ends at
-    0x16e with no room after the store: B (= y) is copied to the spare ring[44] at the free 0x167, and the correction runs
-    early in the next pass on ring[45] / ring[0e] (lsp_signfix.py EXTRA=167:104400 ORACLE=44,0d K=1)."""
+    """Keyboard Multi (プログラム 61、第 91 回): 実機に 100 ms の模様が残った (12 の刺激のうち 2、rms 30〜33、Build 0061):
+    ディレイ (0x162 が ERAM 16384 に書き、0x160 が 19584 で読む) が切り捨ての -12 .. -14 刻みを保つ。その帰還の DC
+    ブロッカー (状態 ring[0d] を 0x161 で格納、0x158 / 0x15c で ring[0e] として読む。y は作業用の ring[75] にだけあり、その後
+    0x15f から 0x169 まで B にある) は、状態が負でないまま y が 0 より下にあるので、状態の符号で直しても何も起きない。
+    「y < 0 なら状態 += 1」で線は一定の 1 刻みに留まる (模型、エミュの無入力の状態から)。プログラムは
+    0x16e で終わり、格納の後に場所がない: 空いた 0x167 で B (= y) を空きの ring[44] に写し、直しは
+    次のパスの早い所で ring[45] / ring[0e] に置く (lsp_signfix.py EXTRA=167:104400 ORACLE=44,0d K=1)。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert img[0x15f] == 0x64f520 and img[0x161] == 0x080d00 and img[0x16a] == 0x607e7f and img[0x167] == 0
@@ -1595,13 +1594,13 @@ def hand61(words):
 
 
 def hand49(words):
-    """3D Delay (program 49, rounds 90 / 91): the input DC blocker sits inside the delay's feedback (ring[0a] * 0.31 added
-    at its input; state ring[06] -> ring[05] stored at 0x019, y also stored to ring[07] at 0x020, which is what goes to
-    the ERAM write at 0x023 - and that write sweeps all of ERAM, so the whole ERAM fills with the floored -15 / -16 / -17
-    steps of a stuck y near -258). Round 90 tried 'state += 2 when the state < 0' (Build 0058): no change on the hardware
-    (2 of 12 left, as without it). Round 91: the state then stops at 0 with y still slightly below 0 (ERAM -16 for good);
-    'state += 1 when y < 0' (emulator ideal 05:07:1) leaves all 12 stimuli silent and 5 of them with nothing moving inside
-    (amount 2: 4 of 12 left, the dithering around 0 is too coarse). Same words as round 90, y = ring[07], k = 1."""
+    """3D Delay (プログラム 49、第 90 / 91 回): 入力の DC ブロッカーがディレイの帰還の中にある (ring[0a] * 0.31 が
+    その入力に足される。状態 ring[06] -> ring[05] を 0x019 で格納、y も 0x020 で ring[07] に格納し、それが
+    0x023 の ERAM の書き込みへ行く。その書き込みは ERAM 全体をなめるので、ERAM 全体が、-258 近くで張り付いた y の
+    切り捨ての -15 / -16 / -17 刻みで埋まる)。第 90 回は「状態 < 0 なら状態 += 2」を試した (Build 0058): 実機で変化なし
+    (12 のうち 2 が残り、なしと同じ)。第 91 回: すると状態は 0 で止まり、y はまだ少し 0 より下 (ERAM はずっと -16)。
+    「y < 0 なら状態 += 1」(エミュの理想 05:07:1) で、12 の刺激すべてが無音になり、そのうち 5 では中で何も動かない
+    (量 2 では 12 のうち 4 が残る。0 のまわりの揺らし / dithering が粗すぎる)。語は第 90 回と同じ、y = ring[07]、k = 1。"""
     img = [0] * (LAST + 1)
     img[BASE:BASE + len(words)] = words
     assert img[0x019] == 0x080500 and img[0x010] & 0xf8ffff == 0x208620 and img[0x020] == 0x28077f

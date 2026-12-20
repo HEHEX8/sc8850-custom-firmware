@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Hardware tests for the XG-mode firmware bugs of round 66 (docs/不具合候補.md #31-#34): five SMFs for MIDI IN A / USB
-port A, each starting with XG System On and ending with a GS reset.
+"""第 66 回の XG モードのファームのバグ (docs/不具合候補.md #31-#34) の実機の試験: MIDI IN A / USB の
+ポート A への SMF 5 つ。どれも XG System On で始まり、GS リセットで終わる。
 
-  SC8850_XG_BULK.mid     #31  part 1 multi-part bulk dump (08 00 00, 41 bytes: Strings, Note Shift +12, Reverb Send 127, Vibrato
-                              Rate +32 / Depth 127, Cutoff -16) then chords; then the same Cutoff / Vibrato / Reverb as single writes
-                              and chords again. Stock: the first chords are bright and without vibrato (the bulk is dropped after
-                              Dry Level), only the second are dull with a fast deep vibrato; both are Strings an octave up. Fixed: both dull.
-  SC8850_XG_DRUMEQ.mid   #32  Drum Setup 1 key 36 EQ Bass Gain 127 (30 24 20 7F) then kicks; Pitch Coarse back to 64 then kicks.
-                              Stock: the first kicks are 59 semitones up (a click); fixed: all normal.
-  SC8850_XG_PARTMODE.mid #33  part 10 Part Mode DRUMS1 (08 09 07 02), Drum Setup 1 key 36 Pitch Coarse 127, kicks; Pitch Coarse
-                              back, Drum Setup 2 key 36 Pitch Coarse 127, kicks. Stock: first kicks normal, second high (the part
-                              follows setup 2); fixed: first high, second normal.
-  SC8850_XG_BANK.mid     #34  part 1 Bank MSB 127 alone (08 00 01 7F) then notes on channel 1; part 2 Program Number 0 alone
-                              (08 01 03 00) then notes on channel 2. Stock (no fix): channel 1 stays piano (the MSB alone does
-                              nothing), channel 2 becomes a drum kit (the buffered MSB 127 is applied to another part).
-  SC8850_XG_WRAP.mid     #31  1500 part bulks (72 KB of SysEx, 30 s) then notes on channel 1. Stock: after about 1360 bulks the
-                              firmware jumps to address 0 and the module stops responding (POWER CYCLE needed); fixed: the notes play.
+  SC8850_XG_BULK.mid     #31  パート 1 のマルチパートの一括ダンプ (08 00 00、41 バイト: Strings、Note Shift +12、Reverb Send 127、Vibrato
+                              Rate +32 / Depth 127、Cutoff -16) の後に和音。次に同じ Cutoff / Vibrato / Reverb を 1 つずつの書き込みで送り
+                              また和音。純正: 最初の和音は明るくビブラートなし (一括は Dry Level の後で
+                              捨てられる)。2 つ目だけが、こもって速く深いビブラート。どちらも 1 オクターブ上の Strings。直した後: どちらもこもる。
+  SC8850_XG_DRUMEQ.mid   #32  Drum Setup 1 の鍵 36 の EQ Bass Gain 127 (30 24 20 7F) の後にキック。Pitch Coarse を 64 に戻してからキック。
+                              純正: 最初のキックは 59 半音上 (クリック音)。直した後: すべて普通。
+  SC8850_XG_PARTMODE.mid #33  パート 10 の Part Mode DRUMS1 (08 09 07 02)、Drum Setup 1 の鍵 36 の Pitch Coarse 127、キック。Pitch Coarse を
+                              戻し、Drum Setup 2 の鍵 36 の Pitch Coarse 127、キック。純正: 最初のキックは普通、2 つ目が高い (パートが
+                              セットアップ 2 に従う)。直した後: 最初が高く、2 つ目が普通。
+  SC8850_XG_BANK.mid     #34  パート 1 の Bank MSB 127 だけ (08 00 01 7F) の後にチャンネル 1 の音符。パート 2 の Program Number 0 だけ
+                              (08 01 03 00) の後にチャンネル 2 の音符。純正 (直しなし): チャンネル 1 はピアノのまま (MSB だけでは何も
+                              しない)。チャンネル 2 がドラムのキットになる (置いておいた MSB 127 が別のパートに当たる)。
+  SC8850_XG_WRAP.mid     #31  パートの一括 1500 個 (SysEx 72 KB、30 秒) の後にチャンネル 1 の音符。純正: 一括が約 1360 個で
+                              ファームが番地 0 へ跳び、本体が答えなくなる (電源の入れ直しが要る)。直した後: 音符が鳴る。
 
     local/venv/bin/python tools/hwtest/sc8850_hwtest_xgbugs.py OUTDIR
 """

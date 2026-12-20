@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Re-schedule a stretch of an EFX (LSP) program so that a DC-blocker correction fits inline (docs/LSP再配置ビルド検討.md, stage 1).
+"""EFX (LSP) のプログラムの一続きを並べ直し、DC ブロッカーの補正をその中に収める (docs/LSP再配置ビルド検討.md、段階 1)。
 
-The correction is the one lsp_fixsearch.py places in scattered free words: "if R[y] < 0 then R[s] += 2" at the end of the
-pass (the oracle). Here it is one contiguous piece, scheduled together with the program's own instructions of a region:
+補正は lsp_fixsearch.py が散らばった空き語に置くものと同じ: 周の終わりに "if R[y] < 0 then R[s] += 2"
+(手本 / oracle)。ここではそれを 1 つの続いたかたまりにし、ある区間のプログラム自身の命令と一緒に並べる:
 
     g  T = R[y]           f1 V = 2           f2 V += R[s]
-    J  jmp.nonneg T -> D  (J+1: delay slot, any word)   J+2: R[s] <- V (skipped when taken)   [pad]   D (even)
+    J  jmp.nonneg T -> D  (J+1: 遅延スロット / delay slot、どの語でもよい)   J+2: R[s] <- V (跳んだときは飛ばされる)   [詰め物]   D (偶数)
 
-The scheduler fills the region's slots left to right. Fixed in place: the firmware's parameter slots, ERAM transfers,
-audio in / out, jumps, and every word outside the region. Bits 16-18 (ERAM address digits) are a positional layer: every
-slot keeps its digits, whatever word lands there. Rules kept for each placed word (decode from lsp_sim):
-  - ring cells, c1 / c2 / tap: the original order of every pair of accesses where one writes;
-  - accumulators: a source read (A / B / raw A) sees the accumulator after slot t-3, an accumulate sees it after t-1;
-    both must see the same producing word as in the stock program;
-  - imm50: the word before must carry the same memory field; write-start detection (pc-8 / pc-9 of an ERAM write) kept;
-  - skipped words (the store, the pad) outside every ERAM window (the hardware takes the window in executed order).
-Every schedule found is judged by lsp_sim: stock + ideal correction (oracle) == relaid image, random input / ring / ERAM.
+並べ手 (scheduler) は区間の枠を左から右へ埋める。動かさないもの: ファームのパラメーターの枠、ERAM の転送、
+音の入出力、跳び、区間の外のすべての語。ビット 16-18 (ERAM のアドレスの桁) は位置に付いた層: どの
+枠も、そこへどの語が来ても自分の桁を保つ。置く語ごとに守る決まり (解釈は lsp_sim から):
+  - リングの升、c1 / c2 / tap: 片方が書く 2 つのアクセスの組はすべて元の順を保つ。
+  - 累算器: 源の読み (A / B / 生の A) は枠 t-3 のあとの累算器を見、累算は t-1 のあとを見る。
+    どちらも純正のプログラムと同じ、値を作った語を見なければならない。
+  - imm50: 前の語が同じメモリーの欄を持つこと。書きの始まりの検出 (ERAM の書きの pc-8 / pc-9) を保つ。
+  - 飛ばされる語 (蓄え、詰め物) は ERAM のどの窓の外にも置く (実機は実行した順で窓を取る)。
+見つけた並びはどれも lsp_sim で判定する: 純正 + 理想の補正 (oracle) == 並べ直した像、入力・リング・ERAM はでたらめ。
 
     local/venv/bin/python tools/dsp/lsp_relayout.py 63 --fix 16,10 [--pre 76,32,B,A,15b,167,169,16a,16c,16e]
         [--from 16] [--to 15a] [--width 24,32,40] [--nodes 50000] [--found 3] [--out img.json]
@@ -47,20 +47,20 @@ def is_wstart(x):
 
 
 def is_eram(w):
-    """an ERAM transfer (lsp_sim marks them only when a whole image is loaded): a read slot, or the write latch with a source"""
+    """ERAM の転送 (lsp_sim は像を丸ごと読んだときだけ印を付ける): 読みの枠か、源を持つ書きの保持 (latch)"""
     o = decode(w & 0xffffff)
     return o.op == 'sp' and o.src is not None and (S_RD0 <= o.slot <= S_RD0 + 3 or o.slot == S_WLATCH)
 
 
 def effects(w, prev_mem):
-    """(reads, writes, delayed-read acc, live-read acc, written acc) of one word; resources are strings."""
+    """1 語の (読むもの, 書くもの, 遅れて読む累算器, じかに読む累算器, 書く累算器)。資源は文字列。"""
     o = decode(w & 0xffffff)
     rd, wr = set(), set()
     if o.op is None:
         return rd, wr, None, None, None
     dacc = {'A': 'A', 'R': 'A', 'B': 'B'}.get(o.src)
     if o.op == 'sp' and (S_RD0 <= o.slot <= S_RD0 + 3 or o.slot == S_IN or (o.slot == S_TAP and o.src != 'R')):
-        dacc = None                 # the source is replaced by the ERAM / audio word (S_TAP uses raw A only)
+        dacc = None                 # 源は ERAM・音の語に置き換わる (S_TAP は生の A だけを使う)
     acc = 'B' if o.accB else 'A'
     live = acc if (o.writes and not o.replace) else None
     wacc = acc if o.writes else None
@@ -91,30 +91,30 @@ def effects(w, prev_mem):
         elif s == S_IN:
             wr.add('r7e')
         if is_eram(w):
-            rd |= {'eram', 'tap'}           # (the tap offset matters only for a tap read; kept for every transfer)
+            rd |= {'eram', 'tap'}           # (tap のずれは tap の読みでだけ効くが、どの転送でも保つ)
             wr.add('eram')
     return rd, wr, dacc, live, wacc
 
 
 class Item:
     def __init__(self, name, word, pc=None):
-        self.name, self.word, self.pc = name, word, pc     # pc: stock slot (None for a correction word)
+        self.name, self.word, self.pc = name, word, pc     # pc: 純正での枠 (補正の語なら None)
         self.rd = self.wr = set()
         self.dacc = self.live = self.wacc = None
-        self.dprod = self.lprod = None                    # required producers (item names; None = none in the pass)
-        self.prev_mem = None                              # imm50: required memory field of the word before
+        self.dprod = self.lprod = None                    # 要る値の作り手 (項目の名前。None = その周にはない)
+        self.prev_mem = None                              # imm50: 前の語に要るメモリーの欄
         self.preds = set()
-        self.maybe = False                                # a parameter slot whose coefficient may be 0 (then no write)
+        self.maybe = False                                # 係数が 0 になりうるパラメーターの枠 (そのときは書かない)
 
 
 def last_after(state, it):
-    """producer state of an accumulator: (last word that surely writes it, words after it that may write it)"""
+    """累算器の作り手の状態: (確かに書く最後の語, そのあとで書くかもしれない語)"""
     d, ms = state
     return (d, ms + (it.name,)) if it.maybe else (it.name, ())
 
 
 def param_ccs(n):
-    """{slot: set of coefficient bytes} the firmware writes into program n (local/analysis/lsp_params.json)"""
+    """ファームがプログラム n へ書く {枠: 係数のバイトの集合} (local/analysis/lsp_params.json)"""
     idx = json.load(open(os.path.join(B.LSPDIR, 'index.json')))['programs']
     types = [u['type'] for p in idx if p['program'] == n for u in p['usedBy']]
     P = json.load(open(os.path.join(B.ROOT, 'local', 'analysis', 'lsp_params.json')))
@@ -127,7 +127,7 @@ def param_ccs(n):
 
 
 def producers(seq, acc_of):
-    """For a layout seq (list of item or None per slot 0..WORDS-1): name of the last writer of each acc at or before t."""
+    """配置 seq (枠 0..WORDS-1 ごとの項目 または None の並び) で、t まで (t を含む) の各累算器の最後の書き手の名前。"""
     last = {'A': (None, ()), 'B': (None, ())}
     out = []
     for it in seq:
@@ -140,8 +140,8 @@ def producers(seq, acc_of):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('prog', type=int)
-    ap.add_argument('--fix', required=True, help='y,s (hex ring cells during the pass, as lsp_fixsearch)')
-    ap.add_argument('--pre', help='a placed correction "y,s,T,V,g,f1,f2,J,S,dest" (lsp_fixsearch PRE)')
+    ap.add_argument('--fix', required=True, help='y,s (周の間のリングの升、16 進。lsp_fixsearch と同じ)')
+    ap.add_argument('--pre', help='置いた補正 "y,s,T,V,g,f1,f2,J,S,dest" (lsp_fixsearch の PRE)')
     ap.add_argument('--from', dest='lo', default=None)
     ap.add_argument('--to', dest='hi', default=None)
     ap.add_argument('--width', default='24,32,40')
@@ -149,7 +149,7 @@ def main():
     ap.add_argument('--found', type=int, default=3)
     ap.add_argument('--samples', type=int, default=1800)
     ap.add_argument('--out')
-    ap.add_argument('--base', help='a result of an earlier run (--out): its image is the start, its region stays fixed')
+    ap.add_argument('--base', help='前の走りの結果 (--out): その像から始め、その区間は動かさない')
     a = ap.parse_args()
     yc, sc = (int(x, 16) for x in a.fix.split(','))
 
@@ -166,17 +166,17 @@ def main():
         pre = (int(f[0], 16), int(f[1], 16), f[2], f[3]) + tuple(int(x, 16) for x in f[4:])
         prog = place(prog, *pre)
         fixed_extra = {x for x in pre[4:] if x is not None}
-        fixed_extra |= set(range(pre[7], pre[9]))            # J .. dest: the jump, its delay slot, the skipped words
-    others = []                                               # corrections already in the image (oracle pairs)
+        fixed_extra |= set(range(pre[7], pre[9]))            # J .. dest: 跳び、その遅延スロット、飛ばされる語
+    others = []                                               # 像に既にある補正 (oracle の組)
     if a.base:
         r = json.load(open(a.base))[0]
         prog = [0] * B.BASE + [int(x, 16) for x in r['program']]
         fixed_extra |= set(range(r['lo'], r['hi']))
         others = [tuple(x) for x in r.get('fixes', [])]
-    full = B.full(prog[B.BASE:], fw)                         # 384 words: head 0-9, program, framework 0x170-
+    full = B.full(prog[B.BASE:], fw)                         # 384 語: 頭 0-9、プログラム、枠組み 0x170-
     dig = [x & DIG for x in full]
 
-    # windows of ERAM transfers (static: no jumps inside any window in these programs)
+    # ERAM の転送の窓 (静的: これらのプログラムではどの窓の中にも跳びはない)
     L0 = Lsp(full)
     acc_pcs = [pc for pc, o in enumerate(L0.ins) if o.eread or o.ewrite]
     win = set()
@@ -199,7 +199,7 @@ def main():
             return True
         return False
 
-    # stock items and their required producers / order
+    # 純正の項目と、それに要る作り手・順
     items = {}
     seq0 = []
     for pc in range(WORDS):
@@ -231,7 +231,7 @@ def main():
             it.lprod = prod0[pc - 1][it.live] if pc >= 1 else (None, ())
 
     def order_preds(region_items, all_seq):
-        """for each region item: the names of items (anywhere) that must come before it."""
+        """区間の項目ごとに、その前に来なければならない項目 (どこにあってもよい) の名前。"""
         names = [it.name for it in all_seq if it is not None]
         pos = {it.name: k for k, it in enumerate([i for i in all_seq if i is not None])}
         lst = [i for i in all_seq if i is not None]
@@ -246,13 +246,13 @@ def main():
             res[it.name] = pr
         return res, names
 
-    # correction items (T, V)
+    # 補正の項目 (T, V)
     def fix_items(T, V):
         ys, ss = 'r%02x' % yc, 'r%02x' % sc
         g = Item('g', (0x20 | (0x40 if T == 'B' else 0)) << 16 | (0x80 | yc) << 8 | 0x20)
         f1 = Item('f1', (0x20 | (0x40 if V == 'B' else 0)) << 16 | 0x0102)
         f2 = Item('f2', (0x40 if V == 'B' else 0) << 16 | (0x80 | sc) << 8 | 0x20)
-        J = Item('J', 0xd06e00 if T == 'B' else 0xc86e00)              # destination byte filled when placed
+        J = Item('J', 0xd06e00 if T == 'B' else 0xc86e00)              # 跳び先のバイトは置いたときに埋める
         S = Item('S', (0x10 if V == 'B' else 0x08) << 16 | sc << 8)
         g.rd, g.wr, g.wacc = {ys}, set(), T
         f1.rd, f1.wr, f1.wacc = set(), set(), V
@@ -261,11 +261,11 @@ def main():
         S.rd, S.wr, S.dacc, S.dprod = set(), {ss}, V, ('f2', ())
         return [g, f1, f2, J, S], ys, ss
 
-    # every program access of y (writes) / s (any) must be before the correction: the region must start after them
+    # プログラムの y (書き) / s (すべて) へのアクセスは補正より前でなければならない: 区間はそれらのあとから始める
     ys, ss = 'r%02x' % yc, 'r%02x' % sc
     last_y = max([it.pc for it in seq0 if it and ys in it.wr and B.BASE <= it.pc <= B.LAST] or [B.BASE])
     last_s = max([it.pc for it in seq0 if it and (ss in it.wr or ss in it.rd) and B.BASE <= it.pc <= B.LAST] or [B.BASE])
-    print('%d %s: last write of %s at %03x, last access of %s at %03x' % (a.prog, name, ys, last_y, ss, last_s))
+    print('%d %s: %s の最後の書き %03x、%s の最後のアクセス %03x' % (a.prog, name, ys, last_y, ss, last_s))
 
     lo0 = int(a.lo, 16) if a.lo else max(last_y, last_s) - 8
     hi0 = int(a.hi, 16) if a.hi else B.LAST + 1
@@ -279,7 +279,7 @@ def main():
     rnd = random.Random(7)
     variants = [{}, {k: max(v) for k, v in ccs.items()}, {k: min(v) for k, v in ccs.items()}]
     variants += [{k: rnd.choice(sorted(v)) for k, v in ccs.items()} for _ in range(2)]
-    print('parameter slots %d (%d may switch an accumulator write off), coefficient variants %d' % (
+    print('パラメーターの枠 %d (累算器の書きを止めうるもの %d)、係数の組 %d' % (
         len(ccs), sum(1 for it in items.values() if it.maybe), len(variants)))
 
     def with_cc(img, var):
@@ -309,7 +309,7 @@ def main():
 
     stock_full = B.full(([0] * (B.LAST + 1))[B.BASE:], fw)
     ref_img = list(full)
-    if pre or a.base:   # the oracle reference: stock program (the placed pre correction is replaced by its oracle)
+    if pre or a.base:   # 手本 (oracle) の基準: 純正のプログラム (置いた pre の補正は、その oracle に置き換える)
         sp = [0] * (B.LAST + 1)
         sp[B.BASE:B.BASE + len(w)] = w
         ref_img = B.full(sp[B.BASE:], fw)
@@ -343,7 +343,7 @@ def main():
                     if len(found) >= a.found:
                         break
                 else:
-                    print('  schedule at lo=%03x hi=%03x %s%s differs from the oracle in lsp_sim' % (lo, hi, T, V))
+                    print('  lo=%03x hi=%03x %s%s の並びは lsp_sim で oracle と違う' % (lo, hi, T, V))
                     if os.environ.get('RELAYOUT_DUMPBAD'):
                         json.dump({'lo': lo, 'hi': hi, 'desc': desc, 'program': ['%06x' % x for x in img[B.BASE:B.LAST + 1]]},
                                   open(os.environ['RELAYOUT_DUMPBAD'], 'w'))
@@ -351,13 +351,13 @@ def main():
                 break
         if len(found) >= a.found:
             break
-    print('regions tried %d, found %d, %.0f s' % (tried, len(found), time.time() - t0))
+    print('試した区間 %d、見つけた数 %d、%.0f 秒' % (tried, len(found), time.time() - t0))
     if a.out and found:
         json.dump(found, open(a.out, 'w'), indent=1)
 
 
 def place(p, yc_, sc_, T, V, g, f1, f2, J, S, dest):
-    """lsp_fixsearch.py's scattered correction (the PRE form)."""
+    """lsp_fixsearch.py の散らばった補正 (PRE の形)。"""
     p = list(p)
     d = lambda pc: p[pc] & DIG
     if g is not None:
@@ -370,28 +370,28 @@ def place(p, yc_, sc_, T, V, g, f1, f2, J, S, dest):
 
 
 def schedule(full, dig, seq0, items, lo, hi, anchored, fix, order_preds, win, wstart_pos, ys, ss, max_nodes):
-    """DFS over slots lo..hi-1. Returns (image, description) or None."""
+    """枠 lo..hi-1 を深さ優先で探す (DFS)。(像, 説明) か None を返す。"""
     region = [seq0[pc] for pc in range(lo, hi) if seq0[pc] is not None and not anchored(pc)]
     anchors = {pc: seq0[pc] for pc in range(lo, hi) if anchored(pc)}
     nslots = hi - lo - len(anchors)
-    if len(region) + 4 > nslots:          # g f1 f2 J S + the skipped slots: at least 4 more slots than the region's words
+    if len(region) + 4 > nslots:          # g f1 f2 J S + 飛ばされる枠: 区間の語より少なくとも 4 枠多く要る
         return None
     preds, _ = order_preds(region, seq0)
     rnames = {it.name for it in region} | {it.name for it in anchors.values() if it}
     for it in region:
-        preds[it.name] &= rnames           # predecessors outside the region are before lo already
+        preds[it.name] &= rnames           # 区間の外の先行するものは、もう lo より前にある
     for pc, it in anchors.items():
         if it is not None:
             preds[it.name] = order_preds([it], seq0)[0][it.name] & {r.name for r in region}
     fixmap = {f.name: f for f in fix}
-    # the correction comes after every program access in the region of y (writes) and s (any)
+    # 補正は、区間の中のプログラムの y (書き) と s (すべて) へのアクセスのすべてより後に来る
     after_prog = {it.name for it in region + [x for x in anchors.values() if x] if (ys in it.wr) or (ss in it.wr) or (ss in it.rd)}
     preds['g'] = {n for n in after_prog if ys in (items[n].wr)}
     preds['f2'] = {n for n in after_prog if ss in items[n].wr} | {'f1'}
     preds['S'] = set(after_prog) | {'f2'}
     preds['f1'] = set()
     preds['J'] = {'g'}
-    # program accesses of y / s after the region would see the correction early (oracle at the end of the pass)
+    # 区間より後のプログラムの y / s へのアクセスは、補正を早く見てしまう (oracle は周の終わり)
     for pc in range(hi, B.LAST + 1):
         it = seq0[pc]
         if it and ((ys in it.wr) or (ss in it.wr) or (ss in it.rd)):
@@ -402,7 +402,7 @@ def schedule(full, dig, seq0, items, lo, hi, anchored, fix, order_preds, win, ws
         if not anchored(pc):
             seq[pc] = None
     last = {'A': (None, ()), 'B': (None, ())}
-    hist = []                       # producers after each slot (prefix up to lo computed once)
+    hist = []                       # 各枠のあとの作り手 (lo までの前置きは 1 回だけ計算)
     for pc in range(lo):
         it = seq[pc]
         if it is not None and it.wacc:
@@ -410,9 +410,9 @@ def schedule(full, dig, seq0, items, lo, hi, anchored, fix, order_preds, win, ws
         hist.append(dict(last))
     placed = set()
     nodes = [0]
-    jinfo = {}                      # J slot -> (S slot, dest)
+    jinfo = {}                      # J の枠 -> (S の枠, 跳び先)
 
-    def prod_before(t, acc):        # last writer at or before slot t
+    def prod_before(t, acc):        # 枠 t まで (t を含む) の最後の書き手
         return hist[t][acc] if t >= 0 else (None, ())
 
     def ok_at(it, t):
@@ -453,8 +453,8 @@ def schedule(full, dig, seq0, items, lo, hi, anchored, fix, order_preds, win, ws
             if todo:
                 return None
             ok, n = True, 0
-            for u in range(hi, WORDS):     # every word after the region still sees its producers (a read reaches back
-                                           # past any number of words that leave the accumulator alone)
+            for u in range(hi, WORDS):     # 区間より後の語も、まだ自分の作り手を見る (読みは、累算器に触らない
+                                           # 語をいくつでも越えてさかのぼる)
                 it = seq[u]
                 if it is not None and not ok_at(it, u):
                     ok = False
@@ -483,7 +483,7 @@ def schedule(full, dig, seq0, items, lo, hi, anchored, fix, order_preds, win, ws
             if it is not None and r is None:
                 placed.discard(it.name)
             return r
-        if t in forced:                     # S at J+2, the pad (skipped) slot
+        if t in forced:                     # J+2 の S、詰め物 (飛ばされる) の枠
             want = forced[t]
             if want == 'S':
                 it = fixmap['S']
@@ -502,7 +502,7 @@ def schedule(full, dig, seq0, items, lo, hi, anchored, fix, order_preds, win, ws
             r = rec(t + 1, todo, forced)
             pop()
             return r
-        # candidates: stock order first, then the correction, then an empty slot
+        # 候補: まず純正の順、次に補正、次に空きの枠
         cands = [n for n in todo if n not in ('S',)]
         cands.sort(key=lambda n: (allitems[n].pc if allitems[n].pc is not None else 10000 + ['g', 'f1', 'f2', 'J'].index(n)))
         for n in cands:

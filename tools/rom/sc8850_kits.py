@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The SC-8850's drum kits as the firmware sets them up: for every program of a map on the drum
-part, the kit the firmware copies into work RAM (key -> tone record, level, pitch, group, pan,
-reverb, chorus, delay, flags). Read from the running firmware's RAM (88lib), not from audio.
+"""ファームが組み立てたとおりの SC-8850 のドラム・キット: マップのプログラムごとに、ドラム・パートで
+ファームが作業 RAM に写すキット (鍵 -> 音色のレコード、レベル、ピッチ、グループ、パン、
+リバーブ、コーラス、ディレイ、旗)。音からでなく、動いているファームの RAM (88lib) から読む。
 
     local/venv/bin/python tools/rom/sc8850_kits.py --lsb 4 > local/definitions/kits_8850map.json
 """
@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import toolpath  # noqa: E402,F401
 import xp_probe as X  # noqa: E402
 
-KIT_RAM = 0x4d79c             # drum setup of part A10: refs u16 x128, then 8 x 128 bytes, then the name
+KIT_RAM = 0x4d79c             # パート A10 のドラムの設定: 参照 u16 x128、その後に 8 x 128 バイト、その後に名前
 ARRAYS = ('level', 'pitch', 'group', 'pan', 'reverb', 'chorus', 'delay', 'flags')
 
 
@@ -46,7 +46,7 @@ def main():
     a = ap.parse_args()
     with ThreadPoolExecutor(8) as ex:
         kits = list(ex.map(lambda p: dump(a.msb, a.lsb, p), range(128)))
-    # a program the map has no kit for leaves the previous (default) kit: keep distinct ones
+    # マップにキットのないプログラムは前の (既定の) キットを残す: 異なるものだけを保つ
     out, seen = [], {}
     for k in kits:
         sig = json.dumps(k['refs']) + k['name']
@@ -55,7 +55,7 @@ def main():
         seen[sig] = k['program']
         out.append(k)
     json.dump(out, sys.stdout)
-    print(f'{len(out)} kits: ' + ', '.join(f"{k['program']}:{k['name']}" for k in out), file=sys.stderr)
+    print(f'キット {len(out)} 個: ' + ', '.join(f"{k['program']}:{k['name']}" for k in out), file=sys.stderr)
 
 
 if __name__ == '__main__':

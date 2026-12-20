@@ -46,7 +46,7 @@ cloop:  jsr     @r5                 ; 16 ロング (r2 + 60 .. r2 から r1 へ)
 
 
 def image_patches(img):
-    assert img[HOOK - BASE:HOOK - BASE + len(HOOK_ORIG)] == HOOK_ORIG, 'lcd flush loop'
+    assert img[HOOK - BASE:HOOK - BASE + len(HOOK_ORIG)] == HOOK_ORIG, '液晶への転送のループが違う'
     assert all(b == 0xff for b in img[ORG - BASE:LIMIT - BASE]), 'not free'
     assert LONGS % 16 == 0
     code, _ = SA.assemble(ORG, CODE.format(dst=DST, src=SRC, n=LONGS // 16, send=SEND))

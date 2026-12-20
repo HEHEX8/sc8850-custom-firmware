@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Which firmware table each partial parameter uses: patches Piano 1 (4-partial tone record 0, data ROM
-0xa5100; only partial 1 enabled) so that one partial byte takes several values, boots, plays a note,
-and records which addresses of the internal ROM tables (0x3800-0x5f00) and the data ROM curve tables
-(0x12646e-0x12906e) are read, keeping the reading instructions whose address depends on the value.
+"""パーシャルのパラメーターごとに、ファームのどの表を使うかを調べる。Piano 1 (4 パーシャルの音色の記録 0、データ ROM
+0xa5100、パーシャル 1 だけを有効) に当てて、パーシャルの 1 バイトにいくつかの値を入れ、起動して音を 1 つ鳴らし、
+内蔵 ROM の表 (0x3800-0x5f00) とデータ ROM のカーブの表 (0x12646e-0x12906e) のどの番地が読まれたかを記録する。
+値によって読む番地が変わる読み取りの命令だけを残す。
 
     local/venv/bin/python tools/rom/sc8850_partial_tables.py OUT.json [--jobs 9]
 """
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import toolpath  # noqa: E402,F401
 import xp_probe as X  # noqa: E402
 
-RECORD = 0xa5100            # Piano 1 (4-partial tones, 0x1e8 bytes: header 0x30, partials at +0x30 +0x9e +0x10c +0x17a)
+RECORD = 0xa5100            # Piano 1 (4 パーシャルの音色、0x1e8 バイト: 頭 0x30、パーシャルは +0x30 +0x9e +0x10c +0x17a)
 P1 = RECORD + 0x30
 VALUES = (0, 16, 40, 64, 90, 127)
 RANGES = [(0x3800, 0x5f00), (0xe2646e, 0xe2906e)]

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Free voices of the SC-8850 through a song, in the emulator: plays SONG.mid (SMF port meta -> USB ports A-D) and reads
-the firmware's free-voice count (RAM 0x10004ac, out of 128; ASGN steals a voice for every note-on once it is 0, which
-is what makes dense songs drag: docs/解析記録.md rounds 56-58) every --every seconds. Prints the minimum per span of
---span seconds and the share of samples with fewer than --low free voices.
+"""曲を通した SC-8850 の空きボイスをエミュで見る。SONG.mid を鳴らし (SMF のポートのメタ -> USB のポート A-D)、
+ファームの空きボイス数 (RAM 0x10004ac、128 のうち。0 になると ASGN がノートオンのたびにボイスを奪い、
+これが密な曲のもたつきの元: docs/解析記録.md 第 56-58 回) を --every 秒ごとに読む。--span 秒の区間ごとの最小と、
+空きが --low より少ない標本の割合を出す。
 
     local/venv/bin/python tools/hwtest/sc8850_voicecheck.py SONG.mid [--every 0.05] [--span 8] [--low 10]
 
-A song stays clear of voice stealing when the minimum keeps above 0; aim for a margin (e.g. 10).
+最小が 0 より上に保たれれば、その曲はボイスの奪い合い (voice stealing) を起こさない。余裕 (例 10) を目安にする。
 """
 import argparse
 import os
@@ -53,8 +53,8 @@ def main():
     per = int(a.span / a.every)
     for i in range(0, len(v), per):
         chunk = v[i:i + per]
-        print(f'{i * a.every:6.1f}-{(i + len(chunk)) * a.every:6.1f} s  free voices min {min(chunk):3d}  mean {sum(chunk) / len(chunk):5.1f}')
-    print(f'overall min {min(v)}, samples below {a.low}: {sum(1 for x in v if x < a.low)} of {len(v)}, at 0: {sum(1 for x in v if x == 0)}')
+        print(f'{i * a.every:6.1f}-{(i + len(chunk)) * a.every:6.1f} s  空きボイス 最小 {min(chunk):3d}  平均 {sum(chunk) / len(chunk):5.1f}')
+    print(f'全体の最小 {min(v)}、{a.low} 未満の標本: {len(v)} のうち {sum(1 for x in v if x < a.low)}、0 の標本: {sum(1 for x in v if x == 0)}')
 
 
 if __name__ == '__main__':

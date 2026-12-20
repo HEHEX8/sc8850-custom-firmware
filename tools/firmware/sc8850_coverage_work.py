@@ -1,4 +1,4 @@
-"""Coverage workloads for the SC-8850 firmware: each job boots the board with read and code traces on."""
+"""SC-8850 のファームの網羅率 (coverage) のための負荷: どの仕事も、読みとコードの記録を入れて基板を起動する。"""
 import sys, json, os, subprocess, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import toolpath  # noqa: E402,F401
@@ -12,7 +12,7 @@ def sx(b): return bytes(b)
 BTN = {n: i for i, n in enumerate('Edit PartLeft PartRight Drum Variation Instrument Effects Exit Enter Shift Solo '
                                       'Mute Dec Inc F1 F2 F3 F4 InstMap ValuePush PreviewPush'.split())}
 def base():
-    # traces run from power-on (XPTRACE_COVER=1, set in run()); the script must not clear them
+    # 記録は電源投入から走る (XPTRACE_COVER=1、run() で置く)。台本はそれを消してはならない
     s = X.Script(); s.lines.append('writes 0'); s.wait(2.0); s.reset(); return s
 def press(s, *names, hold=0.1, after=0.3):
     for n in names: s.lines.append(f'button {BTN[n]} 1'); s.wait(0.05)
@@ -21,18 +21,18 @@ def press(s, *names, hold=0.1, after=0.3):
     s.wait(after)
 def panel():
     s = base()
-    # demo: SHIFT+EDIT, then each song (encoder) with ENTER, ENTER; songs run to the end
+    # デモ: SHIFT+EDIT、次にそれぞれの曲を (エンコーダーで) ENTER、ENTER で。曲は終わりまで鳴らす
     for song, length in ((0, 120), (1, 140), (2, 62)):
         press(s, 'Shift', 'Edit'); s.lines.append(f'encoder {song}'); s.wait(0.2)
         press(s, 'Enter'); press(s, 'Enter'); s.wait(length); press(s, 'Exit'); press(s, 'Exit')
-    # preview of every program of the 8850 map on part A, and with SHIFT (the phrase)
+    # パート A で 8850 のマップのすべてのプログラムの試聴、SHIFT つきでも (フレーズ)
     s.midi(bytes([0xB0, 0, 0])); s.midi(bytes([0xB0, 32, 4]))
     for pc in range(128):
         s.midi(bytes([0xC0, pc])); s.wait(0.05); press(s, 'PreviewPush', hold=0.6, after=0.1)
         press(s, 'Shift', 'PreviewPush', hold=0.1, after=4.0); press(s, 'PreviewPush', hold=0.05, after=0.2)
-    # drum preview
+    # ドラムの試聴
     press(s, 'Drum'); press(s, 'PreviewPush', hold=0.5); press(s, 'Shift', 'PreviewPush', after=4.0); press(s, 'PreviewPush'); press(s, 'Exit')
-    # menu walk: every top button, every F page, value changes, encoder push
+    # メニューを歩く: すべての上のボタン、すべての F のページ、値の変更、エンコーダーの押し込み
     for top in ('Edit', 'Effects', 'Drum', 'Instrument', 'InstMap', 'Variation', 'Solo', 'Mute', 'PartLeft', 'PartRight'):
         for shift in (False, True):
             press(s, *(('Shift', top) if shift else (top,)))
@@ -59,7 +59,7 @@ def allsel():
         for msb in range(128):
             s.midi(sx([0xB0, 0, msb])); s.midi(sx([0xB0, 32, lsb]))
             for pc in range(128): s.midi(sx([0xC0, pc])); s.wait(0.002)
-    # LSB 119 / GM2 / user banks
+    # LSB 119 / GM2 / ユーザーのバンク
     for lsb, msb in ((119, 0), (0, 120), (0, 121), (0, 64), (0, 65)):
         s.midi(sx([0xB0, 0, msb])); s.midi(sx([0xB0, 32, lsb]))
         for pc in range(128): s.midi(sx([0xC0, pc])); s.wait(0.002); note(s, 0, 60, 100, 0.01, 0.002)
@@ -102,7 +102,7 @@ def params():
             s.wait(0.003)
         s.wait(0.002)
     note(s, 0, 60, 100); note(s, 9, 38, 100)
-    # data requests (RQ1) for every parameter
+    # すべてのパラメーターのデータの要求 (RQ1)
     for p in PIDS[::3]:
         ad = int(p['address'].lower().replace('x', '0'), 16)
         b = [ad >> 16, (ad >> 8) & 0xff, ad & 0xff, 0, 0, p['size']]
@@ -123,7 +123,7 @@ def controllers():
             note(s, ch, 60, 100, 0.02)
         s.midi(sx([0xE0|ch, 0, 127])); s.midi(sx([0xD0|ch, 127])); s.midi(sx([0x90|ch, 60, 100])); s.midi(sx([0xA0|ch, 60, 127])); s.wait(0.05); s.midi(sx([0x80|ch, 60, 64])); s.midi(sx([0xE0|ch, 0, 64]))
         for cc in (120, 121, 123, 124, 125, 126, 127): s.midi(sx([0xB0|ch, cc, 0])); s.wait(0.01)
-    # polyphony overflow, mono, legato, portamento
+    # 同時発音数のあふれ、モノ、レガート、ポルタメント
     s.midi(sx([0xB0, 65, 127])); s.midi(sx([0xB0, 5, 40])); s.midi(sx([0xB0, 126, 1]))
     for k in range(40, 80): s.midi(sx([0x90, k, 100])); s.wait(0.01)
     for k in range(40, 80): s.midi(sx([0x80, k, 0]))
@@ -150,13 +150,13 @@ def modes():
             for pc in range(0, 128, 7): s.midi(sx([0xC0, pc])); note(s, 0, 60, 100, 0.02, 0.005)
             s.midi(sx([0xB9, 0, msb])); s.midi(sx([0xB9, 32, lsb]))
             for pc in range(0, 128, 8): s.midi(sx([0xC9, pc])); note(s, 9, 38, 100, 0.02, 0.005)
-        # XG parameter changes in XG mode
+        # XG モードでの XG のパラメーターの変更
         for a in ((0, 0, 0), (2, 1, 0), (2, 1, 0x20), (2, 1, 0x40), (8, 0, 1), (8, 0, 7), (8, 0, 0x18), (0x30, 0, 0), (0x31, 0, 0)):
             s.midi(bytes([0xF0, 0x43, 0x10, 0x4C, *a, 0x40, 0xF7])); s.wait(0.01)
-        s.midi(bytes([0xF0, 0x41, 0x10, 0x42, 0x12, 0x10, 0x00, 0x00, 0x00, 0x70, 0xF7]))   # bad checksum
-        s.midi(bytes([0xF0, 0x41, 0x10, 0x45, 0x12, 0x10, 0x00, 0x00, 0x41, 0x42, 0x43, 0x6a, 0xF7]))   # SC-55 LCD text
-        s.midi(bytes([0xF0, 0x41, 0x10, 0x45, 0x12, 0x10, 0x01, 0x00] + [0x1f] * 64 + [0x00, 0xF7]))   # LCD bitmap
-        s.midi(bytes([0xF0, 0x41, 0x10, 0x16, 0x12, 0x10, 0x00, 0x00, 0x00, 0x70, 0xF7]))   # MT-32 style
+        s.midi(bytes([0xF0, 0x41, 0x10, 0x42, 0x12, 0x10, 0x00, 0x00, 0x00, 0x70, 0xF7]))   # チェックサムの誤り
+        s.midi(bytes([0xF0, 0x41, 0x10, 0x45, 0x12, 0x10, 0x00, 0x00, 0x41, 0x42, 0x43, 0x6a, 0xF7]))   # SC-55 の液晶の文字
+        s.midi(bytes([0xF0, 0x41, 0x10, 0x45, 0x12, 0x10, 0x01, 0x00] + [0x1f] * 64 + [0x00, 0xF7]))   # 液晶のビットマップ
+        s.midi(bytes([0xF0, 0x41, 0x10, 0x16, 0x12, 0x10, 0x00, 0x00, 0x00, 0x70, 0xF7]))   # MT-32 の形
     return s
 def run(job):
     name, s = job

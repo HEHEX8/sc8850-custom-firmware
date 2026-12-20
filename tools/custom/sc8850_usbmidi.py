@@ -1,45 +1,45 @@
 #!/usr/bin/env python3
-"""Class-compliant USB MIDI for the SC-8850 (custom firmware): the USB / MIDI sub-MCU's descriptors are changed so that
-the module enumerates as a standard USB-MIDI device (Audio class, MIDIStreaming) and works without Roland's driver on
-macOS, Windows and Linux.
+"""SC-8850 のクラスコンプライアントの USB MIDI (改造ファーム): USB・MIDI の副 MCU のディスクリプター (descriptor) を変え、
+音源を標準の USB-MIDI 機器 (Audio クラス、MIDIStreaming) として列挙させ、macOS・Windows・Linux で Roland のドライバーなしに
+動かす。
 
-Why only descriptors: the sub-MCU (Mitsubishi M37640, program sent by the SH at start-up from program ROM 0x50674,
-tools/firmware/m740_dis.py) already moves standard USB-MIDI event packets (4 bytes: cable / CIN, up to 3 MIDI bytes) between the
-bulk endpoints and the SH (Master CPU Bus Interface, DBB0 / DBB1), which is what Linux has always treated it as
-(snd-usb-audio: QUIRK_MIDI_FIXED_ENDPOINT on interface 2, 6 cables: Part A-D, MIDI 1, MIDI 2). The stock descriptors just
-declare a vendor-specific class (FF / 00 / FF) on interface 2 (alt 0: bulk OUT 1 / IN 1, alt 1: interrupt IN), which
-needs the Roland driver. The IN packets are zero-padded to 64 bytes at each SOF (sub-MCU 0x0ea9), which hosts ignore
-(CIN 0).
+ディスクリプターだけで済む訳: 副 MCU (三菱 M37640、起動時に SH がプログラム ROM 0x50674 から送るプログラム、
+tools/firmware/m740_dis.py) は、もともと標準の USB-MIDI のイベントのパケット (4 バイト: cable / CIN、MIDI のバイトが最大 3 つ) を
+バルクのエンドポイントと SH (Master CPU Bus Interface、DBB0 / DBB1) の間で運んでいる。Linux はずっとそのように扱ってきた
+(snd-usb-audio: インターフェース 2 に QUIRK_MIDI_FIXED_ENDPOINT、6 ケーブル: Part A-D、MIDI 1、MIDI 2)。純正のディスクリプターは
+インターフェース 2 に業者独自のクラス (FF / 00 / FF) を名乗るだけ (alt 0: バルク OUT 1 / IN 1、alt 1: 割り込み IN) なので、
+Roland のドライバーが要る。IN のパケットは SOF ごとに 64 バイトまで 0 で埋める (副 MCU 0x0ea9) が、ホストはこれを無視する
+(CIN 0)。
 
-What changes in the sub-MCU image (addresses in the image = MCU addresses; ROM offset = 0x50674 + address):
-  0x102f  device descriptor (18 B): USB 1.10, class 0 (defined at interface level), VID / PID 1209:0008, strings 1 / 2,
+副 MCU の像で変えるもの (像の中の番地 = MCU の番地。ROM の位置 = 0x50674 + 番地):
+  0x102f  デバイスディスクリプター (18 B): USB 1.10、クラス 0 (インターフェースの段で決める)、VID / PID 1209:0008、文字列 1 / 2、
           bcdDevice 2.00
-  0x1100  new code (string descriptors), the new configuration descriptor, the string descriptors and their table
-          (free: the image is zero from 0x108a to 0x7fef)
-  GET_DESCRIPTOR (0x0830): the configuration branch's size literals 0x08b5 / 0x08b8 / 0x08c9 / 0x08cc and the source
-          pointer 0x08dd / 0x08e0 point at the new descriptor (the sender 0x0906 counts in 16 bits, so > 255 B is fine);
-          the "other type -> stall" tail 0x08ed becomes a jump to the string handler, which stalls anything but type 3
-  0x0a1c  class-specific requests (bmRequestType type 1) stall instead of being left unanswered
-  0x7ffe  bcdDevice high byte (copied into the device descriptor at start-up, 0x05a0): 1.00 -> 2.00
+  0x1100  新しいコード (文字列ディスクリプター)、新しいコンフィギュレーションディスクリプター、文字列ディスクリプターとその表
+          (空き: 像は 0x108a から 0x7fef まで 0)
+  GET_DESCRIPTOR (0x0830): コンフィギュレーションの分岐の大きさのリテラル 0x08b5 / 0x08b8 / 0x08c9 / 0x08cc と、源の
+          ポインター 0x08dd / 0x08e0 を新しいディスクリプターへ向ける (送り手 0x0906 は 16 ビットで数えるので 255 B を超えてよい)。
+          「ほかの種類 -> ストール」の末尾 0x08ed は文字列の処理への跳びにし、そこで種類 3 以外はすべてストールする
+  0x0a1c  クラス固有の要求 (bmRequestType の種類 1) は、答えずに放っておく代わりにストールする
+  0x7ffe  bcdDevice の上のバイト (起動時にデバイスディスクリプターへ写す、0x05a0): 1.00 -> 2.00
 
-Layouts:
-  clean (default): interfaces 0 = AudioControl, 1 = MIDIStreaming, nothing else: what every OS's class driver expects
-          (Windows groups the two adjacent audio interfaces into one function; no unknown device). The VID / PID must
-          not be 0582:0003, because Linux's built-in quirk for that pair ignores interfaces 0 / 1 and takes MIDI from
-          interface 2. Default 1209:0008 = a pid.codes test PID (VID 1209 is pid.codes; 0x0001-0x0010 are left for
-          private / test use; 1209:8850 belongs to someone else). The RP2040 capture board is CAFE:4932, no clash.
-  linux:  interfaces 0 = AudioControl, 1 = vendor dummy (no endpoints), 2 = MIDIStreaming, with --vid 0x0582 --pid 0x0003:
-          Linux's quirk applies as for the stock module. Windows shows interface 1 as an unknown device and may not
-          group AC and MS across it. Kept for reference only.
-Cables (both layouts): 0-3 Part A-D, 4-5 MIDI 1 / 2, as the Roland driver and Linux number them. Jack names are string
-descriptors, so hosts that read them (macOS, Windows 10+, Linux without the quirk) show the port names.
+配置:
+  clean (既定): インターフェース 0 = AudioControl、1 = MIDIStreaming、ほかはなし: どの OS のクラスドライバーも期待する形
+          (Windows は隣り合う 2 つのオーディオのインターフェースを 1 つの機能にまとめる。不明な機器は出ない)。VID / PID は
+          0582:0003 にしてはいけない。Linux に組み込みのその組の特例 (quirk) がインターフェース 0 / 1 を無視し、
+          インターフェース 2 から MIDI を取るため。既定の 1209:0008 = pid.codes の試験用 PID (VID 1209 は pid.codes。0x0001-0x0010 は
+          私用・試験用に空けてある。1209:8850 はほかの人のもの)。RP2040 の録音基板は CAFE:4932 で、ぶつからない。
+  linux:  インターフェース 0 = AudioControl、1 = 業者独自の空き (エンドポイントなし)、2 = MIDIStreaming、--vid 0x0582 --pid 0x0003 と合わせる:
+          純正の音源と同じく Linux の特例が効く。Windows はインターフェース 1 を不明な機器として出し、それをまたいで
+          AC と MS をまとめないことがある。参考に残すだけ。
+ケーブル (どちらの配置でも): 0-3 Part A-D、4-5 MIDI 1 / 2。Roland のドライバーと Linux の番号と同じ。ジャックの名前は文字列
+ディスクリプターなので、それを読むホスト (macOS、Windows 10 以降、特例のない Linux) はポートの名前を出す。
 
-Nothing here can be tried in the emulator (its sub-MCU is a behavioural model); the descriptors are checked by a parser
-(--check). If the USB side fails on the hardware, DIN MIDI and the MIDI updater (MIDI IN 2) are unaffected.
+ここのものはエミュでは試せない (エミュの副 MCU はふるまいの模型)。ディスクリプターは解釈の道具で確かめる
+(--check)。実機で USB の側がだめでも、DIN の MIDI と MIDI のアップデーター (MIDI IN 2) には響かない。
 
     local/venv/bin/python tools/custom/sc8850_usbmidi.py --dump [--layout linux --vid 0x0582 --pid 0x0003]
-    local/venv/bin/python tools/custom/sc8850_usbmidi.py IN.bin OUT.bin        (program ROM image)
-    local/venv/bin/python tools/custom/sc8850_usbmidi.py --check IMAGE.bin    (parse + validate a patched program ROM)
+    local/venv/bin/python tools/custom/sc8850_usbmidi.py IN.bin OUT.bin        (プログラム ROM の像)
+    local/venv/bin/python tools/custom/sc8850_usbmidi.py --check IMAGE.bin    (当てたプログラム ROM を解釈して確かめる)
 """
 import argparse
 import os
@@ -49,14 +49,14 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import toolpath  # noqa: E402,F401
 
-IMG_OFF = 0x50674                 # sub-MCU image in the program ROM (0x8000 bytes, sent to 0x540000 at start-up)
+IMG_OFF = 0x50674                 # プログラム ROM の中の副 MCU の像 (0x8000 バイト、起動時に 0x540000 へ送る)
 IMG_LEN = 0x8000
 DEV_DESC = 0x102f
-NEW_AREA = 0x1100                 # code + descriptors go here
-FREE_END = 0x7ff0                 # "Roland SC-8850" 01 00 tail
+NEW_AREA = 0x1100                 # コードとディスクリプターをここに置く
+FREE_END = 0x7ff0                 # 末尾の "Roland SC-8850" 01 00
 
 VID = 0x1209                      # pid.codes
-PID = 0x0008                      # pid.codes test PID (private use)
+PID = 0x0008                      # pid.codes の試験用 PID (私用)
 LAYOUT = 'clean'
 # 汎用版 (配布用、sc8850_build_custom.py --generic) は純正と同じ Roland の番号のまま: 試験用の pid.codes の PID は配布に使えず、
 # 正式な PID はソースの公開が条件のため。構成は clean のまま (Windows に不明なデバイスを出さない)。
@@ -69,7 +69,7 @@ CABLES = ['Part A', 'Part B', 'Part C', 'Part D', 'MIDI 1', 'MIDI 2']
 MANUFACTURER = 'Roland'
 PRODUCT = 'SC-8850'
 
-# bytes of the stock image the patch relies on: address -> expected
+# パッチが頼る純正の像のバイト: 番地 -> 期待する中身
 STOCK = {
     0x08b4: bytes.fromhex('a900'), 0x08b7: bytes.fromhex('a949'), 0x08c8: bytes.fromhex('3c49b3'),
     0x08cb: bytes.fromhex('3c00b4'), 0x08dc: bytes.fromhex('3c41b7'), 0x08df: bytes.fromhex('3c10b8'),
@@ -105,7 +105,7 @@ def device_descriptor(vid=VID, pid=PID):
 
 
 def config_descriptor(layout=LAYOUT, first_jack_string=3):
-    """The configuration descriptor and the number of string descriptors it uses (after index first_jack_string - 1)."""
+    """コンフィギュレーションディスクリプターと、それが使う文字列ディスクリプターの数 (番号 first_jack_string - 1 より後)。"""
     ms_if = 2 if layout == 'linux' else 1
     n_if = 3 if layout == 'linux' else 2
     jacks = b''
@@ -113,15 +113,15 @@ def config_descriptor(layout=LAYOUT, first_jack_string=3):
     for k, _ in enumerate(CABLES):
         in_emb, in_ext, out_emb, out_ext = 1 + 4 * k, 2 + 4 * k, 3 + 4 * k, 4 + 4 * k
         name = first_jack_string + k
-        jacks += bytes([6, 0x24, 2, 1, in_emb, name])                        # MIDI IN jack, embedded (host -> module)
-        jacks += bytes([6, 0x24, 2, 2, in_ext, 0])                           # MIDI IN jack, external
-        jacks += bytes([9, 0x24, 3, 1, out_emb, 1, in_ext, 1, name])         # MIDI OUT jack, embedded (module -> host)
-        jacks += bytes([9, 0x24, 3, 2, out_ext, 1, in_emb, 1, 0])            # MIDI OUT jack, external
+        jacks += bytes([6, 0x24, 2, 1, in_emb, name])                        # MIDI IN ジャック、内蔵 (embedded、ホスト -> 音源)
+        jacks += bytes([6, 0x24, 2, 2, in_ext, 0])                           # MIDI IN ジャック、外部 (external)
+        jacks += bytes([9, 0x24, 3, 1, out_emb, 1, in_ext, 1, name])         # MIDI OUT ジャック、内蔵 (音源 -> ホスト)
+        jacks += bytes([9, 0x24, 3, 2, out_ext, 1, in_emb, 1, 0])            # MIDI OUT ジャック、外部
         out_ep_jacks.append(in_emb)
         in_ep_jacks.append(out_emb)
     eps = (bytes([9, 5, 0x01, 2, 64, 0, 0, 0, 0]) + bytes([4 + len(out_ep_jacks), 0x25, 1, len(out_ep_jacks)] + out_ep_jacks)
            + bytes([9, 5, 0x81, 2, 64, 0, 0, 0, 0]) + bytes([4 + len(in_ep_jacks), 0x25, 1, len(in_ep_jacks)] + in_ep_jacks))
-    ms_total = 7 + len(jacks) + len(eps)                                    # as the USB MIDI 1.0 example (B.4.2) counts it
+    ms_total = 7 + len(jacks) + len(eps)                                    # USB MIDI 1.0 の例 (B.4.2) の数え方どおり
     ms = bytes([9, 4, ms_if, 0, 2, 1, 3, 0, 0]) + struct.pack('<BBBHH', 7, 0x24, 1, 0x0100, ms_total) + jacks + eps
     ac = bytes([9, 4, 0, 0, 0, 1, 1, 0, 0]) + struct.pack('<BBBHHBB', 9, 0x24, 1, 0x0100, 9, 1, ms_if)
     dummy = bytes([9, 4, 1, 0, 0, 0xff, 0, 0, 0]) if layout == 'linux' else b''
@@ -135,10 +135,10 @@ def string_descriptors():
 
 
 def string_handler(strtab, nstr):
-    """740 code for GET_DESCRIPTOR of a type other than device / configuration (entered from 0x08ed with A = type and
-    $ac = index, $b0/$b1 = wLength): string descriptors from the table at strtab (nstr pointers), else stall. Hands the
-    transfer to the stock sender the way the stock branches do ($b2 = 1 sending, $b3/$b4 = length, $b5/$b6 = sent,
-    $b7/$b8 = source, $ba = 1 when wLength exceeds the descriptor)."""
+    """デバイス・コンフィギュレーション以外の種類の GET_DESCRIPTOR を扱う 740 のコード (0x08ed から A = 種類、
+    $ac = 番号、$b0/$b1 = wLength で入る): strtab の表 (nstr 個のポインター) から文字列ディスクリプターを返し、ほかはストール。
+    転送は純正の分岐と同じやり方で純正の送り手へ渡す ($b2 = 1 で送信中、$b3/$b4 = 長さ、$b5/$b6 = 送った量、
+    $b7/$b8 = 源、$ba = 1 は wLength がディスクリプターより長いとき)。"""
     code, labels, fix = [], {}, []
 
     def emit(*xs):
@@ -150,7 +150,7 @@ def string_handler(strtab, nstr):
     emit(0xc9, 0x03)                    # CMP #3 (STRING)
     emit(0xd0); rel('stall')            # BNE stall
     emit(0x3c, 0x40, 0x59)              # LDM #$40,IN0CSR  (SERVICED_OUT_PKT_RDY)
-    emit(0xa5, 0xac)                    # LDA $ac  (index)
+    emit(0xa5, 0xac)                    # LDA $ac  (番号)
     emit(0xc9, nstr)                    # CMP #nstr
     emit(0xb0); rel('stall')            # BCS stall
     emit(0x0a, 0xa8)                    # ASL A; TAY
@@ -161,24 +161,24 @@ def string_handler(strtab, nstr):
     emit(0xa0, 0x00)                    # LDY #0
     emit(0xb1, 0xb7)                    # LDA ($b7),Y  = bLength
     emit(0x85, 0xb3)                    # STA $b3
-    emit(0xa5, 0xb1)                    # LDA $b1 (wLength high)
+    emit(0xa5, 0xb1)                    # LDA $b1 (wLength の上)
     emit(0xd0); rel('full')             # BNE full
-    emit(0xa5, 0xb0)                    # LDA $b0 (wLength low)
+    emit(0xa5, 0xb0)                    # LDA $b0 (wLength の下)
     emit(0xc5, 0xb3)                    # CMP $b3
     emit(0xf0); rel('exact')            # BEQ exact
     emit(0xb0); rel('full')             # BCS full (wLength > size)
     labels['exact'] = len(code)
-    emit(0xa5, 0xb0, 0x85, 0xb3)        # LDA $b0; STA $b3  (send wLength bytes)
+    emit(0xa5, 0xb0, 0x85, 0xb3)        # LDA $b0; STA $b3  (wLength バイト送る)
     emit(0x3c, 0x00, 0xba)              # LDM #0,$ba
     emit(0x80); rel('go')               # BRA go
     labels['full'] = len(code)
-    emit(0x3c, 0x01, 0xba)              # LDM #1,$ba  (send the descriptor, then a zero-length packet)
+    emit(0x3c, 0x01, 0xba)              # LDM #1,$ba  (ディスクリプターを送り、続いて長さ 0 のパケット)
     labels['go'] = len(code)
     emit(0x3c, 0x00, 0xb4)              # LDM #0,$b4
     emit(0x3c, 0x01, 0xb2)              # LDM #1,$b2
     emit(0x3c, 0x00, 0xb5)              # LDM #0,$b5
     emit(0x3c, 0x00, 0xb6)              # LDM #0,$b6
-    emit(0x4c, 0xe2, 0x08)              # JMP $08e2  (stock: load IN0CSR, JMP $0906 sender)
+    emit(0x4c, 0xe2, 0x08)              # JMP $08e2  (純正: IN0CSR を読み、送り手 $0906 へ JMP)
     labels['stall'] = len(code)
     emit(0x3c, 0x48, 0x59)              # LDM #$48,IN0CSR  (SEND_STALL | SERVICED_OUT_PKT_RDY)
     emit(0x60)                          # RTS
@@ -190,10 +190,10 @@ def string_handler(strtab, nstr):
 
 
 def build(layout=LAYOUT):
-    """(blob at NEW_AREA, cfg address, cfg bytes, string handler address, strtab address, strings)"""
+    """(NEW_AREA に置く塊, cfg の番地, cfg のバイト, 文字列の処理の番地, strtab の番地, 文字列)"""
     cfg, _ = config_descriptor(layout)
     strings = string_descriptors()
-    # layout of the blob: code, cfg, strings, table
+    # 塊の配置: コード、cfg、文字列、表
     code_len = len(string_handler(0, len(strings)))
     cfg_at = NEW_AREA + code_len
     str_at = cfg_at + len(cfg)
@@ -209,12 +209,12 @@ def build(layout=LAYOUT):
 
 
 def image_patches(img, layout=LAYOUT, vid=VID, pid=PID, clear=False, usbinit=False):
-    """(ROM offset, bytes) for a stock program ROM image (checked)."""
+    """純正のプログラム ROM の像に当てる (ROM の位置, バイト) (確かめつき)。"""
     sub = bytes(img[IMG_OFF:IMG_OFF + IMG_LEN])
     for a, d in STOCK.items():
-        assert sub[a:a + len(d)] == d, f'sub-MCU image differs from stock at {a:04x}'
+        assert sub[a:a + len(d)] == d, f'副 MCU の像が {a:04x} で純正と違う'
     blob, cfg_at, cfg, code_at, strtab, strings = build(layout)
-    assert all(x == 0 for x in sub[NEW_AREA:NEW_AREA + len(blob)]), 'new area not free'
+    assert all(x == 0 for x in sub[NEW_AREA:NEW_AREA + len(blob)]), '新しい置き場が空いていない'
     n = len(cfg)
     out = [
         (DEV_DESC, device_descriptor(vid, pid)),
@@ -236,27 +236,27 @@ def apply(img, layout=LAYOUT, vid=VID, pid=PID):
     return bytes(img)
 
 
-# ---------------------------------------------------------------- checking
+# ---------------------------------------------------------------- 確かめ
 
 def parse_descriptors(blob):
     out, i = [], 0
     while i < len(blob):
         n = blob[i]
-        assert n >= 2 and i + n <= len(blob), f'bad bLength at {i}'
+        assert n >= 2 and i + n <= len(blob), f'{i} の bLength がおかしい'
         out.append(blob[i:i + n]); i += n
     return out
 
 
 def validate(dev, cfg, strings, layout):
-    """Checks a device + configuration descriptor pair the way a host parses them. Returns a list of findings (empty =
-    good) and a human-readable summary."""
+    """デバイスとコンフィギュレーションのディスクリプターの組を、ホストが解釈するのと同じように確かめる。見つけたものの並び (空 =
+    よし) と、人が読む要約を返す。"""
     bad, lines = [], []
     assert len(dev) == 18 and dev[1] == 1
     bcd, cls, mps0, vid, pid, bcdd, i_m, i_p, i_s, ncfg = struct.unpack('<HBxxBHHHBBBB', dev[2:18])
     lines.append(f'device: USB {bcd >> 8}.{bcd & 0xff:02x} class {cls} maxp0 {mps0} VID {vid:04x} PID {pid:04x} '
                  f'rev {bcdd:04x} strings {i_m}/{i_p}/{i_s} configs {ncfg}')
     if cls != 0:
-        bad.append('device class must be 0 for a composite class device')
+        bad.append('複合クラスの機器ではデバイスのクラスは 0 でなければならない')
     ds = parse_descriptors(cfg)
     assert ds[0][1] == 2
     total, n_if, cfg_val, i_cfg, attr, power = struct.unpack('<HBBBBB', ds[0][2:9])
@@ -278,7 +278,7 @@ def validate(dev, cfg, strings, layout):
             bcdadc, tl, n_coll = struct.unpack('<HHB', d[3:8]); ac_list = list(d[8:8 + n_coll])
             lines.append(f'    AC header: ADC {bcdadc:04x}, total {tl}, streaming interfaces {ac_list}')
             if tl != len(d):
-                bad.append('AC header wTotalLength should cover just the header (no units)')
+                bad.append('AC ヘッダーの wTotalLength はヘッダーだけを覆うはず (ユニットなし)')
         elif t == 0x24 and ifs[cur]['cls'] == 1 and ifs[cur]['sub'] == 3:
             st = d[2]
             if st == 1:
@@ -290,9 +290,9 @@ def validate(dev, cfg, strings, layout):
                 jacks[jid] = ('OUT', jt, i_s, src)
                 lines.append(f'    MIDI OUT jack {jid} {"embedded" if jt == 1 else "external"} from {src} string {i_s}')
                 if len(d) != 7 + 2 * npins:
-                    bad.append(f'OUT jack {jid} length')
+                    bad.append(f'OUT ジャック {jid} の長さ')
             else:
-                bad.append(f'unknown MS CS subtype {st}')
+                bad.append(f'知らない MS CS の副種類 {st}')
         elif t == 5:
             addr, attr, mps = d[2], d[3], struct.unpack('<H', d[4:6])[0]
             eps.append([cur, addr, attr, mps, None]); ifs[cur]['eps'].append(addr)
@@ -301,67 +301,67 @@ def validate(dev, cfg, strings, layout):
             n = d[3]; ids = list(d[4:4 + n]); eps[-1][4] = ids
             lines.append(f'      cables -> jacks {ids}')
             if len(d) != 4 + n:
-                bad.append('CS endpoint length')
+                bad.append('CS エンドポイントの長さ')
         else:
-            bad.append(f'unexpected descriptor type {t:02x} at {k}')
+            bad.append(f'{k} に思わぬディスクリプターの種類 {t:02x}')
     nums = sorted({n for n, a in ifs})
     if nums != list(range(n_if)):
-        bad.append(f'interfaces {nums} not 0..{n_if - 1}')
+        bad.append(f'インターフェース {nums} が 0..{n_if - 1} でない')
     for key, f in ifs.items():
         if len(f['eps']) != f['neps']:
-            bad.append(f'interface {key} declares {f["neps"]} endpoints, has {len(f["eps"])}')
+            bad.append(f'インターフェース {key} はエンドポイント {f["neps"]} 個と名乗るが、{len(f["eps"])} 個ある')
     if ac_list != [ms_if]:
-        bad.append(f'AC header lists {ac_list}, MS interface is {ms_if}')
+        bad.append(f'AC ヘッダーの並びは {ac_list}、MS のインターフェースは {ms_if}')
     if ms_total is not None and ms_start is not None:
         actual = len(cfg) - ms_start
         if ms_total != actual:
-            bad.append(f'MS header total {ms_total} != {actual} (header + jacks + endpoints)')
+            bad.append(f'MS ヘッダーの合計 {ms_total} != {actual} (ヘッダー + ジャック + エンドポイント)')
     for cur, addr, attr, mps, ids in eps:
         if ids is None:
-            bad.append(f'endpoint {addr:02x} without CS endpoint descriptor'); continue
-        want = 'IN' if addr < 0x80 else 'OUT'                 # host OUT endpoint <-> embedded MIDI IN jacks
+            bad.append(f'エンドポイント {addr:02x} に CS エンドポイントのディスクリプターがない'); continue
+        want = 'IN' if addr < 0x80 else 'OUT'                 # ホストの OUT エンドポイント <-> 内蔵の MIDI IN ジャック
         for j in ids:
             if j not in jacks or jacks[j][0] != want or jacks[j][1] != 1:
-                bad.append(f'endpoint {addr:02x} cable jack {j} is not an embedded MIDI {want} jack')
+                bad.append(f'エンドポイント {addr:02x} のケーブルのジャック {j} が内蔵の MIDI {want} ジャックでない')
         if (attr & 3) != 2:
-            bad.append(f'endpoint {addr:02x} not bulk')
+            bad.append(f'エンドポイント {addr:02x} がバルクでない')
     for jid, j in jacks.items():
         if j[0] == 'OUT':
             for sid, pin in j[3]:
                 if sid not in jacks or jacks[sid][0] != 'IN':
-                    bad.append(f'OUT jack {jid} source {sid} is not an IN jack')
+                    bad.append(f'OUT ジャック {jid} の源 {sid} が IN ジャックでない')
     for idx in [i_m, i_p] + [j[2] for j in jacks.values() if j[1] == 1]:
         if idx and idx >= len(strings):
-            bad.append(f'string index {idx} beyond the {len(strings)} descriptors')
+            bad.append(f'文字列の番号 {idx} が {len(strings)} 個のディスクリプターを超える')
     for k, s in enumerate(strings):
         if s[0] != len(s) or s[1] != 3:
-            bad.append(f'string {k} header')
+            bad.append(f'文字列 {k} のヘッダー')
         lines.append(f'string {k}: ' + (f'lang {struct.unpack("<H", s[2:4])[0]:04x}' if k == 0 else s[2:].decode('utf-16-le')))
     if layout == 'linux' and ms_if != 2:
-        bad.append('linux layout needs the MIDIStreaming interface at 2 (snd-usb-audio quirk for 0582:0003)')
+        bad.append('linux の配置では MIDIStreaming のインターフェースが 2 に要る (0582:0003 向けの snd-usb-audio の特例)')
     if layout == 'clean' and (vid, pid) == (0x0582, 0x0003):     # 汎用版 (GENERIC_VID_PID) は承知の上で Linux を捨てる
-        lines.append('note: clean layout with 0582:0003: Linux\'s quirk looks for MIDI on interface 2 (no USB MIDI on Linux)')
+        lines.append('注意: clean の配置で 0582:0003: Linux の特例はインターフェース 2 に MIDI を探す (Linux では USB MIDI が使えない)')
     if any(f['cls'] == 0xff for f in ifs.values()):
-        lines.append('note: a vendor-specific interface shows as an unknown device on Windows')
+        lines.append('注意: 業者独自のインターフェースは Windows で不明な機器として出る')
     return bad, lines
 
 
 def check_image(img, layout=LAYOUT):
-    """Reads the descriptors back out of a patched program ROM through the handler's literals, as the MCU would."""
+    """当てたプログラム ROM から、MCU と同じように処理のリテラルを通してディスクリプターを読み戻す。"""
     sub = bytes(img[IMG_OFF:IMG_OFF + IMG_LEN])
     dev = sub[DEV_DESC:DEV_DESC + 18]
-    dev = dev[:12] + bytes([sub[0x7fff], sub[0x7ffe]]) + dev[14:]            # bcdDevice from the tail (0x05a0)
+    dev = dev[:12] + bytes([sub[0x7fff], sub[0x7ffe]]) + dev[14:]            # bcdDevice は末尾から (0x05a0)
     assert sub[0x08b4] == 0xa9 and sub[0x08b7] == 0xa9 and sub[0x08b5] == sub[0x08cc] and sub[0x08b8] == sub[0x08c9]
     n = sub[0x08b5] << 8 | sub[0x08b8]
     cfg_at = sub[0x08e0] << 8 | sub[0x08dd]
     cfg = sub[cfg_at:cfg_at + n]
-    assert sub[0x08ed] == 0x4c, 'string handler not linked'
+    assert sub[0x08ed] == 0x4c, '文字列の処理がつながっていない'
     code_at = sub[0x08ef] << 8 | sub[0x08ee]
     import m740_dis as D
     seen, _ = D.explore(sub, 0, [code_at])
     text = [f'{pc:04x}  {sub[pc:pc + seen[pc][1]].hex(" "):9}  {seen[pc][0]}' for pc in sorted(seen) if pc >= NEW_AREA]
-    # the table and count from the code: LDA strtab,Y is the first B9
-    assert sub[code_at + 7:code_at + 10] == bytes([0xa5, 0xac, 0xc9]), 'string handler shape'
+    # 表と数はコードから: LDA strtab,Y が最初の B9
+    assert sub[code_at + 7:code_at + 10] == bytes([0xa5, 0xac, 0xc9]), '文字列の処理の形が違う'
     nstr = sub[code_at + 10]
     strtab = None
     for pc in sorted(seen):
@@ -373,7 +373,7 @@ def check_image(img, layout=LAYOUT):
         strings.append(sub[p:p + sub[p]])
     bad, lines = validate(dev, cfg, strings, layout)
     if sub[0x0a1b:0x0a1e] != bytes([0x4c, 0x02, 0x09]):
-        bad.append('class requests not stalled')
+        bad.append('クラスの要求がストールしない')
     return bad, lines, text, dev, cfg
 
 
@@ -396,13 +396,13 @@ if __name__ == '__main__':
         print('config:', cfg.hex())
         bad, lines = validate(device_descriptor(vid, pid), cfg, strings, a.layout)
         print('\n'.join(lines))
-        print('problems:', bad or 'none')
+        print('問題:', bad or 'なし')
     elif a.check:
         img = open(a.inp, 'rb').read()
         bad, lines, text, dev, cfg = check_image(img, a.layout)
         print('\n'.join(text)); print()
         print('\n'.join(lines))
-        print('problems:', bad or 'none')
+        print('問題:', bad or 'なし')
         sys.exit(1 if bad else 0)
     else:
         img = open(a.inp, 'rb').read()

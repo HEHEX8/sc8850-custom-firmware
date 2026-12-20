@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Who reads a ROM / RAM range: runs the coverage workloads (tools/firmware/sc8850_coverage_work.py) with
-xptrace XPTRACE_READPC on the bus range and reports, per reading instruction, the addresses it
-read, with the function it belongs to (local/analysis/funcmap.json) and the workloads that hit it.
+"""ROM / RAM の範囲を誰が読むか。網羅の仕事 (tools/firmware/sc8850_coverage_work.py) を、xptrace の XPTRACE_READPC を
+バスの範囲に仕掛けて走らせ、読み取りの命令ごとに、読んだ番地、属する関数 (local/analysis/funcmap.json)、
+その命令に当たった仕事を出す。
 
     local/venv/bin/python tools/firmware/sc8850_readers.py LO HI [--jobs effects,params,...] [--json OUT]
 
-LO / HI are bus addresses (hex): program ROM 0x200000-0x2fffff, data ROM 0xd00000-0xefffff,
-internal ROM 0x0-0xffff, RAM 0x1000000-0x107ffff.
+LO / HI はバスの番地 (16 進): プログラム ROM 0x200000-0x2fffff、データ ROM 0xd00000-0xefffff、
+内蔵 ROM 0x0-0xffff、RAM 0x1000000-0x107ffff。
 """
 import argparse
 import collections
@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(HERE, '..'))
 import toolpath  # noqa: E402,F401
 os.chdir(os.path.join(HERE, '..', '..'))
 _argv, sys.argv = sys.argv, [sys.argv[0], tempfile.mkdtemp()]
-import sc8850_coverage_work as W  # noqa: E402  (reads sys.argv[1] at import)
+import sc8850_coverage_work as W  # noqa: E402  (import の時に sys.argv[1] を読む)
 import xp_probe as X  # noqa: E402
 sys.argv = _argv
 
@@ -74,9 +74,9 @@ def main():
                      'jobs': sorted(jobs[pc])})
     rows.sort(key=lambda r: int(r['lo'], 16))
     for r in rows:
-        print(f"{r['lo']}-{r['hi']}  {r['addrs']:6d} addrs {r['reads']:8d} reads  pc {r['pc']:>6} in {r['func']:>6}  {','.join(r['jobs'])}")
+        print(f"{r['lo']}-{r['hi']}  {r['addrs']:6d} 番地 {r['reads']:8d} 回  pc {r['pc']:>6} 関数 {r['func']:>6}  {','.join(r['jobs'])}")
     allread = set().union(*addrs.values()) if addrs else set()
-    print(f'{len(allread)} of {hi - lo} bytes read')
+    print(f'{hi - lo} バイトのうち {len(allread)} バイトを読んだ')
     if a.json:
         json.dump(rows, open(a.json, 'w'), indent=1)
 

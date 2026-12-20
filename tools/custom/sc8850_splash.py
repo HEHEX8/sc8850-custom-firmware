@@ -1,25 +1,24 @@
 #!/usr/bin/env python3
-"""Custom start-up screen: the program firmware shows its own 160 x 64 image after the stock logo.
+"""起動の画面を替える: プログラムのファームが、純正のロゴの後に自前の 160 x 64 の絵を出す。
 
-The "SOUND Canvas" logo at power-on is drawn by the SH7016's on-chip mask ROM (internal ROM 0x2426 sends the
-image at 0x11b4, 20 bytes x 64 rows, 8 dots per byte, to the SED1335 before the program starts), so an updater
-cannot change it. It stays up until the program's first LCD flush, about 0.45 s after reset in the emulator.
+電源投入時の "SOUND Canvas" のロゴは SH7016 の内蔵のマスク ROM が描く (内蔵 ROM の 0x2426 が、0x11b4 の絵
+(20 バイト x 64 行、1 バイト 8 点) をプログラムが始まる前に SED1335 へ送る) ので、アップデーターでは変えられない。
+ロゴはプログラムの最初の液晶への転送まで残る (エミュではリセットから約 0.45 秒)。
 
-On the hardware the program's first flush comes about 3.4 s after power-on (the emulator: 0.45 s), so the time
-is counted from that first flush, not from reset.
+実機ではプログラムの最初の転送は電源投入から約 3.4 秒後 (エミュは 0.45 秒) なので、時間はリセットからでなく
+その最初の転送から数える。
 
-The program sends the display only through 0x274012 (MAIN, literal 0x2748c0: once at start-up and whenever a drawing
-set the dirty word 0x105eeec): it copies the frame buffer 0x10549f0 to the DMA buffer 0x10550b0 (27 bytes x 64
-rows, 6 dots per byte, dot r = bit 7 - r) and starts the DMA at 0x273fde. The replacement notes the internal ROM's
-millisecond counter *(0xfffff004, counts from reset) at the first flush in T0 (0x105ee98, a DEBUG MAIN counter that
-only the power-on RAM set-up writes, to 0x0000ffff, and only that hidden screen reads) and, for SHOW_MS after it, sends the splash
-image instead of the frame buffer; drawing goes on into the frame buffer as usual, and MIDI is handled from the start.
-After that the idle task (its loop calls 0x220ba2 through literal 0x2208cc) sets the dirty word for 100 ms so the
-real screen is sent even if nothing changes on it, whatever screen is up.
+プログラムが表示を送るのは 0x274012 からだけ (MAIN、定数 0x2748c0: 起動時に 1 回と、描画が汚れの語 0x105eeec を
+立てたとき)。フレームバッファー 0x10549f0 を DMA のバッファー 0x10550b0 (27 バイト x 64 行、1 バイト 6 点、点 r = ビット 7 - r) へ
+写し、0x273fde で DMA を始める。代わりの処理は、最初の転送のときの内蔵 ROM のミリ秒の数 *(0xfffff004、リセットから数える) を
+T0 (0x105ee98、DEBUG MAIN の数。電源投入時の RAM の用意だけが 0x0000ffff を書き、その隠し画面だけが読む) に控え、
+その後 SHOW_MS の間は、フレームバッファーの代わりに起動の絵を送る。描画はいつもどおりフレームバッファーへ続き、MIDI は初めから受ける。
+その後はアイドルのタスク (そのループが定数 0x2208cc を通して 0x220ba2 を呼ぶ) が 100 ms の間、汚れの語を立てるので、
+画面に変化がなくても、どの画面でも本物の画面が送られる。
 
     local/venv/bin/python tools/custom/sc8850_splash.py --preview out.png [--image splash.png|.pbm] [--invert]
-Images: 160 x 64 (larger ones are cropped from the top left), PBM (P1 / P4) or PNG (8-bit grey / RGB / RGBA,
-or palette); dark pixels are dots. Without --image a text placeholder is drawn with the ROM's small font.
+絵: 160 x 64 (大きいものは左上から切り取る)、PBM (P1 / P4) か PNG (8 ビットのグレー / RGB / RGBA、
+またはパレット)。暗い画素が点になる。--image がなければ、ROM の小さな字で仮の文字を描く。
 """
 import argparse
 import os
@@ -37,19 +36,19 @@ from sc8850_modedisp import Asm  # noqa: E402
 BASE = 0x200000
 FLUSH_STUB = 0x2b5a00
 TICK_STUB = 0x2b5b00
-IMAGE = 0x2b5c00                # 1728 bytes, the DMA buffer layout
+IMAGE = 0x2b5c00                # 1728 バイト、DMA のバッファーの並び
 FLUSH_LITERAL, ROM_FLUSH = 0x2748c0, 0x274012
-IDLE_LITERAL, ROM_IDLE_CALL = 0x2208cc, 0x220ba2   # the idle task's loop (0x2208b8) calls 0x220ba2 through it
+IDLE_LITERAL, ROM_IDLE_CALL = 0x2208cc, 0x220ba2   # アイドルのタスクのループ (0x2208b8) がこれを通して 0x220ba2 を呼ぶ
 DMA_START = 0x273fde
 TICK = 0xfffff004
 DIRTY, DMA_PENDING, DMA_STATUS = 0x105eeec, 0x1055770, 0xffff86dc
 SEND_BUF = 0x10550b0
-SHOW_MS = 1000                  # how long the splash stays, from the program's first flush
+SHOW_MS = 1000                  # 起動の絵を出しておく長さ (プログラムの最初の転送から)
 T0 = 0x105ee98
-T0_UNSET = 0xffff                # the power-on RAM set-up (0x220c8e) leaves it at 0x0000ffff; the first flush comes 0.4-3.5 s after reset
+T0_UNSET = 0xffff                # 電源投入時の RAM の用意 (0x220c8e) が 0x0000ffff にしておく。最初の転送はリセットから 0.4-3.5 秒後
 REDRAW_MS = 100
 W, H, ROW = 160, 64, 27
-FONT_B = 0x4038a                # small font: 'B', 7 bytes per character, bits 6-2
+FONT_B = 0x4038a                # 小さな字: 'B'、1 字 7 バイト、ビット 6-2
 
 
 def flush_stub(show_ms):
@@ -61,13 +60,13 @@ def flush_stub(show_ms):
     a.lit(0, T0_UNSET)
     a.w += [0x3300]                         # cmp/eq r0,r3
     a.br(0x8b, 'have')                      # bf have
-    a.w += [0x2212, 0x6313]                 # mov.l r1,@r2 ; mov r1,r3     (first flush: T0 = ms)
+    a.w += [0x2212, 0x6313]                 # mov.l r1,@r2 ; mov r1,r3     (最初の転送: T0 = ms)
     a.label('have')
     a.w += [0x3138]                         # sub r3,r1             r1 = ms - T0
     a.lit(2, show_ms)
     a.w += [0x3122]                         # cmp/hs r2,r1
     a.br(0x89, 'orig')                      # bt orig
-    # the original's body (0x274012-0x274064) with the splash image as the source
+    # 元の処理の本体 (0x274012-0x274064)、写す元を起動の絵にしたもの
     a.lit(3, 0xffffff0f)
     a.w += [0x0002, 0x2039, 0xcb70, 0x400e]  # stc sr,r0 ; and r3,r0 ; or #0x70,r0 ; ldc r0,sr
     a.lit(4, DMA_PENDING)
@@ -83,7 +82,7 @@ def flush_stub(show_ms):
     a.w += [0x7403, 0x6266, 0x3472, 0x2522, 0x7504,   # add #3,r4 ; mov.l @r6+,r2 ; cmp/hs r7,r4 ; mov.l r2,@r5 ; add #4,r5
             0x6266, 0x2522, 0x6266, 0x7504, 0x2522]   # mov.l @r6+,r2 ; mov.l r2,@r5 ; mov.l @r6+,r2 ; add #4,r5 ; mov.l r2,@r5
     a.br(0x8f, 'copy')                      # bf/s copy
-    a.w += [0x7504]                         # add #4,r5 (delay slot)
+    a.w += [0x7504]                         # add #4,r5 (遅延スロット / delay slot)
     a.lit(0, DMA_START)
     a.w += [0x402b, 0x0009]                 # jmp @r0 ; nop
     a.label('busy')
@@ -96,21 +95,21 @@ def flush_stub(show_ms):
 
 
 def tick_stub(show_ms, next_fn):
-    """Before the idle task's call (R0-R2 free): set the dirty word while SHOW_MS <= ms - T0 < SHOW_MS + REDRAW_MS."""
+    """アイドルのタスクの呼び出しの前に (R0-R2 は空き): SHOW_MS <= ms - T0 < SHOW_MS + REDRAW_MS の間、汚れの語を立てる。"""
     a = Asm(TICK_STUB)
     a.lit(2, T0)
     a.w += [0x6222]                         # mov.l @r2,r2
     a.lit(0, T0_UNSET)
     a.w += [0x3200]                         # cmp/eq r0,r2
-    a.br(0x89, 'next')                      # bt next (no flush yet)
+    a.br(0x89, 'next')                      # bt next (まだ転送していない)
     a.lit(1, TICK)
     a.w += [0x6112, 0x3128]                 # mov.l @r1,r1 ; sub r2,r1
     a.lit(2, show_ms)
     a.w += [0x3122]                         # cmp/hs r2,r1
-    a.br(0x8b, 'next')                      # bf next (splash still up)
+    a.br(0x8b, 'next')                      # bf next (まだ起動の絵を出している)
     a.lit(2, show_ms + REDRAW_MS)
     a.w += [0x3122]                         # cmp/hs r2,r1
-    a.br(0x89, 'next')                      # bt next (long past)
+    a.br(0x89, 'next')                      # bt next (とうに過ぎた)
     a.lit(1, DIRTY)
     a.w += [0xe201, 0x2121]                 # mov #1,r2 ; mov.w r2,@r1
     a.label('next')
@@ -120,7 +119,7 @@ def tick_stub(show_ms, next_fn):
 
 
 def to_lcd(img):
-    """160 x 64 bool (True = dot) -> the 1728-byte DMA buffer layout."""
+    """160 x 64 の真偽 (True = 点) -> 1728 バイトの DMA のバッファーの並び。"""
     out = bytearray(ROW * H)
     for y in range(H):
         for x in range(W):
@@ -154,7 +153,7 @@ def read_pbm(path):
 
 def read_png(path):
     d = open(path, 'rb').read()
-    assert d[:8] == b'\x89PNG\r\n\x1a\n', 'not a PNG'
+    assert d[:8] == b'\x89PNG\r\n\x1a\n', 'PNG でない'
     pos, idat, pal, trns = 8, b'', None, None
     while pos < len(d):
         n, t = struct.unpack('>I4s', d[pos:pos + 8])
@@ -166,7 +165,7 @@ def read_png(path):
         elif t == b'IDAT':
             idat += c
         pos += 12 + n
-    assert inter == 0, 'interlaced PNG'
+    assert inter == 0, 'インターレースの PNG'
     ch = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}[ctype]
     bpp = max(1, ch * depth // 8)
     stride = (w * ch * depth + 7) // 8
@@ -217,7 +216,7 @@ def load(path, invert=False):
 
 
 def placeholder(lines=(('SC-8850', 3), ('CUSTOM FIRMWARE', 1))):
-    """Text with the ROM's small font (5 x 6), each line scaled and centred."""
+    """ROM の小さな字 (5 x 6) で書いた文字。行ごとに拡大して中央に置く。"""
     p = open(os.path.join(paths.ROMS, 'sc8850_program.bin'), 'rb').read()
     img = np.zeros((H, W), bool)
     blocks = [(t, s, 7 * s) for t, s in lines]
@@ -237,7 +236,7 @@ def placeholder(lines=(('SC-8850', 3), ('CUSTOM FIRMWARE', 1))):
 
 
 def image_patches(img=None, splash=None, show_ms=SHOW_MS):
-    """img: the program image the patches go onto (the idle literal may already point at another hook)."""
+    """img: 当て物を載せるプログラムの像 (アイドルの定数は、もう別の差し込みを指していることがある)。"""
     img = img or open(os.path.join(paths.ROMS, 'sc8850_program.bin'), 'rb').read()
     splash = placeholder() if splash is None else splash
     next_fn = int.from_bytes(img[IDLE_LITERAL - BASE:IDLE_LITERAL - BASE + 4], 'big')
@@ -252,10 +251,10 @@ if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('--image')
     ap.add_argument('--invert', action='store_true')
-    ap.add_argument('--preview', help='PNG of the splash as the LCD shows it')
+    ap.add_argument('--preview', help='液晶に出るとおりの起動の絵の PNG')
     a = ap.parse_args()
     s = load(a.image, a.invert) if a.image else placeholder()
     if a.preview:
         from sc8850_ui import png
         png([s], a.preview)
-    print(f'{int(s.sum())} dots')
+    print(f'{int(s.sum())} 点')

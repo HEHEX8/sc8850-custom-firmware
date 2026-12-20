@@ -19,7 +19,7 @@ for n,name,w in B.programs():
     jumps=sum(1 for o in L.ins[B.BASE:B.LAST+1] if o.op=='sp' and o.slot in (0x0d,0x0e,0x0f))
     tot.append((n,name,len(nz),len(free),len(protnz),len(acc),len(win&set(rng)),max(runs or [0]),jumps))
     if n in (43,63,62,57,60) or '-v' in sys.argv:
-        print(n,name,'instr',len(nz),'free',len(free),'param-instr',len(protnz),'eram',len(acc),'win-slots',len(win&set(rng)),'maxrun',max(runs or [0]),'runs',sorted(runs,reverse=True)[:8],'jumps',jumps)
+        print(n,name,'命令',len(nz),'空き',len(free),'パラメーターの命令',len(protnz),'eram',len(acc),'窓の枠',len(win&set(rng)),'最長の連なり',max(runs or [0]),'連なり',sorted(runs,reverse=True)[:8],'跳び',jumps)
 import statistics as st
-print('programs',len(tot),'median instr',st.median(t[2] for t in tot),'median free',st.median(t[3] for t in tot),'median param-instr',st.median(t[4] for t in tot),'median maxrun',st.median(t[7] for t in tot))
-print('min free',min(tot,key=lambda t:t[3])[:4])
+print('プログラム',len(tot),'命令の中央値',st.median(t[2] for t in tot),'空きの中央値',st.median(t[3] for t in tot),'パラメーターの命令の中央値',st.median(t[4] for t in tot),'最長の連なりの中央値',st.median(t[7] for t in tot))
+print('空きの最小',min(tot,key=lambda t:t[3])[:4])

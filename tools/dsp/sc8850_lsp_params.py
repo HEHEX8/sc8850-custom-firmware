@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Where each insertion-effect parameter lands in the effect DSP: for every EFX type and parameter,
-sets values 0 / 64 / 127, dumps the LSP host space (xptrace 'dumplsp': ring 0x00-0x7f, program
-slots 0x80-0x1ff) after each, and reports the program slots whose word changes, classified as
-coefficient (cc byte), ERAM address (the 3 address-control bits of the six words before an ERAM
-access, decoded to the tap in samples) or other. Output: JSON per type / parameter.
+"""挿入エフェクトのそれぞれのパラメーターが、エフェクトの DSP のどこに落ちるか: EFX の種類とパラメーターごとに、
+値 0 / 64 / 127 を置き、そのたびに LSP のホストの空間 (xptrace の 'dumplsp': リング 0x00-0x7f、プログラムの
+スロット 0x80-0x1ff) を吸い出し、語が変わるプログラムのスロットを報告する。分類は
+係数 (cc のバイト)、ERAM の番地 (ERAM の読み書きの前の 6 語の、番地の制御の 3 ビット。サンプル単位の
+タップに解く)、その他。出力: 種類 / パラメーターごとの JSON。
 
     local/venv/bin/python tools/dsp/sc8850_lsp_params.py OUT.json [--jobs 9] [--only 0150,...]
 """
@@ -31,7 +31,7 @@ def words(path):
 
 
 def taps(prog):
-    """{slot: (kind, address)} of the ERAM accesses of a program (slot = host address - 0x80)."""
+    """プログラムの ERAM の読み書きの {スロット: (種類, 番地)} (スロット = ホストの番地 - 0x80)。"""
     out = {}
     for pc in range(len(prog)):
         e = L.eram(prog, pc)

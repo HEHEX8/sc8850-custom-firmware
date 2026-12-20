@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Reads the insertion-effect DSP (LSP) of the module: the custom firmware's command 30 0C copies the LSP host space
-0x000-0x1ff (ring 0x00-0x7f, program 0x80-0x1ff) through the host port into DRAM with interrupts masked, and peek
-(30 0A) reads it back. Optional setup first (an EFX type, a chord and a wait): the shared stimulus of tools/common/sc8850_stimulus.py.
-Writes the host image as 24-bit big-endian words (the format of xptrace 'dumplsp', tools/dsp/lsp_dis.py reads it).
+"""実機のインサーション・エフェクトの DSP (LSP) を読む: 改造ファームの命令 30 0C が、LSP のホストの空間
+0x000-0x1ff (リング 0x00-0x7f、プログラム 0x80-0x1ff) をホストの口から割り込みを止めて DRAM へ写し、peek
+(30 0A) で読み戻す。先に任意の準備 (EFX の種類、和音と待ち): tools/common/sc8850_stimulus.py の共通の刺激。
+ホストの像を 24 ビットのビッグ・エンディアンの語で書く (xptrace の 'dumplsp' の形。tools/dsp/lsp_dis.py が読む)。
 
     local/venv/bin/python tools/firmware/sc8850_lspdump.py hw OUT.bin [--efx-type 0406 --wait 20] [--ring]
     local/venv/bin/python tools/firmware/sc8850_lspdump.py emu OUT.bin --image IMAGE.bin [--efx-type 0406 --wait 20]
 
-Needs the command 30 0C (tools/custom/sc8850_usbflash.py, round 85). The read path (read address at host registers 9 / 8,
-data at 2 / 1 / 0) is the emulator's model; the stock firmware only writes the LSP.
+命令 30 0C が要る (tools/custom/sc8850_usbflash.py、第 85 回)。読みの経路 (ホストのレジスター 9 / 8 に読みの番地、
+2 / 1 / 0 にデータ) はエミュの模型のもの。純正のファームは LSP に書くだけ。
 """
 import argparse
 import os
@@ -31,8 +31,8 @@ def gs(addr, data):
 
 
 def setup(a):
-    """sysexio tokens: the shared stimulus (tools/common/sc8850_stimulus.py, the same on the hardware and the emulator),
-    then the wait"""
+    """sysexio の字句: 共通の刺激 (tools/common/sc8850_stimulus.py、実機とエミュで同じ)、
+    その後に待ち"""
     if a.efx_type is None:
         return []
     return S.efx_tail(efx_type=int(a.efx_type, 16), seed=getattr(a, 'seed', 0), notes=not a.no_notes) + \
@@ -74,23 +74,23 @@ def main():
     ap.add_argument('--image')
     ap.add_argument('--efx-type')
     ap.add_argument('--wait', type=float, default=20)
-    ap.add_argument('--no-notes', action='store_true', help='the EFX set up, no chord')
-    ap.add_argument('--ring', action='store_true', help='only the ring (host 0x00-0x7f)')
-    ap.add_argument('--sweep', action='store_true', help='host address 0 read 512 times (one read a sample: the ring\'s offsets in turn)')
+    ap.add_argument('--no-notes', action='store_true', help='EFX は置くが、和音は鳴らさない')
+    ap.add_argument('--ring', action='store_true', help='リングだけ (ホスト 0x00-0x7f)')
+    ap.add_argument('--sweep', action='store_true', help='ホストの番地 0 を 512 回読む (1 標本に 1 回: リングのずれが順に出る)')
     a = ap.parse_args()
     n = 0x80 if a.ring and not a.sweep else 0x200
     vals = run_hw(a, n) if a.mode == 'hw' else run_emu(a, n)
     if len(vals) != n:
-        sys.exit(f'got {len(vals)} of {n} words')
+        sys.exit(f'{n} 語のうち {len(vals)} 語しか取れない')
     if a.sweep:
         with open(a.out, 'w') as f:
             f.write('\n'.join(str(v - (1 << 24) if v & 0x800000 else v & 0xffffff) for v in vals) + '\n')
-        print(f'{a.out}: {n} reads of address 0')
+        print(f'{a.out}: 番地 0 を {n} 回読んだ')
         return
     with open(a.out, 'wb') as f:
         for v in vals + [0] * (0x200 - n):
             f.write((v & 0xffffff).to_bytes(3, 'big'))
-    print(f'{a.out}: {n} words')
+    print(f'{a.out}: {n} 語')
 
 
 if __name__ == '__main__':

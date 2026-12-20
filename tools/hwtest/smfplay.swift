@@ -1,30 +1,30 @@
-// Plays a Standard MIDI File (format 0 / 1) to a CoreMIDI destination, e.g. the SC-8850's class-compliant USB ports
-// (Build 0019 and later): "Part A" ... "Part D", "MIDI 1", "MIDI 2". SysEx goes out as is, with no DIN pacing.
+// Standard MIDI File (フォーマット 0 / 1) を CoreMIDI の送り先へ鳴らす。例: SC-8850 のクラス準拠 (class-compliant) の USB のポート
+// (Build 0019 以降): "Part A" ... "Part D"、"MIDI 1"、"MIDI 2"。SysEx はそのまま送り、DIN の速さに合わせた間は空けない。
 //
 //   swiftc -O tools/hwtest/smfplay.swift -o local/bin/smfplay
 //   local/bin/smfplay --list
 //   local/bin/smfplay "Part A" local/hwtest/SC8850_RX_PORT.mid [more.mid ...]
 //   local/bin/smfplay "SC-8850 Part" local/hwtest/SC8850_64CH_DEMO.mid
 //
-// The destinations are those whose names contain the given text (case-insensitive), in name order; a track's SMF
-// MIDI Port meta event (FF 21, port n) sends it to the n-th of them (the last one if there are fewer), so
-// "SC-8850 Part" plays ports 0-3 on Part A-D. Files play one after another.
+// 送り先は、名前に与えた文字列を含むもの (大文字・小文字を区別しない) を名前の順に並べたもの。トラックの SMF の
+// MIDI Port のメタイベント (FF 21、ポート n) は、そのトラックをその n 番目へ送る (数が足りなければ最後のもの)。なので
+// "SC-8850 Part" ならポート 0〜3 を Part A〜D で鳴らす。ファイルは 1 つずつ順に鳴らす。
 import CoreMIDI
 import Foundation
 
 struct Event { let tick: Int; let order: Int; let bytes: [UInt8]; let tempo: Int?; var port = 0 }
 
 func readSMF(_ path: String) -> (division: Int, events: [Event]) {
-    guard let d = FileManager.default.contents(atPath: path) else { fatalError("cannot read \(path)") }
+    guard let d = FileManager.default.contents(atPath: path) else { fatalError("読めない: \(path)") }
     let b = [UInt8](d)
     func u32(_ i: Int) -> Int { Int(b[i]) << 24 | Int(b[i + 1]) << 16 | Int(b[i + 2]) << 8 | Int(b[i + 3]) }
     func u16(_ i: Int) -> Int { Int(b[i]) << 8 | Int(b[i + 1]) }
-    precondition(b.count > 14 && String(bytes: b[0..<4], encoding: .ascii) == "MThd", "not an SMF")
+    precondition(b.count > 14 && String(bytes: b[0..<4], encoding: .ascii) == "MThd", "SMF でない")
     let ntrk = u16(10), division = u16(12)
-    precondition(division & 0x8000 == 0, "SMPTE division not supported")
+    precondition(division & 0x8000 == 0, "SMPTE の分解能 (division) には対応しない")
     var events: [Event] = [], pos = 8 + u32(4), order = 0
     for _ in 0..<ntrk {
-        precondition(String(bytes: b[pos..<pos + 4], encoding: .ascii) == "MTrk", "bad track")
+        precondition(String(bytes: b[pos..<pos + 4], encoding: .ascii) == "MTrk", "トラックが壊れている")
         let end = pos + 8 + u32(pos + 4)
         var i = pos + 8, tick = 0, status: UInt8 = 0, port = 0
         func vlq() -> Int { var v = 0; while true { let c = b[i]; i += 1; v = v << 7 | Int(c & 0x7f); if c & 0x80 == 0 { return v } } }
@@ -71,7 +71,7 @@ if args.isEmpty || args[0] == "--list" {
     exit(0)
 }
 let dests = destinations().filter { $0.1.lowercased().contains(args[0].lowercased()) }.sorted { $0.1 < $1.1 }
-guard !dests.isEmpty else { print("no destination matching \(args[0]); --list shows them"); exit(1) }
+guard !dests.isEmpty else { print("\(args[0]) に合う送り先がない。--list で一覧を出せる"); exit(1) }
 var client = MIDIClientRef(), port = MIDIPortRef()
 MIDIClientCreate("smfplay" as CFString, nil, nil, &client)
 MIDIOutputPortCreate(client, "out" as CFString, &port)
@@ -86,9 +86,9 @@ func send(_ bytes: [UInt8], to dest: MIDIEndpointRef, at time: MIDITimeStamp = 0
     MIDISend(port, dest, pl)
 }
 
-// Events go out with CoreMIDI timestamps a little ahead (LOOKAHEAD), so the MIDI server and the driver send each at its
-// time instead of whenever this thread wakes up (a late wake used to send everything due at once, in a burst).
-// CoreMIDI holds a new client's traffic for about 0.45 s (the MIDI-CI discovery when ports connect): start after it.
+// 事象は CoreMIDI の時刻印 (timestamp) を少し先 (LOOKAHEAD) に付けて出す。こうすると、MIDI サーバーとドライバーが
+// それぞれをその時刻に送る (このスレッドが起きた時ではなく。起きるのが遅れると、期限の来たものをまとめて一度に送っていた)。
+// CoreMIDI は新しいクライアントの通信を約 0.45 秒止める (ポートをつないだときの MIDI-CI の探索): その後から始める。
 var timebase = mach_timebase_info_data_t()
 mach_timebase_info(&timebase)
 func hostTicks(_ s: Double) -> UInt64 { UInt64(s * 1e9 * Double(timebase.denom) / Double(timebase.numer)) }
@@ -97,7 +97,7 @@ Thread.sleep(forTimeInterval: 0.6)
 for path in args.dropFirst() {
     let (division, events) = readSMF(path)
     let ports = Set(events.map(\.port)).sorted()
-    print("\(path): \(events.count) events -> " + ports.map { "port \($0): \(dests[min($0, dests.count - 1)].1)" }.joined(separator: ", "))
+    print("\(path): \(events.count) 事象 -> " + ports.map { "ポート \($0): \(dests[min($0, dests.count - 1)].1)" }.joined(separator: ", "))
     var tempo = 500000, lastTick = 0, t = 0.0
     let start = Date(), host0 = mach_absolute_time() + hostTicks(LOOKAHEAD)
     for e in events {

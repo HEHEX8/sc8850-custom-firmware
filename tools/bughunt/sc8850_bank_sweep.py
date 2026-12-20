@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Exhaustive bank/program select sweep: for each system mode, MSB, LSB and program number,
-selects the tone on part 1 and part 10 and asks the firmware (xptrace 'rangescan') whether any
-part parameter (IDs 180-330) of those parts or a panel pseudo parameter (900-930) is outside its own range. Out-of-range selections go to OUT/hits.tsv.
+"""バンク・プログラムの選択を総当たりで掃く。システムのモード、MSB、LSB、プログラム番号のそれぞれについて、
+パート 1 とパート 10 で音色を選び、そのパートのパートのパラメーター (ID 180-330) か、パネルの擬似パラメーター (900-930) に
+自分の範囲を外れたものがないかをファームに聞く (xptrace 'rangescan')。範囲を外れた選択は OUT/hits.tsv へ書く。
 
     local/venv/bin/python tools/bughunt/sc8850_bank_sweep.py OUT [--jobs 10]
 """
@@ -49,7 +49,7 @@ def main():
     ap.add_argument('out')
     ap.add_argument('--jobs', type=int, default=10)
     ap.add_argument('--chunk', type=int, default=8)
-    ap.add_argument('--skip', nargs='*', default=[], help='mode:msb0 tasks already done')
+    ap.add_argument('--skip', nargs='*', default=[], help='済んだ組 (mode:msb0) を飛ばす')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     tasks = [(m, list(range(s, s + a.chunk))) for m in MODES for s in range(0, 128, a.chunk) if f'{m}:{s}' not in a.skip]

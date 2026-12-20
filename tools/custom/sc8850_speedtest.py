@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Checks and measures an SH speed-up patch (xptrace 'progpatch' lines) in the emulator:
-  1. equivalence: a short multi-part phrase (tones, drums, bend, modulation, note-offs) must give the XP
-     register writes of the original firmware, same values in the same order (times may move earlier),
-     with no CPU exception;
-  2. the SERV voice-control pass interval (nominal 10 ms) and the probe note-on latency while demo songs play.
+"""SH を速くする当て物 (xptrace の 'progpatch' の行) を、エミュで確かめて測る:
+  1. 同じ結果か: 複数パートの短いフレーズ (音色、ドラム、ベンド、モジュレーション、ノート・オフ) で、元のファームと同じ
+     XP のレジスターへの書き込み (同じ値を同じ順で。時刻は早まってよい) になり、CPU の例外が起きないこと。
+  2. デモ曲を鳴らしている間の、SERV のボイスの見回りの間隔 (公称 10 ms) と、試しのノート・オンの遅れ。
 
     local/venv/bin/python tools/custom/sc8850_speedtest.py PATCH.txt [--songs 0 2] [--skip-equiv]
 """
@@ -24,9 +23,9 @@ import sc8850_latency as LT  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 SMF = os.path.join(ROOT, 'local', 'rom', 'unpacked', 'smf')
-# The phrase starts 3360 samples (10.5 ms) in, not 3200: every later event then falls half a SERV tick (5 ms) away from
-# the 10 ms voice-control boundaries, so a faster or slower SERV cannot flip the order of its writes against PRON's or
-# change which voice a note gets (a release that ends on the same tick as a note-on is a race decided by microseconds).
+# フレーズは 3200 でなく 3360 サンプル (10.5 ms) 目から始める: こうすると後の事象はどれも、10 ms のボイスの見回りの境から
+# SERV の 1 刻みの半分 (5 ms) ずれる。SERV が速くても遅くても、その書き込みと PRON の書き込みの順が入れ替わったり、
+# ノートに当たるボイスが変わったりしない (ノート・オンと同じ刻みで終わるリリースは、マイクロ秒で決まる競争になる)。
 EQUIV = ['writes 1', 'midi c0 30', 'midi c1 00', 'midi c2 51', 'midi c3 18', 'midi c9 00', 'wait 3360',
          'midi 90 3c 7f', 'midi 91 40 64', 'midi 92 48 50', 'midi 93 30 60', 'midi 99 24 7f', 'midi 99 2a 7f',
          'wait 16000', 'midi e0 00 50', 'midi b0 01 7f', 'midi b2 01 40', 'midi b3 07 30', 'midi 99 26 70',
@@ -73,12 +72,12 @@ if __name__ == '__main__':
     patch = open(a.patch).read().splitlines() if a.patch else []
     if patch and not a.skip_equiv:
         ok, n, exc = equivalent(patch)
-        print(f'equivalence: {"OK" if ok else "DIFFERENT"} ({n} writes){" exceptions " + str(exc[:3]) if exc else ""}')
+        print(f'同じ結果か: {"OK" if ok else "違う"} ({n} 回の書き込み){" 例外 " + str(exc[:3]) if exc else ""}')
         if not ok:
             sys.exit(1)
     jobs = [(p, s) for s in songs(a.songs) for p in ([[], patch] if patch else [[]])]
     with ThreadPoolExecutor(len(jobs)) as ex:
         res = list(ex.map(measure, jobs))
     for (p, s), r in zip(jobs, res):
-        print(f'{os.path.basename(s)[:22]:22s} {"patched " if p else "original"}  SERV ms median {r[0]:5.1f}  90% {r[1]:5.1f}  '
-              f'max {r[2]:5.1f}   note-on ms median {r[3]:4.1f} max {r[4]:5.1f} lost {r[5]}')
+        print(f'{os.path.basename(s)[:22]:22s} {"当てた版" if p else "元の版  "}  SERV ms 中央値 {r[0]:5.1f}  90% {r[1]:5.1f}  '
+              f'最大 {r[2]:5.1f}   ノート・オン ms 中央値 {r[3]:4.1f} 最大 {r[4]:5.1f} 落ち {r[5]}')

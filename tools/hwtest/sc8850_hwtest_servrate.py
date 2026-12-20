@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Hardware test for bug candidate #15 (SERV voice-control rate under load): a test SMF and the analysis of
-its recording.
+"""バグ候補 #15 (負荷のもとでの SERV のボイス制御の速さ) の実機試験。試験の SMF と、その録音の
+解析。
 
-The SC-8850 computes LFOs once per SERV pass (nominal 10 ms) and writes the new pitch to the XP chip, so a
-probe tone with deep vibrato changes pitch in steps, one per pass. The SMF plays the probe alone (0-6 s),
-then with load (6-12 s: 13 parts x 8 held Strings notes at volume 0, inaudible but processed), then alone
-again (12-16 s). The analysis tracks the probe's instantaneous frequency and reports the step intervals per
-section; in the emulator they match the SERV pass intervals of the trace.
+SC-8850 は SERV の 1 周 (名目 10 ms) ごとに LFO を 1 回計算し、新しい音高を XP チップへ書く。だから
+深いビブラートをかけた探りの音は、1 周に 1 段ずつ階段状に音高が変わる。SMF は探りの音を単独で (0-6 秒)、
+続いて負荷つきで (6-12 秒: 13 パート x 8 音の Strings を音量 0 で伸ばす。聞こえないが処理はされる)、また単独で
+(12-16 秒) 鳴らす。解析は探りの音の瞬時周波数を追い、区間ごとの段の間隔を出す。
+エミュでは、これがトレースの SERV の周の間隔と合う。
 
     local/venv/bin/python tools/hwtest/sc8850_hwtest_servrate.py make local/hwtest/SC8850_SERV_RATE.mid
     local/venv/bin/python tools/hwtest/sc8850_hwtest_servrate.py emu  local/hwtest/SC8850_SERV_RATE_emu.wav
@@ -32,13 +32,13 @@ def events():
     """[(seconds, bytes)]"""
     ev = [(0.0, bytes.fromhex('f04110421240007f0041f7'))]                 # GS reset
     t = 0.5
-    # probe: SC-55 map Sine Wave (CC0 8, CC32 1, PC 81), dry (reverb / chorus / delay sends 0)
+    # 探りの音: SC-55 マップの Sine Wave (CC0 8、CC32 1、PC 81)、乾いた音 (リバーブ・コーラス・ディレイのセンド 0)
     ev += [(t, bytes([0xb0, 0, 8])), (t, bytes([0xb0, 32, 1])), (t, bytes([0xc0, 80])), (t, bytes([0xb0, 7, 120])),
            (t, bytes([0xb0, 10, 64])), (t, bytes([0xb0, 91, 0])), (t, bytes([0xb0, 93, 0])), (t, bytes([0xb0, 94, 0]))]
-    # vibrato: NRPN 01 08 rate (+), 01 09 depth (max), 01 0a delay (0)
+    # ビブラート: NRPN 01 08 レート (+)、01 09 深さ (最大)、01 0a ディレイ (0)
     for msb, lsb, val in ((1, 8, 90), (1, 9, 100), (1, 10, 0)):
         ev += [(t, bytes([0xb0, 0x63, msb])), (t, bytes([0xb0, 0x62, lsb])), (t, bytes([0xb0, 0x06, val]))]
-    ev.append((t, bytes([0xb0, 1, 0])))                                    # (vibrato from the NRPN only)
+    ev.append((t, bytes([0xb0, 1, 0])))                                    # (ビブラートは NRPN からだけ)
     loadch = [c for c in range(1, 16) if c != 9][:13]
     for c in loadch:
         ev += [(t, bytes([0xc0 | c, 48])), (t, bytes([0xb0 | c, 7, 0]))]
@@ -93,7 +93,7 @@ def emu(out_wav, prefix=()):
     with open(out_wav, 'wb') as f:
         f.write(b'RIFF' + struct.pack('<I', 36 + len(v)) + b'WAVE' + struct.pack('<4sIHHIIHH', b'fmt ', 16, 1, 2, 32000, 128000, 4, 16)
                 + b'data' + struct.pack('<I', len(v)) + v)
-    t0 = 10 * 32000 + int(0.1 * 32000)      # boot + the script's first wait (smf_to_xptrace starts with 0.1 s)
+    t0 = 10 * 32000 + int(0.1 * 32000)      # 起動 + スクリプトの最初の待ち (smf_to_xptrace は 0.1 秒から始まる)
     return (serv - t0) / 32000.0
 
 
@@ -121,14 +121,14 @@ def read_wav(path):
 
 
 def start_time(x, sr):
-    """The probe's onset (first sample above -40 dBFS): the recording's t = 1.0 s of the SMF."""
+    """探りの音の立ち上がり (-40 dBFS を初めて超えた標本): 録音のここが SMF の t = 1.0 秒。"""
     i = np.argmax(np.abs(x) > 0.01)
     return i / sr - 1.0
 
 
 def inst_freq(x, sr, f0):
-    """Instantaneous frequency of the probe's fundamental around f0: complex demodulation, then a 6th-order
-    250 Hz low-pass run both ways (keeps the vibrato and its steps, removes the harmonics f0 away)."""
+    """f0 の近くの、探りの音の基音の瞬時周波数: 複素復調 (complex demodulation) のあと、6 次の
+    250 Hz の低域通過を前後両方向にかける (ビブラートとその段は残し、f0 離れた倍音を除く)。"""
     from scipy.signal import butter, sosfiltfilt
     n = np.arange(len(x))
     z = x * np.exp(-2j * np.pi * f0 * n / sr)
@@ -138,8 +138,8 @@ def inst_freq(x, sr, f0):
 
 
 def update_period(x, sr, t0, t1):
-    """The probe's pitch moves in short ramps toward each new LFO value and rests until the next one: the
-    starts of those ramps are the voice-control passes. Returns the intervals (ms) between ramp starts."""
+    """探りの音の音高は、新しい LFO の値へ向けて短い坂で動き、次の値まで止まる: その坂の
+    始まりがボイス制御の周。坂の始まりどうしの間隔 (ms) を返す。"""
     off = start_time(x, sr)
     a, b = int((t0 + off) * sr), int((t1 + off) * sr)
     seg = x[a:b]
@@ -165,8 +165,8 @@ def analyze(path):
     for name, t0, t1 in SECTIONS:
         d, f0 = update_period(x, sr, t0, t1)
         res[name] = d
-        print(f'{name:12s} pitch-step intervals ms: median {np.median(d):5.1f}  25% {np.percentile(d, 25):5.1f}  '
-              f'75% {np.percentile(d, 75):5.1f}  ({len(d)} steps, probe {f0:.0f} Hz)')
+        print(f'{name:12s} 音高の段の間隔 ms: 中央値 {np.median(d):5.1f}  25% {np.percentile(d, 25):5.1f}  '
+              f'75% {np.percentile(d, 75):5.1f}  ({len(d)} 段、探りの音 {f0:.0f} Hz)')
     return res
 
 
@@ -179,7 +179,7 @@ if __name__ == '__main__':
         serv = emu(sys.argv[2], prefix)
         for name, t0, t1 in SECTIONS:
             d = np.diff(serv[(serv >= t0) & (serv < t1)]) * 1000
-            print(f'{name:12s} SERV pass intervals (trace) ms: median {np.median(d):5.1f}  mean {d.mean():5.1f}  90% {np.percentile(d, 90):5.1f}')
+            print(f'{name:12s} SERV の周の間隔 (トレース) ms: 中央値 {np.median(d):5.1f}  平均 {d.mean():5.1f}  90% {np.percentile(d, 90):5.1f}')
         analyze(sys.argv[2])
     elif cmd == 'analyze':
         analyze(sys.argv[2])

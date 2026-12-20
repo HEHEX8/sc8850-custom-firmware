@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""CPU / bus timing of the SC-8850, on the hardware and in the emulator, from the BENCH command of the custom firmware
-(display SysEx 30 05 00, tools/custom/sc8850_usbflash.py BENCH_TESTS, Build 0034 and later): each test runs a loop N and
-2N times with interrupts masked and the DMAC paused, timed in CPU states by MTU ch1/ch2; the difference over N is the
-states an iteration takes, without the timer's start / stop.
+"""SC-8850 の CPU / バスの時間を、実機とエミュで、改造ファームの BENCH の命令から測る
+(表示の SysEx 30 05 00、tools/custom/sc8850_usbflash.py の BENCH_TESTS、Build 0034 以降): 試験はそれぞれ、割り込みを止め DMAC を
+止めて、ループを N 回と 2N 回まわし、MTU ch1/ch2 で CPU のステート数で測る。その差を N で割ると、1 回にかかる
+ステート数になる (タイマーの開始 / 停止の分を除いて)。
 
     local/venv/bin/python tools/firmware/sc8850_bench.py hw  [--dma] [--out hw.json]
     local/venv/bin/python tools/firmware/sc8850_bench.py emu IMAGE.bin [--dma] [--out emu.json]
     local/venv/bin/python tools/firmware/sc8850_bench.py compare hw.json emu.json
-    ... hw / emu --load: only the interrupts-on tests, 8 s into SC8850_SERV_RATE.mid (104 held notes)
-    ... hw / emu --rx: the USB receive mailbox, one byte at a time behind a SysEx flood (us a byte)
+    ... hw / emu --load: 割り込みを入れたままの試験だけ。SC8850_SERV_RATE.mid の 8 秒の所 (伸ばした音 104 個)
+    ... hw / emu --rx: USB の受信の郵便受けを、SysEx の洪水の後ろで 1 バイトずつ (1 バイトあたり us)
 
---dma: leave the DMAC running (the LCD transfers), test id bit 6.
+--dma: DMAC を動かしたままにする (液晶への転送)。試験の番号のビット 6。
 """
 import argparse
 import json
@@ -25,11 +25,11 @@ import sc8850_usbflash as UF  # noqa: E402
 import sc8850_usbflash_send as H  # noqa: E402
 
 BENCH = 5
-N = 1000                         # 2N x 32 bytes must fit the sequential test's area (2N <= 2560 there)
+N = 1000                         # 2N x 32 バイトが順番の試験の場所に収まること (そこでは 2N <= 2560)
 
 
 def iterations(i):
-    return N * 100 if UF.BENCH_TESTS[i][2] & 4 else N      # the interrupt tests: about 100 ms and 200 ms
+    return N * 100 if UF.BENCH_TESTS[i][2] & 4 else N      # 割り込みの試験: 約 100 ms と 200 ms
 
 
 def requests(dma, only=None):
@@ -38,7 +38,7 @@ def requests(dma, only=None):
         if only is not None and i not in only:
             continue
         if only is None and UF.BENCH_TESTS[i][0] in ('rxpoll', 'rxgap'):
-            continue                # needs a flood behind it: --rx
+            continue                # 後ろに洪水が要る: --rx
         n0 = iterations(i)
         for n in (n0, 2 * n0):
             out.append(H.dt1(BENCH, bytes([i | (0x40 if dma else 0)]) + H.sept(n, 3)))
@@ -60,14 +60,14 @@ def results(rep):
 
 
 LOAD_MID = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'local', 'hwtest', 'SC8850_SERV_RATE.mid')
-LOAD_AT = 8.0                    # s into SC8850_SERV_RATE.mid: inside its load section (6-12 s, 104 held notes)
+LOAD_AT = 8.0                    # SC8850_SERV_RATE.mid の何秒目: その負荷の区間 (6-12 秒、伸ばした音 104 個) の中
 IRQ_TESTS = [i for i, t in enumerate(UF.BENCH_TESTS) if t[2] & 4]
 
 
 RX_TESTS = [i for i, t in enumerate(UF.BENCH_TESTS) if t[0] == 'rxpoll']
 GAP_TEST = next(i for i, t in enumerate(UF.BENCH_TESTS) if t[0] == 'rxgap')
-RX_N = 2000                      # mailbox bytes read (and 2 x RX_N): the flood behind the request carries more
-FLOOD = bytes([0xF0, 0x7D]) + bytes(i % 0x60 for i in range(6000)) + bytes([0xF7])   # non-commercial ID: ignored
+RX_N = 2000                      # 郵便受けから読むバイト数 (と 2 x RX_N): 要求の後ろの洪水はそれより多く運ぶ
+FLOOD = bytes([0xF0, 0x7D]) + bytes(i % 0x60 for i in range(6000)) + bytes([0xF7])   # 非商用の ID: 無視される
 
 
 def run_hw_rx():
@@ -101,8 +101,8 @@ def run_emu_rx(image):
 
 def gaps(diag):
     s0, n0, s1, n1 = diag[3:7]
-    return (f'packet-start bytes {n0}: {s0 / max(n0, 1):.0f} states, other bytes {n1}: {s1 / max(n1, 1):.0f} states '
-            f'(average {(s0 + s1) / max(n0 + n1, 1):.0f})')
+    return (f'パケットの最初のバイト {n0} 個: {s0 / max(n0, 1):.0f} ステート、ほかのバイト {n1} 個: {s1 / max(n1, 1):.0f} ステート '
+            f'(平均 {(s0 + s1) / max(n0 + n1, 1):.0f})')
 
 
 def diag_values(rep):
@@ -164,7 +164,7 @@ def run_emu(image, dma, load=False):
         dst.write(src.read())
     lines = ['wait 320000']
     only = None
-    if load:                     # the song up to LOAD_AT (its script starts after the boot wait of the driver)
+    if load:                     # LOAD_AT までの曲 (その台本は、ドライバーの起動の待ちの後に始まる)
         lines, t, only = [], 0, IRQ_TESTS
         for l in S.script(LOAD_MID, tail=0.0).lines:
             if l.startswith('wait'):
@@ -177,7 +177,7 @@ def run_emu(image, dma, load=False):
                 lines.append(l)
     for m in requests(dma, only):
         lines += [f'midip 0 {m.hex(" ")}', 'wait 3200', 'midiout']
-    lines += ['wait 32000', 'midiout']          # the last (longest) test's reply
+    lines += ['wait 32000', 'midiout']          # 最後の (いちばん長い) 試験の返事
     tr = os.path.join(d, 'b.trace')
     subprocess.run([X.DRIVER, roms, X.WAVE, tr], input='\n'.join(lines) + '\n', text=True, capture_output=True)
     return results(H.replies(l for l in open(tr) if l.startswith('MU')))
@@ -189,8 +189,8 @@ def show(table):
         dram = UF.BENCH_TESTS[i][2]
         extra = ''
         if i >= 2 and dram < 2 and base[dram] is not None and UF.BENCH_TESTS[i][0].endswith('8'):
-            extra = f'  -> {(t["per_iter"] - base[dram]) / 8:6.2f} states per op'
-        print(f'{i:2d} {t["per_iter"]:9.2f} states/iter{extra}   {t["what"]}')
+            extra = f'  -> 1 命令あたり {(t["per_iter"] - base[dram]) / 8:6.2f} ステート'
+        print(f'{i:2d} 1 回あたり {t["per_iter"]:9.2f} ステート{extra}   {t["what"]}')
 
 
 def main():
@@ -198,10 +198,10 @@ def main():
     ap.add_argument('mode', choices=['hw', 'emu', 'compare'])
     ap.add_argument('files', nargs='*')
     ap.add_argument('--dma', action='store_true')
-    ap.add_argument('--load', action='store_true', help='only the interrupt tests, inside the load section of SC8850_SERV_RATE.mid')
+    ap.add_argument('--load', action='store_true', help='割り込みの試験だけ。SC8850_SERV_RATE.mid の負荷の区間の中で')
     ap.add_argument('--out')
-    ap.add_argument('--gap', action='store_true', help='the receive mailbox byte gaps, packet-start bytes and the others')
-    ap.add_argument('--rx', action='store_true', help='only the USB receive test, with a SysEx flood behind each request')
+    ap.add_argument('--gap', action='store_true', help='受信の郵便受けのバイトの間隔。パケットの最初のバイトとほかのもの')
+    ap.add_argument('--rx', action='store_true', help='USB の受信の試験だけ。要求ごとに後ろに SysEx の洪水を置く')
     a = ap.parse_args()
     if a.gap:
         d = run_hw_gap() if a.mode == 'hw' else run_emu_gap(a.files[0])
@@ -211,20 +211,20 @@ def main():
         got = run_hw_rx() if a.mode == 'hw' else run_emu_rx(a.files[0])
         if RX_N in got and 2 * RX_N in got:
             per = (got[2 * RX_N] - got[RX_N]) / RX_N
-            print(f'USB receive mailbox: {per:.1f} states = {per / 28.224:.2f} us a byte ({got})')
+            print(f'USB の受信の郵便受け: {per:.1f} ステート = 1 バイト {per / 28.224:.2f} us ({got})')
         else:
-            print('no answer', got)
+            print('返事なし', got)
         return
     if a.mode == 'compare':
         hw, emu = (json.load(open(f)) for f in a.files)
         for k in sorted(hw, key=int):
             h, e = hw[k]['per_iter'], emu.get(k, {}).get('per_iter')
-            print(f'{int(k):2d} hw {h:9.2f}  emu {e if e is None else round(e, 2)!s:>9}  ratio {h / e if e else 0:5.3f}   {hw[k]["what"]}')
+            print(f'{int(k):2d} 実機 {h:9.2f}  エミュ {e if e is None else round(e, 2)!s:>9}  比 {h / e if e else 0:5.3f}   {hw[k]["what"]}')
         return
     table = run_hw(a.dma, a.load) if a.mode == 'hw' else run_emu(a.files[0], a.dma, a.load)
     show(table)
     if not a.load and len(table) < len(UF.BENCH_TESTS) - len(RX_TESTS) - 1:
-        print(f'only {len(table)} of {len(UF.BENCH_TESTS)} tests answered')
+        print(f'{len(UF.BENCH_TESTS)} 個の試験のうち、答えたのは {len(table)} 個だけ')
     if a.out:
         json.dump({str(k): v for k, v in table.items()}, open(a.out, 'w'), indent=1)
 

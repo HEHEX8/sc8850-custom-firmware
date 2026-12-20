@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Hardware test for the XG-keep modification (tools/custom/sc8850_xgkeep.py) and the mode display (tools/custom/sc8850_modedisp.py):
-an SMF that switches to the hidden XG mode once and then plays for 90 s without any further setup, so the panel
-can be used while it plays.
+"""XG を保つ改造 (tools/custom/sc8850_xgkeep.py) とモードの表示 (tools/custom/sc8850_modedisp.py) の実機の試験。
+隠れた XG モードへ 1 回だけ切り替え、そのあと何の設定も送らずに 90 秒鳴らす SMF。鳴っている間にパネルを触れる。
 
-XG System On at 0 s; from 1 s, part 1 Electric Piano chords every 2 s and part 2 with bank MSB 127 (an XG drum kit)
-playing kick / snare / hat notes every 0.5 s. Part 2 tells the mode by ear: in XG it is a drum kit; after the stock
-firmware's reset on a panel key (back to GS) part 2 is a plain Piano 1 playing the same keys. Part 10 is not used.
+0 秒で XG System On。1 秒から、パート 1 は 2 秒ごとに Electric Piano の和音、パート 2 はバンク MSB 127 (XG のドラムキット) で
+0.5 秒ごとにキック・スネア・ハットを鳴らす。パート 2 でモードを耳で聞き分ける: XG ならドラムキット。純正のファームが
+パネルのキーでリセットした後 (GS に戻る) は、パート 2 は同じキーを弾くただの Piano 1 になる。パート 10 は使わない。
 
     local/venv/bin/python tools/hwtest/sc8850_hwtest_xgkeep.py local/hwtest/SC8850_XG_KEEP.mid
 """
@@ -23,7 +22,7 @@ LENGTH = 90.0
 def events():
     ev = [(0.0, XG_ON),
           (0.8, bytes([0xc0, 4])),                                   # part 1: E.Piano 1
-          (0.8, bytes([0xb1, 0, 127])), (0.8, bytes([0xb1, 32, 0])), (0.8, bytes([0xc1, 0]))]   # part 2: XG drum kit
+          (0.8, bytes([0xb1, 0, 127])), (0.8, bytes([0xb1, 32, 0])), (0.8, bytes([0xc1, 0]))]   # パート 2: XG のドラムキット
     chords = [(60, 64, 67), (57, 60, 64), (53, 57, 60), (55, 59, 62)]
     t, i = 1.0, 0
     while t < LENGTH:

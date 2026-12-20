@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Order-dependence check of the GS system effect parameters (bug hunt, the kind of bug #20 was): for every pair of
-parameters (A, B), sets A then B and B then A (each value away from its default), lets the firmware settle, dumps both
-XP effect DSPs (xptrace dumpxpdsp 0 / 1: PRAM, CRAM, IRAM3) and reports pairs whose final DSP state depends on the
-order. Macros (they set the other parameters by design) are only used as the second parameter's partner when asked.
+"""GS のシステム・エフェクトのパラメーターが、送る順で結果が変わらないかを調べる (バグ探し、#20 のような種類)。パラメーターの
+組 (A, B) ごとに、A の後に B、B の後に A を送り (どちらも既定と違う値)、ファームが落ち着くのを待って、2 つの
+XP エフェクト DSP を書き出し (xptrace dumpxpdsp 0 / 1: PRAM、CRAM、IRAM3)、最後の DSP の状態が順で変わる組を出す。
+マクロ (作りとしてほかのパラメーターを設定する) は、頼まれたときだけ 2 つ目のパラメーターの相手に使う。
 
     local/venv/bin/python tools/bughunt/sc8850_order_check.py OUT.json [--jobs 9] [--with-macros]
 """
@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 import toolpath  # noqa: E402,F401
 import xp_probe as X  # noqa: E402
 
-# GS address (40 01 xx / 40 02 xx), name, value to use (away from the GS default)
+# GS の番地 (40 01 xx / 40 02 xx)、名前、使う値 (GS の既定と違う値)
 PARAMS = [
     (0x400131, 'Reverb Character', 2), (0x400132, 'Reverb Pre-LPF', 5), (0x400133, 'Reverb Level', 100), (0x400134, 'Reverb Time', 30),
     (0x400135, 'Reverb Delay Feedback', 60), (0x400137, 'Reverb Pre-Delay', 50),
@@ -85,9 +85,9 @@ def main():
         for na, nb, d in ex.map(job, pairs):
             if d:
                 found.append({'A': na, 'B': nb, 'diffs': d[:12], 'n': len(d)})
-                print(f'{na} <-> {nb}: {len(d)} differences, e.g. {d[:3]}', flush=True)
+                print(f'{na} <-> {nb}: 違いが {len(d)} 個、例 {d[:3]}', flush=True)
     json.dump(found, open(a.out, 'w'), indent=1)
-    print(f'{len(pairs)} pairs, {len(found)} order-dependent')
+    print(f'{len(pairs)} 組のうち、順で変わるのは {len(found)} 組')
 
 
 if __name__ == '__main__':

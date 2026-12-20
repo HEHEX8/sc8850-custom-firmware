@@ -1,32 +1,30 @@
 #!/usr/bin/env python3
-"""Reads the SC-8850 data ROM (the 2 MiB one, R01561945 / sc8850_data.bin): tones, their
-partials, the multisamples (key zones) and samples those use.
+"""SC-8850 のデータ ROM (2 MiB のもの、R01561945 / sc8850_data.bin) を読む: 音色、そのパーシャル、
+パーシャルが使うマルチサンプル (キーの区間) とサンプル。
 
     local/venv/bin/python tools/rom/sc8850_rom.py DATA.bin --tone "Piano 1"
     local/venv/bin/python tools/rom/sc8850_rom.py DATA.bin --map local/instruments/SC-8850.domino.xml -o local/rom/8850map.json
 
-Layout (worked out against the module; offsets in the data ROM):
-- 0x100: tone records, 256 bytes each: name (12), common parameters, then two partials of
-  0x6e bytes at +0x24 and +0x92. Partial +2: multisample number (u16 BE, FFFF = unused);
-  +0x4f: velocity range as four values: lower, end of the lower fade, start of the upper fade,
-  upper (a trapezoid; 80 80 127 127 = from 80 up, no fade)
-- 0xfc4ce: record numbers of tones spanning two records (four partials), u16 BE, FFFF-terminated.
-  The firmware never reads this list or those records: it is the older form of the 4-partial
-  tones (0xfc4ce = first records, 0xfc5ce = second records, 128 slots each); the firmware plays
-  the 4-partial records at 0xa5100 instead, whose first 122 match these pairs byte for byte
-- 0xb4500: multisamples, 0x8c bytes each: name (12), upper key of each zone (32, ascending,
-  last 127), sample number per zone (u16 BE x 32), a value per zone (32)
-- 0x10a84e: drum kits, 0x50c bytes each, laid out as the firmware's RAM copy (0x4d79c): the
-  instrument (tone record, u16 BE, FFFF = none) of each of the 128 keys, then eight per-key
-  parameters of 128 bytes each, then the name (12) (an earlier reading took the name as the start
-  of the record, which paired each name with the next kit's keys):
-  level, pitch (60 = as is), exclusive group, pan, reverb, chorus, delay sends, Rx switches (bit 4
-  note-on, bit 0 note-off: 0x11 = the key stops at note-off, e.g. Snare Roll). 88 kits:
-  the 8850 map's 38 first, then the older maps' and GM2's
-- right after them: samples, 22 bytes each: flags and start address (4), ?, original key (+6),
-  loop start (3, +7), end (4, +10), ...
-Tone numbers follow the 8850 map's order (program, then bank MSB) once the extra records (the L
-halves of some stereo tones, tones of the other maps) are skipped; --map aligns them by name.
+並び (本体と突き合わせて求めた。番地はデータ ROM の中の位置):
+- 0x100: 音色の記録、1 つ 256 バイト: 名前 (12)、共通のパラメーター、その後に 0x6e バイトのパーシャルが 2 つ
+  (+0x24 と +0x92)。パーシャルの +2: マルチサンプルの番号 (u16 BE、FFFF = 使わない)。
+  +0x4f: ベロシティの範囲を 4 つの値で: 下端、下のフェードの終わり、上のフェードの始まり、上端
+  (台形。80 80 127 127 = 80 から上、フェードなし)
+- 0xfc4ce: 2 つの記録にまたがる音色 (4 パーシャル) の記録の番号、u16 BE、FFFF で終わる。
+  ファームはこの一覧もその記録も読まない: 4 パーシャルの音色の古い形 (0xfc4ce = 1 つ目の記録、0xfc5ce = 2 つ目の記録、
+  それぞれ 128 枠)。ファームは代わりに 0xa5100 の 4 パーシャルの記録を鳴らし、その最初の 122 個はこの組とバイト単位で一致する
+- 0xb4500: マルチサンプル、1 つ 0x8c バイト: 名前 (12)、区間ごとの上端のキー (32、昇順、最後は 127)、
+  区間ごとのサンプルの番号 (u16 BE x 32)、区間ごとの値 (32)
+- 0x10a84e: ドラムキット、1 つ 0x50c バイト、ファームの RAM の写し (0x4d79c) と同じ並び: 128 キーそれぞれの
+  楽器 (音色の記録、u16 BE、FFFF = なし)、その後にキーごとのパラメーターが 8 つ (各 128 バイト)、その後に名前 (12)
+  (前の読み方では名前を記録の頭と取り違え、名前を次のキットのキーと組にしていた):
+  レベル、音程 (60 = そのまま)、排他のグループ、パン、リバーブ・コーラス・ディレイの送り、Rx のスイッチ (ビット 4
+  ノート・オン、ビット 0 ノート・オフ: 0x11 = ノート・オフでキーが止まる、例 Snare Roll)。キットは 88:
+  8850 のマップの 38 が先、その後に古いマップと GM2 のもの
+- そのすぐ後: サンプル、1 つ 22 バイト: 旗と始まりの番地 (4)、?、元のキー (+6)、
+  ループの始まり (3、+7)、終わり (4、+10)、...
+音色の番号は、余分な記録 (ステレオの音色の L の半分、ほかのマップの音色) を飛ばすと 8850 のマップの順
+(プログラム、次にバンクの MSB) に並ぶ。--map は名前で突き合わせる。
 """
 import argparse
 import json
@@ -56,7 +54,7 @@ class Rom:
             pairs.append(struct.unpack('>H', d[o:o + 2])[0])
             o += 2
         self.pairs = set(pairs)
-        # multisample table: records while the zone keys stay a valid ascending list
+        # マルチサンプルの表: 区間のキーが正しい昇順の並びである間は記録とみなす
         self.ms_count = 0
         while True:
             o = MS_TABLE + self.ms_count * MS_SIZE
@@ -66,7 +64,7 @@ class Rom:
             self.ms_count += 1
         self.samples_at = MS_TABLE + self.ms_count * MS_SIZE
         self.sample_count = (PAIR_LIST - self.samples_at) // SMP_SIZE
-        # tones: one record, or two for the four-partial tones
+        # 音色: 記録 1 つ、4 パーシャルの音色は 2 つ
         self.tones, i = [], 0
         while i < TONE_COUNT:
             n = 2 if i in self.pairs else 1
@@ -141,7 +139,7 @@ def domino_map(path, name):
 
 
 def align_8850(rom, domino):
-    """ROM tone number for each map entry, by name (a few spellings differ, extra records skip)."""
+    """マップの項目ごとの ROM の音色の番号を名前で求める (いくつか綴りが違い、余分な記録は飛ばす)。"""
     a = [norm(x[3]) for x in domino]
     b = [norm(rom.names[r]) for r, _ in rom.tones]
     sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
@@ -154,19 +152,19 @@ def align_8850(rom, domino):
 
 
 def velocity_span(v):
-    """A partial's velocity range (a, b, c, d): it fades in between a and b and out between c
-    and d (either order), so it sounds from min(a, b) to max(c, d) and at full level from
-    max(a, b) to min(c, d). Piano 1's soft half, 0 10 79 79, fades in up to 10; Cabasa's two
-    halves, 0 0 99 127 and 100 70 127 127, crossfade between 70 and 127."""
+    """パーシャルのベロシティの範囲 (a, b, c, d): a と b の間でフェード・イン、c と d の間でフェード・アウトする
+    (どちらの順でも)。なので min(a, b) から max(c, d) まで鳴り、max(a, b) から min(c, d) までは満の音量。
+    Piano 1 の弱い側 0 10 79 79 は 10 までフェード・インする。Cabasa の 2 つの半分
+    0 0 99 127 と 100 70 127 127 は 70 と 127 の間でクロスフェードする。"""
     a, b, c, d = v
     return min(a, b), max(a, b), min(c, d), max(c, d)
 
 
 def summarize(t):
-    """Where the set of sounding partials changes along velocity (layer boundaries), the
-    crossfade regions, and the key-zone boundaries across a tone's partials."""
+    """ベロシティに沿って鳴るパーシャルの組が変わる所 (層の境)、クロスフェードの範囲、
+    音色のパーシャル全体にわたるキーの区間の境。"""
     spans = [velocity_span(p['velocity']) for p in t['partials']]
-    # a partial present at velocity v (level may be fading)
+    # ベロシティ v にあるパーシャル (音量はフェード中のこともある)
     sets = [frozenset(i for i, (lo, _, _, hi) in enumerate(spans) if lo <= v <= hi) for v in range(1, 128)]
     splits = [v for v in range(2, 128) if sets[v - 1] != sets[v - 2]]
     fades = sorted({(lo, full) for lo, full, _, _ in spans if full > lo and lo > 0} |
@@ -179,13 +177,13 @@ def summarize(t):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('rom')
-    ap.add_argument('--tone', help='show tones with this name')
-    ap.add_argument('--map', help='Domino definition: tabulate the 8850 map')
+    ap.add_argument('--tone', help='この名前の音色を出す')
+    ap.add_argument('--map', help='Domino の定義: 8850 のマップを表にする')
     ap.add_argument('-o', '--output')
-    ap.add_argument('--kits', help='write every drum kit with its instruments to this JSON')
+    ap.add_argument('--kits', help='すべてのドラムキットを楽器付きでこの JSON に書く')
     a = ap.parse_args()
     rom = Rom(a.rom)
-    print(f'{len(rom.tones)} tones in {TONE_COUNT} records, {rom.ms_count} multisamples', file=sys.stderr)
+    print(f'{TONE_COUNT} 個の記録に音色 {len(rom.tones)}、マルチサンプル {rom.ms_count}', file=sys.stderr)
     if a.tone:
         for t in range(len(rom.tones)):
             if rom.names[rom.tones[t][0]] == a.tone:
@@ -200,7 +198,7 @@ def main():
                 continue
             t = rom.tone(match[k])
             out.append({'program': pc, 'msb': msb, 'lsb': lsb, 'name': name, 'romTone': match[k]} | t | summarize(t))
-        print(f'{len(out)} of {len(dom)} tones mapped', file=sys.stderr)
+        print(f'{len(dom)} 個の音色のうち {len(out)} 個を対応づけた', file=sys.stderr)
         if a.output:
             json.dump(out, open(a.output, 'w'), indent=1)
     if a.kits:
@@ -212,7 +210,7 @@ def main():
                     t = rom.tone(e['tone'])
                     insts[e['tone']] = t | summarize(t)
         json.dump({'kits': kits, 'instruments': insts}, open(a.kits, 'w'), indent=1)
-        print(f'{len(kits)} kits, {len(insts)} instruments', file=sys.stderr)
+        print(f'キット {len(kits)}、楽器 {len(insts)}', file=sys.stderr)
 
 
 if __name__ == '__main__':

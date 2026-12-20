@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive the SC-8850 front panel in the emulator and collect LCD images and MIDI OUT.
+"""エミュで SC-8850 の前面パネルを操作し、液晶の絵と MIDI OUT を集める。
 
     from sc8850_ui import Ui
     u = Ui(); u.press('Shift', 'Edit'); u.shot('menu'); u.press('F4'); u.shot('bulk'); res = u.run(outdir)
@@ -16,8 +16,8 @@ import xp_probe as X  # noqa: E402
 
 BTN = {n: i for i, n in enumerate('Edit PartLeft PartRight Drum Variation Instrument Effects Exit Enter Shift Solo '
                                       'Mute Dec Inc F1 F2 F3 F4 InstMap ValuePush PreviewPush'.split())}
-BTN |= {'CursorDown': BTN['Variation'], 'CursorUp': BTN['Instrument']}   # VAR. / INST: on the part screen they move the
-# cursor to the VAR. / INST field, in lists VAR. is down and INST is up (manual p.159-166; docs/パネル操作.md)
+BTN |= {'CursorDown': BTN['Variation'], 'CursorUp': BTN['Instrument']}   # VAR. / INST: パートの画面では
+# カーソルを VAR. / INST の欄へ動かし、一覧では VAR. が下、INST が上 (説明書 p.159-166、docs/パネル操作.md)
 SR = 32000
 
 
@@ -62,7 +62,7 @@ class Ui:
 
 
 def pbm(path):
-    """The LCD image (P1 text, 160 x 64) as a bool array (True = dot on)."""
+    """液晶の絵 (P1 の文字、160 x 64) を bool の配列で返す (True = ドットが点く)。"""
     t = open(path).read().split('\n')
     w, h = map(int, t[1].split())
     txt = ''.join(t[2:]).replace(' ', '')
@@ -70,7 +70,7 @@ def pbm(path):
 
 
 def png(imgs, path, scale=3):
-    """Images stacked top to bottom into one PNG."""
+    """絵を上から下へ積んで 1 枚の PNG にする。"""
     import struct
     import zlib
     a = np.concatenate([np.pad(i, ((2, 2), (2, 2)), constant_values=False) for i in imgs], 0)
@@ -84,7 +84,7 @@ def png(imgs, path, scale=3):
                            ch(b'IDAT', zlib.compress(raw)) + ch(b'IEND', b''))
 
 
-FONT_B = 0x4038a     # program ROM offset of 'B' in the small LCD font (5 x 6 dots, 7 bytes per character, bits 6-2)
+FONT_B = 0x4038a     # 液晶の小さい字形 (5 x 6 ドット、1 字 7 バイト、ビット 6-2) の 'B' の、プログラム ROM の中の位置
 
 
 def font():
@@ -102,8 +102,8 @@ _FONT = None
 
 
 def ocr_line(img, y0, x0=55, x1=160):
-    """Text of one small-font line whose glyph rows are y0..y0+5 (grid: x = 1 + 6k). Inverted (cursor) cells are
-    read as normal text and reported in brackets."""
+    """字形の行が y0..y0+5 にある小さい字の 1 行の文字 (升目: x = 1 + 6k)。反転した (カーソルの) 升は
+    普通の文字として読み、角かっこに入れて返す。"""
     global _FONT
     if _FONT is None:
         _FONT = font()
@@ -129,5 +129,5 @@ def ocr_line(img, y0, x0=55, x1=160):
 
 
 def ocr_list(img):
-    """The four / five list lines of the right-hand panel area."""
+    """右側の欄の、一覧の 4 / 5 行。"""
     return [ocr_line(img, y) for y in (14, 21, 28, 35, 42)]

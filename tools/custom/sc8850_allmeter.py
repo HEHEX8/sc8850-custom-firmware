@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""ALL-screen meter bars drawn directly (PART< + PART> together; 16-A / 32-AB / 32-CD / 64PART).
+"""ALL 画面のメーターの棒をじかに描く (PART< と PART> を同時に押す画面。16-A / 32-AB / 32-CD / 64PART)。
 
-0x2882bc(part R4, level R5, peak R6) draws one part's bar for the current view (word 0x105ffd4: 0 16-A, 1 32-AB,
-2 32-CD, 3 64PART). The original computes, with 32-step divisions each time:
-    n = rows of the view (0x278018: 1, 2, 2, 4), cell = (33 - n) / n           (32, 15, 15, 7)
-    q = part (32-CD: part - 32; out of the view's range: nothing drawn)
-    bottom = 47 - (cell + 1) * (q / 16),  x = 49 + 6 * (q % 16)  (5 dots wide)
-    clear rows bottom - cell .. bottom; if level >= 0: fill bottom - level * cell / 127 .. bottom and the peak row
-    bottom - peak * cell / 127 (rectangles 0x273734 / 0x2736e4, which set the LCD dirty word)
-Every bar sits in one frame-buffer byte (x = 49 + 6k: dots 1-5 of byte 8 + k); the rectangle code's masks for a span
-that reaches the byte's end cover its two unused low bits as well (0x7f), so the replacement writes one byte per row
-with 0x7f: row positions and the level -> pixels conversion come from tables. A 64-part refresh drew 64 bars
-through 192 rectangle calls and 256 divisions (about 120,000 of its 210,000 states).
+0x2882bc(パート R4、レベル R5、ピーク R6) は、今の表示 (語 0x105ffd4: 0 が 16-A、1 が 32-AB、2 が 32-CD、3 が 64PART) で
+1 パートの棒を描く。元の処理は毎回 32 段の割り算で次を計算する:
+    n = 表示の段の数 (0x278018: 1, 2, 2, 4)、升 = (33 - n) / n           (32, 15, 15, 7)
+    q = パート (32-CD では part - 32。表示の範囲の外なら何も描かない)
+    下端 = 47 - (升 + 1) * (q / 16)、x = 49 + 6 * (q % 16)  (幅 5 ドット)
+    下端 - 升 .. 下端 の行を消す。level >= 0 なら 下端 - level * 升 / 127 .. 下端 を塗り、ピークの行
+    下端 - peak * 升 / 127 を描く (長方形の処理 0x273734 / 0x2736e4。これが液晶の書き換えの印の語 / dirty を立てる)
+棒はどれもフレームバッファーの 1 バイトに収まる (x = 49 + 6k: バイト 8 + k のドット 1-5)。バイトの端まで届く横の範囲では、長方形の処理の
+マスクは使わない下の 2 ビットも覆う (0x7f)。だから置き換えは 1 行に 1 バイトを 0x7f で書き、
+行の位置とレベル -> 画素の換算は表から引く。64 パートの描き直しでは、棒 64 本を
+長方形の呼び出し 192 回と割り算 256 回で描いていた (210,000 ステートのうち約 120,000)。
 
-The first six instructions of 0x2882bc become a jump to the stub (the address built from the free pool word
-0x288312, which no instruction reads). Levels above 127, peaks outside 0-127 and views above 3 go to the original
-code (the stub replays the six instructions and continues at 0x2882c8). R8-R14, MACH and MACL are untouched.
+0x2882bc の頭の 6 命令は stub への跳びに変える (番地は空きのプールの語 0x288312 から作る。どの命令も
+そこを読まない)。127 を超えるレベル、0-127 の外のピーク、3 を超える表示は元の
+コードへ行く (stub が 6 命令を代わりに実行し、0x2882c8 へ続く)。R8-R14、MACH、MACL には触らない。
 
     local/venv/bin/python tools/custom/sc8850_allmeter.py > patch.txt
 """
@@ -52,11 +52,11 @@ def tables():
 
 def stub():
     a = Asm(STUB)
-    # checks first: nothing is modified until the fast path is certain
+    # 先に確かめる: 速い道で行けると決まるまで何も書き換えない
     a.w += [0x655f, 0x666f]                 # exts.w r5,r5 ; exts.w r6,r6
     a.w += [0xe07f, 0x3507]                 # mov #127,r0 ; cmp/gt r0,r5        level > 127
     a.br(0x89, 'orig')
-    a.w += [0x3606]                         # cmp/hi r0,r6                       peak > 127 or < 0
+    a.w += [0x3606]                         # cmp/hi r0,r6                       peak > 127 または < 0
     a.br(0x89, 'orig')
     a.lit(1, VIEW)
     a.w += [0x6011, 0x600d, 0xe103, 0x3016]  # mov.w @r1,r0 ; extu.w r0,r0 ; mov #3,r1 ; cmp/hi r1,r0
@@ -64,51 +64,51 @@ def stub():
     a.w += [0x6703, 0x644f]                 # mov r0,r7 (view) ; exts.w r4,r4 (part)
     a.lit(3, TABLES)
     a.w += [0x013c, 0x611c, 0x3413]         # lo[v] ; cmp/ge r1,r4
-    a.br(0x8b, 'ret')                       # part < lo: nothing drawn
+    a.br(0x8b, 'ret')                       # part < lo: 何も描かない
     a.w += [0x7304, 0x013c, 0x611c, 0x3413]  # hi[v] ; cmp/ge r1,r4
-    a.br(0x89, 'ret')                       # part >= hi: nothing drawn
+    a.br(0x89, 'ret')                       # part >= hi: 何も描かない
     a.w += [0x7304, 0x013c, 0x611c, 0x3418]  # sub[v] ; sub r1,r4                q
-    a.w += [0x7304, 0x023c, 0x622c]         # r2 = cell[v] + 1                  rows to clear
-    a.w += [0x7304,                         # r3 = bottom table
-            0x6143, 0x4109, 0x4109,         # r1 = q >> 4                       row
+    a.w += [0x7304, 0x023c, 0x622c]         # r2 = cell[v] + 1                  消す行の数
+    a.w += [0x7304,                         # r3 = 下端の表
+            0x6143, 0x4109, 0x4109,         # r1 = q >> 4                       段
             0x6073, 0x4008, 0x301c,         # r0 = v * 4 + row
-            0x013c, 0x611c]                 # r1 = bottom row
+            0x013c, 0x611c]                 # r1 = 下端の行
     a.w += [0x6013, 0x4008, 0x6303, 0x4300, 0x4308,   # r0 = 4b ; r3 = 32b
             0x3308, 0x3318,                 # r3 = 27b
             0x6043, 0xc90f, 0x7008, 0x330c]  # r3 += 8 + (q & 15)
     a.lit(1, FB)
-    a.w += [0x313c]                         # r1 = bottom byte
+    a.w += [0x313c]                         # r1 = 下端のバイト
     a.lit(3, TABLES + 32)
-    a.w += [0x6073, 0x4018, 0x4001, 0x330c]  # r3 += v << 7                     pixel table of the view
+    a.w += [0x6073, 0x4018, 0x4001, 0x330c]  # r3 += v << 7                     その表示の画素の表
     a.w += [0x4511]                         # cmp/pz r5
     a.br(0x8b, 'nolevel')
-    a.w += [0x6053, 0x053c, 0x655c, 0x7501]  # r5 = px[level] + 1                rows to fill
+    a.w += [0x6053, 0x053c, 0x655c, 0x7501]  # r5 = px[level] + 1                塗る行の数
     a.br(0xa0, 'peak')
     a.w += [0x0009]
     a.label('nolevel')
     a.w += [0xe500]                         # r5 = 0
     a.label('peak')
     a.w += [0x6063, 0x063c, 0x666c,         # r6 = px[peak]
-            0x6713, 0xe080]                 # r7 = bottom byte ; r0 = ~0x7f
+            0x6713, 0xe080]                 # r7 = 下端のバイト ; r0 = ~0x7f
     a.label('clr')
     a.w += [0x6410, 0x2409, 0x2140, 0x71e5, 0x4210]   # *r1 &= r0 ; r1 -= 27 ; dt r2
     a.br(0x8b, 'clr')
     a.w += [0x2558]                         # tst r5,r5
-    a.br(0x89, 'done')                      # level < 0: the cell stays clear
-    a.w += [0xe07f, 0x6173]                 # r0 = 0x7f ; r1 = bottom byte
+    a.br(0x89, 'done')                      # level < 0: 升は消えたまま
+    a.w += [0xe07f, 0x6173]                 # r0 = 0x7f ; r1 = 下端のバイト
     a.label('fill')
     a.w += [0x6410, 0x240b, 0x2140, 0x71e5, 0x4510]   # *r1 |= r0 ; r1 -= 27 ; dt r5
     a.br(0x8b, 'fill')
     a.w += [0x6463, 0x4408, 0x6143, 0x4100, 0x4108,   # r1 = 32 px(peak), r4 = 4 px(peak)
             0x3148, 0x3168,                 # r1 = 27 px(peak)
-            0x6473, 0x3418,                 # r4 = bottom byte - r1
-            0x6140, 0x210b, 0x2410]         # *r4 |= 0x7f                       peak row
+            0x6473, 0x3418,                 # r4 = 下端のバイト - r1
+            0x6140, 0x210b, 0x2410]         # *r4 |= 0x7f                       ピークの行
     a.label('done')
     a.lit(1, DIRTY)
-    a.w += [0xe001, 0x2101]                 # LCD dirty
+    a.w += [0xe001, 0x2101]                 # 液晶の書き換えの印 (dirty)
     a.label('ret')
     a.w += [0x000b, 0x0009]                 # rts ; nop
-    a.label('orig')                         # replay the six replaced instructions, continue at 0x2882c8
+    a.label('orig')                         # 置き換えた 6 命令を代わりに実行し、0x2882c8 へ続く
     a.w += [0x2fe6, 0xe77f]                 # mov.l r14,@-r15 ; mov #127,r7
     a.lit(3, VIEW_TABLE_LIT)
     a.w += [0x2fd6, 0x2fc6, 0x6d53]         # mov.l r13,@-r15 ; mov.l r12,@-r15 ; mov r5,r13

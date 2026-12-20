@@ -1,9 +1,9 @@
-"""ERAM experiments on the module (round 88): the firmware loads the stock Stereo Delay (0x0150, ERAM on, its program
-running), and words of the running program are rewritten through LSPWRITE (30 0D, Build 0041+); results are read with
-the LSPDUMP sweep (30 0C). Helpers for interactive use:
+"""実機での ERAM の実験 (第 88 回)。ファームに純正の Stereo Delay (0x0150、ERAM オン、そのプログラムが動く) を読ませ、
+動いているプログラムの語を LSPWRITE (30 0D、Build 0041 から) で書き換え、結果は LSPDUMP の掃き (30 0C) で読む。
+対話で使う補助:
     load_stereo_delay(); write(slots(slot, words)); common(sweep())
-The stock reads at 0x02d / 0x057 (R[7a]) can serve as a known-good sensor; writes and reads added to the free tail
-(0x075-0x16f) work too (keep them below the framework at 0x170)."""
+純正の 0x02d / 0x057 の読み (R[7a]) は、確かに動くセンサーとして使える。空いた末尾 (0x075-0x16f) に足した書きと読みも
+働く (0x170 の枠組み / framework より下に収める)。"""
 import os,sys,time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import toolpath  # noqa: E402,F401

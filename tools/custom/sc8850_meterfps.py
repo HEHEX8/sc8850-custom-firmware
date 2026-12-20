@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""Level meters at 40 updates a second instead of 20 (play screen and ALL screen).
+"""レベル・メーターを 1 秒に 20 回でなく 40 回更新する (演奏の画面と ALL の画面)。
 
-MAIN's cyclic timer (the internal-ROM RTOS: event flag object 0xfffff220 doubles as a timer node, period at +6) is set
-to 50 ms through 0x2ed0 (MAIN init, literal 0x2748cc; restored after a short wait in 0x27495e, literal 0x274990). Every
-tick, MAIN calls 0x295238 (literal 0x2748dc), which sends message 11 to the current screen (0x295aa8, screen id
-*(0x105fe72), gated by bit 0x80 of *(0x10602b6)). Screens count time in message-11 steps: the play screen subtracts 50 ms
-per message from its pop-up timers (0x293752(50)), so message 11 itself must stay at 20 Hz.
+MAIN の周期のタイマー (内蔵 ROM の RTOS: イベント・フラグのオブジェクト 0xfffff220 がタイマーの節を兼ね、周期は +6) は
+0x2ed0 で 50 ms に置かれる (MAIN の初期化、リテラル 0x2748cc。0x27495e で短い待ちの後に戻す、リテラル 0x274990)。刻みごとに
+MAIN は 0x295238 (リテラル 0x2748dc) を呼び、それが今の画面にメッセージ 11 を送る (0x295aa8、画面の id
+*(0x105fe72)、*(0x10602b6) のビット 0x80 で門を通す)。画面はメッセージ 11 の段で時間を数える: 演奏の画面は
+メッセージごとに窓の時計から 50 ms を引く (0x293752(50))。なのでメッセージ 11 自体は 20 Hz のままでなければならない。
 
-The modification:
-  - 0x2ed0 called with 50 from those two places gets 25 (other periods, e.g. the 100 ms wait, pass unchanged);
-  - the tick handler goes through a stub that sends the real tick (0x295238) only when 45 ms or more have passed since
-    the last real one on the internal ROM's millisecond counter *(0xfffff004) (state: the last real tick's ms, word at
-    0x105ee94, a DEBUG MAIN counter only the power-on set-up writes and only that hidden screen reads; set to the time of
-    each real tick, so a stalled MAIN loses ticks exactly as before and pop-ups keep their stock duration); on the other ticks it only redraws the meters: play screen (id 0x0d) or ALL
-    screen (id 0x0e), when no system pop-up is counting down (bit 0x1000 of 0x10602b4, which makes 0x295238 skip
-    message 11 too; Builds 0007 / 0008 lacked this check and drew meters over pop-ups) and 0x2938cc says no screen
-    pop-up is up, calls the screen's meter routine (0x293cd2 through the
-    play-screen literal 0x28cc1c, so the mode display hook stays in front of it; 0x287e24 for the ALL screen);
-  - the peak marks count in refreshes (hold 10, then down 8 per refresh): hold 20 and down 4 keep their timing.
+改造:
+  - その 2 か所から 50 で呼ばれた 0x2ed0 は 25 を受ける (ほかの周期、例えば 100 ms の待ちはそのまま通す)。
+  - 刻みの係はつなぎ (stub) を通り、本当の刻み (0x295238) は、内蔵 ROM のミリ秒の数 *(0xfffff004) で前の本当の刻みから
+    45 ms 以上たったときだけ送る (状態: 前の本当の刻みの ms、語
+    0x105ee94。電源投入時の設定だけが書き、隠れた画面だけが読む DEBUG MAIN の数。本当の刻みのたびにその時刻を
+    置くので、MAIN が止まれば前と全く同じく刻みを失い、窓は純正の長さを保つ)。ほかの刻みではメーターだけを描き直す: 演奏の画面 (id 0x0d) か ALL の
+    画面 (id 0x0e) で、システムの窓が数えていないとき (0x10602b4 のビット 0x1000。これがあると 0x295238 も
+    メッセージ 11 を飛ばす。Build 0007 / 0008 はこの検査がなく、窓の上にメーターを描いた)、かつ 0x2938cc が画面の
+    窓は出ていないと言うとき、画面のメーターの手順を呼ぶ (0x293cd2 を
+    演奏の画面のリテラル 0x28cc1c を通して。なのでモードの表示の鉤 (hook) はその前に残る。ALL の画面では 0x287e24)。
+  - ピークの印は書き直しの数で数える (10 回保ち、書き直しごとに 8 下がる): 20 回保ち 4 下がるにして時間を保つ。
 
     local/venv/bin/python tools/custom/sc8850_meterfps.py > patch.txt
 """
@@ -39,13 +39,13 @@ PLAY_METER_LITERAL, ROM_PLAY_METER = 0x28cc1c, 0x293cd2
 ALL_METER = 0x287e24
 NO_POPUP = 0x2938cc
 SCREEN_ID, TICK_GATE = 0x105fe72, 0x10602b6
-POPUP_FLAGS = 0x10602b4           # bit 0x1000: a system pop-up (0x2950aa) is counting down; 0x295238 then skips message 11
+POPUP_FLAGS = 0x10602b4           # ビット 0x1000: システムの窓 (0x2950aa) が数えている。そのとき 0x295238 はメッセージ 11 を飛ばす
 PLAY_ID, ALL_ID = 0x0d, 0x0e
 MS = 0xfffff004
 STATE = 0x105ee94
 HALF = 25
-PEAKS = [(0x293d4c, 0xe30a, 0xe314), (0x293d7a, 0x73f8, 0x73fc),     # play screen: hold 10 -> 20, down 8 -> 4
-         (0x287e8e, 0xe30a, 0xe314), (0x287ebc, 0x73f8, 0x73fc)]     # ALL screen
+PEAKS = [(0x293d4c, 0xe30a, 0xe314), (0x293d7a, 0x73f8, 0x73fc),     # 演奏の画面: 保ち 10 -> 20、下がり 8 -> 4
+         (0x287e8e, 0xe30a, 0xe314), (0x287ebc, 0x73f8, 0x73fc)]     # ALL の画面
 
 
 def period_stub():
@@ -65,21 +65,21 @@ def tick_stub(play_meter):
     a.lit(1, MS)
     a.w += [0x6112]                         # mov.l @r1,r1            ms
     a.lit(2, STATE)
-    a.w += [0x6321, 0x633d,                 # mov.w @r2,r3 ; extu.w r3,r3   last real tick
+    a.w += [0x6321, 0x633d,                 # mov.w @r2,r3 ; extu.w r3,r3   前の本当の刻み
             0x6013, 0x3038, 0x600d,         # mov r1,r0 ; sub r3,r0 ; extu.w r0,r0
             0xe42d, 0x3042]                 # mov #45,r4 ; cmp/hs r4,r0
     a.br(0x8b, 'half')                      # bf half
-    a.w += [0x2211, 0x4f26]                 # mov.w r1,@r2 ; lds.l @r15+,pr   (now, not last + 50: a stalled MAIN
-                                            #  loses ticks as the stock firmware does, so pop-up times stay the same)
+    a.w += [0x2211, 0x4f26]                 # mov.w r1,@r2 ; lds.l @r15+,pr   (前 + 50 でなく今: MAIN が止まれば
+                                            #  純正のファームと同じく刻みを失い、窓の時間は変わらない)
     a.lit(0, ROM_TICK)
-    a.w += [0x402b, 0x0009]                 # jmp @r0 ; nop               the real tick
+    a.w += [0x402b, 0x0009]                 # jmp @r0 ; nop               本当の刻み
     a.label('half')
     a.lit(1, TICK_GATE)
     a.w += [0x6011, 0xc880]                 # mov.w @r1,r0 ; tst #0x80,r0
     a.br(0x89, 'out')                       # bt out
     a.lit(1, POPUP_FLAGS)
-    a.w += [0x6011, 0x4019, 0xc810]         # mov.w @r1,r0 ; shlr8 r0 ; tst #0x10,r0   (bit 0x1000: a pop-up is up)
-    a.br(0x8b, 'out')                       # bf out: the real tick sends nothing to the screen either
+    a.w += [0x6011, 0x4019, 0xc810]         # mov.w @r1,r0 ; shlr8 r0 ; tst #0x10,r0   (ビット 0x1000: 窓が出ている)
+    a.br(0x8b, 'out')                       # bf out: 本当の刻みも画面に何も送らない
     a.lit(1, SCREEN_ID)
     a.w += [0x6011, 0x8800 | PLAY_ID]       # mov.w @r1,r0 ; cmp/eq #0x0d,r0
     a.br(0x89, 'play')                      # bt play
@@ -104,7 +104,7 @@ def tick_stub(play_meter):
 
 
 def image_patches(img=None):
-    """img: the program image the patches go onto (the play-screen meter literal may already point at a hook)."""
+    """img: 直しを当てるプログラムの像 (演奏の画面のメーターのリテラルは、もう鉤を指していることがある)。"""
     img = img or open(os.path.join(paths.ROMS, 'sc8850_program.bin'), 'rb').read()
     rd32 = lambda a: int.from_bytes(img[a - BASE:a - BASE + 4], 'big')
     rd16 = lambda a: int.from_bytes(img[a - BASE:a - BASE + 2], 'big')

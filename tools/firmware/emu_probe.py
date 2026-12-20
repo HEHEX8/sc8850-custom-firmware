@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Black-box probing of the SC-8850 firmware on the 88EmuCli emulation: each test resets the
-module (GS reset, effects off), sets up a part, sends the message under test and plays a
-reference note; its output is compared with the same slot without the message. The emulation
-is deterministic, so any difference means the firmware acted on the message.
+"""88EmuCli のエミュで SC-8850 のファームを中を見ずに (black box) 探る。試験はどれも、
+音源を戻し (GS リセット、エフェクトなし)、パートを整え、試すメッセージを送り、基準の音を
+鳴らす。その出力を、メッセージなしの同じ枠と比べる。エミュは
+決定的なので、違いがあればファームがメッセージに反応したということ。
 
-Library module; see tools/firmware/sc8850_midi_probe.py for the probes themselves.
+読み込んで使うモジュール。探りそのものは tools/firmware/sc8850_midi_probe.py を見る。
 """
 import os
 import struct
@@ -23,8 +23,8 @@ import toolpath  # noqa: E402,F401
 import paths
 
 SR = 32000
-SLOT = 1.5          # seconds per test (1440 MIDI ticks = 48000 samples: every slot on the same grid)
-OFFSET = 0.2012     # the render lags the MIDI by this much
+SLOT = 1.5          # 試験 1 つの秒 (1440 MIDI ティック = 48000 標本: どの枠も同じ升目に乗る)
+OFFSET = 0.2012     # 描いた音は MIDI からこれだけ遅れる
 CLI = paths.EMU_CLI
 ROMS = paths.ROMS
 
@@ -39,7 +39,7 @@ def vlq(n):
 
 
 def roland(model, addr, data, cmd=0x12, dev=0x10):
-    """A Roland DT1 (or RQ1 with cmd 0x11) as raw bytes, F0 .. F7."""
+    """Roland の DT1 (cmd 0x11 なら RQ1) を生のバイトで返す、F0 .. F7。"""
     s = sum(list(addr) + list(data))
     return bytes([0xF0, 0x41, dev]) + (bytes(model) if isinstance(model, (list, tuple, bytes)) else bytes([model])) + \
         bytes([cmd]) + bytes(addr) + bytes(data) + bytes([(128 - s % 128) % 128, 0xF7])
@@ -50,18 +50,17 @@ def gs(addr, data):
 
 
 def smf_event(msg):
-    """Raw MIDI message -> SMF event body (SysEx gets its length prefix)."""
+    """生の MIDI メッセージ -> SMF のイベントの本体 (SysEx には長さを前に付ける)。"""
     if msg[0] == 0xF0:
         return bytes([0xF0]) + vlq(len(msg) - 1) + msg[1:]
     return msg
 
 
 def normalize_state():
-    """The module in a known state, the same on the emulation and on the hardware (the Swift
-    sampler sends the same, ToneSamplerRun.calibrate): GS Reset; what GS Reset leaves alone set
-    explicitly (0C 10 00 system master tune to centre, and for all 16 parts 40 4x 19 part switch
-    on and 40 4x 30-37 panel tone modify centred, although GS Reset resets those on the emulation);
-    reverb, chorus and delay levels 0 (dry output, digital silence)."""
+    """音源を決まった状態にする。エミュでも実機でも同じ (Swift の標本取りも同じものを送る、ToneSamplerRun.calibrate)。
+    GS Reset。GS Reset が触らないものは明示して設定する (0C 10 00 システムのマスターチューンを中央に、16 パートすべてで
+    40 4x 19 パートのスイッチをオン、40 4x 30-37 パネルの音色の変更を中央に。エミュでは GS Reset がこれらを戻すが)。
+    リバーブ・コーラス・ディレイのレベルは 0 (乾いた出力、デジタルの無音)。"""
     msgs = [gs([0x40, 0, 0x7F], [0]), gs([0x0C, 0x10, 0x00], [0x00, 0x04, 0x00, 0x00])]
     for x in range(16):
         msgs.append(gs([0x40, 0x40 | x, 0x19], [0x01]))
@@ -77,19 +76,19 @@ def base_setup(ch, msb=0, lsb=4, pc=0):
 
 
 def render(tests, tmp):
-    """tests: list of dicts {setup: [msgs], pre: [msgs] (the message under test), basePre: [msgs]
-    (sent in the baseline slot instead), ch, key, vel, hold, during: [(dt, msg)]}. Two slots each: without and with `pre`. Returns [(base, probe)] audio."""
+    """tests: 辞書の並び {setup: [msgs], pre: [msgs] (試すメッセージ), basePre: [msgs]
+    (代わりに基準の枠で送る), ch, key, vel, hold, during: [(dt, msg)]}。1 つにつき 2 枠: `pre` なしとあり。[(base, probe)] の音を返す。"""
     ev = []
     t = 1.0
     slots = []
     for test in tests:
         for with_msg in (False, True):
             ev += [(t, m) for m in test.get('setup', [])]
-            # 0.2 s for the reset to settle, then the message, then the note
+            # リセットが落ち着くまで 0.2 秒、次にメッセージ、次に音
             if with_msg:
                 ev += [(t + 0.25, m) for m in test.get('pre', [])]
             else:
-                ev += [(t + 0.25, m) for m in test.get('basePre', [])]      # what the baseline shares with the probe
+                ev += [(t + 0.25, m) for m in test.get('basePre', [])]      # 基準の枠と探りの枠で共通に送るもの
             on = t + 0.35
             ch, key = test['ch'], test['key']
             ev.append((on, bytes([0x90 | ch, key, test.get('vel', 100)])))
@@ -123,8 +122,8 @@ def render(tests, tmp):
 
 
 def features(x):
-    """Level (dB), balance (dB R-L), spectral centroid (Hz), pitch (Hz, autocorrelation), and the
-    level after 0.5 s relative to the first 0.2 s (envelope)."""
+    """レベル (dB)、左右の釣り合い (dB R-L)、スペクトルの重心 (Hz)、音高 (Hz、自己相関)、
+    最初の 0.2 秒に対する 0.5 秒後のレベル (エンベロープ)。"""
     if np.abs(x).max() == 0:
         return None
     m = x.mean(axis=1)
@@ -142,7 +141,7 @@ def features(x):
 
 
 def compare(base, probe):
-    """What changed: None when bit-identical, else feature differences."""
+    """何が変わったか: ビットまで同じなら None、そうでなければ特徴の差。"""
     if base.shape == probe.shape and np.array_equal(base, probe):
         return None
     fb, fp = features(base), features(probe)

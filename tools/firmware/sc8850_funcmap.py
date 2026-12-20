@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Function map of the SC-8850 firmware (internal SH7016 ROM at 0x000000, program flash at 0x200000):
-recursive-descent discovery of code from the vector tables, BSR/JSR targets and code-pointer
-tables; per function its extent, callees, callers, the literals it loads (ROM strings, RAM
-variables, peripheral registers) and whether the coverage runs executed it.
+"""SC-8850 のファームの関数の地図 (0x000000 に SH7016 の内蔵 ROM、0x200000 にプログラムのフラッシュ)。
+ベクターの表、BSR/JSR の跳び先、コードを指すポインターの表から、再帰下降 (recursive descent) でコードを見つける。
+関数ごとに、その範囲、呼ぶ先、呼び元、読むリテラル (ROM の文字列、RAM の変数、周辺装置のレジスター)、
+網羅の走り (coverage) で実行されたかを持つ。
 
     local/venv/bin/python tools/firmware/sc8850_funcmap.py ROMDIR local/analysis/funcmap.json [--coverage local/analysis/coverage.npz]
 
-Control flow decoded here: BRA/BSR (disp12), BT/BF(/S) (disp8), JMP/JSR @Rn with Rn loaded by a
-preceding MOV.L @(disp,PC),Rn (or MOVA/BRAF tables left as unresolved), RTS/RTE; delay slots
-are honoured. Anything else falls through.
+ここで解く制御の流れ: BRA/BSR (disp12)、BT/BF(/S) (disp8)、前の MOV.L @(disp,PC),Rn で Rn を読んだ JMP/JSR @Rn
+(MOVA/BRAF の表は解かずに残す)、RTS/RTE。遅延スロット / delay slot も扱う。
+ほかはすべて次へ流れる (fall through) とみなす。
 """
 import argparse
 import json
@@ -72,9 +72,9 @@ def classify(v):
 
 
 def explore(img, entry):
-    """Instructions reachable from entry without leaving through RTS/RTE/JMP; returns
-    (set of instruction addresses, calls [(site, target or None)], literal loads [(site, value)],
-    tail jumps [target])."""
+    """entry から RTS/RTE/JMP で抜けずに届く命令。返すのは
+    (命令の番地の集合, 呼び出し [(場所, 跳び先 または None)], リテラルの読み [(場所, 値)],
+    末尾の跳び [跳び先])。"""
     seen, calls, lits, tails = set(), [], [], []
     work = [entry]
     while work:
@@ -126,8 +126,8 @@ def explore(img, entry):
             elif w & 0xf0ff in (0x0023, 0x0003):          # BRAF / BSRF
                 if w & 0xf0ff == 0x0023:
                     seen.add(pc + 2)
-                    # compiler switch: MOVA @(d,PC),R0 a few words back, a table of 16-bit offsets
-                    # from BRAF's pc + 4; read entries until the table runs into the first target
+                    # コンパイラーの switch: 数語前に MOVA @(d,PC),R0、BRAF の pc + 4 からの 16 ビットの
+                    # 差の表。表が最初の跳び先にぶつかるまで項目を読む
                     for back in range(2, 12, 2):
                         m = img.u16(pc - back)
                         if m is not None and m >> 8 == 0xc7:
@@ -145,7 +145,7 @@ def explore(img, entry):
                                 k += 1
                             break
                     break
-            # any write to Rn invalidates a tracked literal (coarse: destination field n for most ops)
+            # Rn への書き込みはどれも、追っていたリテラルを無効にする (大まか: たいていの命令で書き先の欄 n)
             elif hi in (0x6, 0x7, 0xe, 0x3, 0x2) or (hi == 0x0 and (w & 0xf) in (0x2, 0x9, 0xa, 0xc, 0xd, 0xe)):
                 if hi != 0x2:
                     regs.pop(n, None)
@@ -162,13 +162,13 @@ def main():
     img = Image(a.romdir)
 
     entries = {}
-    # vector tables: internal ROM at 0, program flash at 0x200000 (the boot ROM jumps through it)
+    # ベクターの表: 0 に内蔵 ROM、0x200000 にプログラムのフラッシュ (ブート ROM はこれを通って跳ぶ)
     for base, name in ((0, 'int'), (PROG_BASE, 'prog')):
         for i in range(256):
             v = img.u32(base + 4 * i)
             if i != 1 and i != 3 and v is not None and img.code(v) and not v & 1:
                 entries.setdefault(v, f'{name}_vector_{i}')
-    # code-pointer tables: aligned words pointing into code at a typical prologue
+    # コードを指すポインターの表: よくある関数の頭 (prologue) のコードを指す、そろった語
     prologue = lambda v: img.u16(v) in (0x4f22,) or (img.u16(v) or 0) & 0xf00f == 0x2006 and (img.u16(v) or 0) & 0x0f00 == 0x0f00
     for base, size in ((0, len(img.int)), (PROG_BASE, len(img.prog))):
         for o in range(0, size - 3, 2):
@@ -195,8 +195,8 @@ def main():
         return funcs
 
     funcs = build(entries)
-    # second pass: executed code no function reached (entries through tables this scan does not
-    # resolve); a fragment inside an existing function's address span is merged into it
+    # 2 回目: どの関数からも届かなかった実行済みのコード (この走査で解けない表を通った入り口)。
+    # 既にある関数の番地の範囲の中の断片は、その関数に併せる
     if a.coverage:
         import numpy as np
         c = np.load(a.coverage)

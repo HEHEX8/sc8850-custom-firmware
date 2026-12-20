@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Parameter side-effect check (bug hunt, the kind of bug #17 was): for every one-byte SysEx parameter in the
-firmware's parameter ID table (local/definitions/rom_param_ids.json), sends one value away from its current one and
-reads every parameter's value back with the firmware's own getter (xptrace 'rangescan ... all': 0x296d52 value,
-0x297ce4 range) for parts 0-15; reports the other parameters whose values changed. With --resend each parameter gets its current value
-(no change), which catches handlers with side effects on a resend (#17: Use For Rhythm Part = OFF resetting Assign Mode). Expected dependencies (macros,
-modes, resets) show up too and are sorted out by hand.
+"""パラメーターの副作用を調べる (バグ探し。バグ #17 の類)。ファームのパラメーター ID の表 (local/definitions/rom_param_ids.json) の
+1 バイトの SysEx のパラメーターのそれぞれについて、今の値から 1 つ離れた値を送り、パート 0-15 のすべてのパラメーターの値を
+ファーム自身の読み出しの処理 (getter) で読み戻す (xptrace 'rangescan ... all': 0x296d52 が値、0x297ce4 が範囲)。
+値が変わったほかのパラメーターを報告する。--resend では各パラメーターに今の値を送り (変化なし)、送り直しで副作用を
+起こす処理を捕まえる (#17: Use For Rhythm Part = OFF が Assign Mode を戻してしまう)。予想どおりの依存 (マクロ、
+モード、リセット) も出るので、手で仕分ける。
 
     local/venv/bin/python tools/bughunt/sc8850_clobber_check.py OUT.json [--jobs 9] [--only 230,231]
 """
@@ -20,7 +20,7 @@ import toolpath  # noqa: E402,F401
 import xp_probe as X  # noqa: E402
 
 SCAN = ['rangescan 0 400 0 15 all', 'rangescan 900 930 0 0 all']
-SKIP_ADDR = {'00007F', '40007F', '400004', '400005', '400006', '400000'}   # mode set, GS reset, master tune/volume ...
+SKIP_ADDR = {'00007F', '40007F', '400004', '400005', '400006', '400000'}   # モードの設定、GS リセット、マスターのチューン・ボリューム ...
 
 
 def gs(addr, v):
@@ -46,8 +46,8 @@ def main():
     ap.add_argument('out')
     ap.add_argument('--jobs', type=int, default=9)
     ap.add_argument('--only')
-    ap.add_argument('--resend', action='store_true', help='send each parameter its current value (no change) instead')
-    ap.add_argument('--prefix-alt', action='store_true', help='first move every parameter of part 0 away from its default (the state #17 needs)')
+    ap.add_argument('--resend', action='store_true', help='代わりに各パラメーターへ今の値を送る (変化なし)')
+    ap.add_argument('--prefix-alt', action='store_true', help='先にパート 0 のパラメーターをすべて既定から動かしておく (#17 が出るのに要る状態)')
     a = ap.parse_args()
     ids = json.load(open('local/definitions/rom_param_ids.json'))
     prefix = []
@@ -58,7 +58,7 @@ def main():
             if e['size'] == 1 and e['address'] not in SKIP_ADDR and e['scope'] == 2 and c and c[1] != c[2]:
                 v, lo, hi = c
                 alt = lo + (v - lo + max(1, (hi - lo + 1) // 3)) % (hi - lo + 1)
-                if e['address'].endswith('15'):      # Use For Rhythm Part: keep the part a normal part
+                if e['address'].endswith('15'):      # Use For Rhythm Part: パートは普通のパートのままにする
                     continue
                 prefix.append(gs(int(e['address'], 16), alt))
     base = scan(prefix)
@@ -94,7 +94,7 @@ def main():
             if other:
                 print(f"pid {e['id']} ({e['address']}) = {new}: own {r['ownChanged'][:2]}  others {len(other)}: {r['others'][:6]}", flush=True)
     json.dump(res, open(a.out, 'w'), indent=1)
-    print(f'{len(res)} parameters sent, {sum(1 for r in res if r["others"])} changed other parameters')
+    print(f'送ったパラメーター {len(res)} 個、ほかのパラメーターを変えたもの {sum(1 for r in res if r["others"])} 個')
 
 
 if __name__ == '__main__':

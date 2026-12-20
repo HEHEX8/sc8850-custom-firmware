@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Where the SH spends its time in a window of a song, per task and per function (self time, with callers): the
-xptrace timeline sampler ('profile 2') over [T0, T1] seconds of SONG.mid played on the USB ports, mapped onto the
-function map, with the task taken from the stack pointer (Build 0022 stack layout: USB0 / ASGN / SCRX moved to DRAM
-0x107f000-0x107f600 by sc8850_servram.py). Prints ms per task and ms per note-on in the window, then the 22 hottest
-functions of ASGN and PRON (the note-on path). A file of xptrace lines (progpatch / pokeram ...) can be put first.
+"""曲のある区間で SH がどこに時間を使うかを、タスクごと・関数ごとに見る (自分の時間 / self time、呼び元つき)。
+USB のポートで鳴らした SONG.mid の [T0, T1] 秒に xptrace の時間軸の標本取り ('profile 2') をかけ、関数の地図に
+当てる。タスクはスタックポインターから決める (Build 0022 のスタックの配置: USB0 / ASGN / SCRX は sc8850_servram.py が DRAM
+0x107f000-0x107f600 へ移した)。区間のタスクごとの ms とノートオン 1 つあたりの ms を出し、続いて ASGN と PRON (ノートオンの経路) の
+重い関数を 22 個出す。xptrace の行 (progpatch / pokeram ...) のファイルを先に入れられる。
 
     local/venv/bin/python tools/firmware/sc8850_burst_profile.py SONG.mid T0 T1 [PERIOD_STATES] [PATCH.txt]
-    env IMAGE=PROGRAM.bin: a program image (e.g. a custom build) instead of the stock one
+    env IMAGE=PROGRAM.bin: 純正の代わりに使うプログラムの像 (例えば改造版)
 
-Round 58: the 64-part demo's downbeat (49.08-49.20 s, 58 note-ons) costs USB0 0.14 + SCRX 0.10 + ASGN 0.52 + PRON 0.72 ms
-per note; ASGN is mostly voice stealing (the 128-voice pool is empty from bar 17 on), PRON is spread over 20+ ROM routines.
+第 58 回: 64 パートのデモの強拍 (49.08-49.20 秒、ノートオン 58 個) は、1 音あたり USB0 0.14 + SCRX 0.10 + ASGN 0.52 + PRON 0.72 ms。
+ASGN はほぼボイスの奪い取り (17 小節目から 128 ボイスの空きがない)、PRON は ROM の 20 を超える処理に散らばる。
 """
 import collections
 import json
@@ -63,11 +63,11 @@ for r in rows:
     per_task_func[tk][fn] += 1
     pf = LD.func_of(pr); callers[(tk, fn)][f'{pf:06x}' if pf is not None else f'pr{pr:x}'] += 1
 ms = lambda n: n * period / 28224.0
-print(f'window {t0}-{t1} s, {notes} note-ons, {len(rows)} samples = {ms(len(rows)):.1f} ms')
+print(f'区間 {t0}-{t1} 秒、ノートオン {notes} 個、標本 {len(rows)} 個 = {ms(len(rows)):.1f} ms')
 for tk, n in per_task.most_common():
     print(f'  {tk:5s} {ms(n):6.1f} ms  ({ms(n)/max(1,notes):.3f} ms/note)')
 for tk in os.environ.get('SHOW', 'ASGN,PRON').split(','):   # SHOW=MAIN,EFCT ... で他のタスクも
-    print(f'== {tk}: top functions (self ms, ms/note) and callers')
+    print(f'== {tk}: 重い関数 (自分の ms、ms/音) と呼び元')
     for fn, n in per_task_func[tk].most_common(22):
         c = ', '.join(f'{k}:{v}' for k, v in callers[(tk, fn)].most_common(3))
         print(f'  {fn:8s} {ms(n):6.2f} ms  {ms(n)/max(1,notes):.3f}   <- {c}')

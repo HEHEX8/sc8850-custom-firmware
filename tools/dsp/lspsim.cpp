@@ -1,5 +1,5 @@
-// Fast LSP model for the analysis tools: gearmulator's own LSP interpreter (custom_chips/lsp, header-only)
-// behind a C interface for ctypes (tools/dsp/lspfast.py). Build: tools/dsp/build_lspsim.sh
+// 解析の道具のための速い LSP の模型。gearmulator 自身の LSP インタープリター (custom_chips/lsp、ヘッダーだけ) を
+// ctypes 用の C のインターフェースで包む (tools/dsp/lspfast.py)。ビルド: tools/dsp/build_lspsim.sh
 #include "lsp_interpreter.h"
 #include <cstring>
 #include <memory>
@@ -43,12 +43,12 @@ extern "C"
 		for (uint32_t m = 0; m < DataRingSize; ++m) view[m] = s->rt.readRing(static_cast<uint8_t>(m));
 	}
 	void sim_clear_eram(void* p) { static_cast<Sim*>(p)->rt.clearEram(); }
-	// ERAM contents (EramSize words, as stored: 20-bit samples), e.g. noise standing in for the hardware's power-on RAM
+	// ERAM の中身 (EramSize 語、蓄えた形のまま: 20 ビットの標本)。例えば実機の電源投入時の RAM の代わりの雑音
 	void sim_set_eram(void* p, const int32_t* v) { std::memcpy(static_cast<Sim*>(p)->rt.eram, v, sizeof(static_cast<Sim*>(p)->rt.eram)); }
 	int sim_exec_eram(void* p) { return static_cast<Sim*>(p)->prog.execEram ? 1 : 0; }
 	void sim_force_exec_eram(void* p, int on) { static_cast<Sim*>(p)->prog.execEram = on != 0; }
 	void sim_two_delay_slots(int on) { lspLib::g_lspTwoDelaySlots = on != 0; }
-	// n samples; inL/inR may be null (silence). out may be null.
+	// n 標本。inL/inR は null でもよい (無音)。out も null でよい。
 	void sim_run(void* p, int n, const int32_t* inL, const int32_t* inR, int32_t* outL, int32_t* outR)
 	{
 		auto* s = static_cast<Sim*>(p);

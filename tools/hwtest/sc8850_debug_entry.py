@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Test data for the real SC-8850: SMFs that reach the hidden DEBUG MAIN screen through firmware
-bug #10 (docs/不具合候補.md), and one that puts the module back to GS afterwards.
+"""実機の SC-8850 用の試験のデータ: ファームの不具合 #10 (docs/不具合候補.md) を通って隠れた DEBUG MAIN の画面に入る SMF と、
+その後に本体を GS へ戻す SMF。
 
     local/venv/bin/python tools/hwtest/sc8850_debug_entry.py OUTDIR
 
-SC8850_DEBUG_ENTER.mid: XG System On, then part 1 (MIDI ch 1) CC0=126, CC32=0, PC 57 (0x38).
-  The internal error popup "ERROR! The Parameter ID='00195' Is Over Range." appears when part A01
-  is the part shown on the panel (MIDI IN-A or USB); [F4] ACCEPT -> DEBUG MAIN; [F1] -> PARAMETER INSPECTER;
-  [EXIT] -> DEBUG MAIN; [F4] MAIN -> play screen.
-SC8850_GS_RESET.mid: GS Reset (back to normal).
+SC8850_DEBUG_ENTER.mid: XG System On、その後にパート 1 (MIDI ch 1) で CC0=126、CC32=0、PC 57 (0x38)。
+  パネルに出ているパートが A01 のとき (MIDI IN-A か USB)、内部エラーの窓 "ERROR! The Parameter ID='00195' Is Over Range." が
+  出る。[F4] ACCEPT -> DEBUG MAIN。[F1] -> PARAMETER INSPECTER。
+  [EXIT] -> DEBUG MAIN。[F4] MAIN -> 演奏の画面。
+SC8850_GS_RESET.mid: GS リセット (普段に戻す)。
 """
 import os
 import struct
 import sys
 
-DIV = 480                 # ticks per quarter, tempo 120 -> 960 ticks per second
+DIV = 480                 # 4 分音符あたりのティック、テンポ 120 -> 1 秒に 960 ティック
 XG_ON = bytes.fromhex('f0 43 10 4c 00 00 7e 00 f7')
 GS_RESET = bytes.fromhex('f0 41 10 42 12 40 00 7f 00 41 f7')
 
@@ -29,7 +29,7 @@ def vlq(n):
 
 
 def smf(events, name):
-    """events: [(seconds, bytes)] -> format 0 SMF."""
+    """events: [(秒, バイト)] -> 形式 0 の SMF。"""
     trk = b'\x00\xff\x03' + vlq(len(name)) + name.encode() + b'\x00\xff\x51\x03\x07\xa1\x20'
     t = 0
     for sec, m in sorted(events, key=lambda e: e[0]):

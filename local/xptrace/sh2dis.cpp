@@ -1,5 +1,5 @@
-// sh2dis <image> <load address hex> <from hex> <to hex>: SH-2 disassembly of a ROM image (big endian),
-// with the value of each PC-relative literal (mov.w/mov.l @(disp,PC)) shown after ';'.
+// sh2dis <像> <読み込む番地 16 進> <始め 16 進> <終わり 16 進>: ROM の像 (ビッグエンディアン) の SH-2 逆アセンブル。
+// PC 相対の定数 (mov.w/mov.l @(disp,PC)) の値を ';' のあとに出す。
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>

@@ -160,7 +160,7 @@ FADE, TICKS = 4, (1, 4, 1)                  # 選んだ組み合わせ (2026-10-
 
 def build_patches(img):
     """ビルドに入れる形: efxwait の飛び先 + 切り替え中は戻る WAIT + 一気の上げ下げ (出力は FADE ずつ) + 刻み TICKS"""
-    assert bytes(img[EW.DELAY - BASE:EW.DELAY - BASE + len(EW.DELAY_ORIG)]) == EW.DELAY_ORIG, 'the delay loop differs'
+    assert bytes(img[EW.DELAY - BASE:EW.DELAY - BASE + len(EW.DELAY_ORIG)]) == EW.DELAY_ORIG, '待ちのループが違う'
     return [(EW.DELAY - BASE, EW.hook())] + image_patches(img, True, True, FADE, TICKS)
 
 

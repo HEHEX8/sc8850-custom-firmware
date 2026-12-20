@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Decide per EFX program whether the lsp_blockfix result is kept: run each EFX type that uses the program
-from the emulator's real post-load state (tools/dsp/lsp_realstate.py) with and without the fix; keep the fix
-only when the idle output, as the XP gets it (>> 8), does not move more than the original's (a constant
-DC is taken by the XP1 junction, a moving one is not). Writes local/builds/lsp_validation.json.
+"""EFX のプログラムごとに、lsp_blockfix の結果を残すかを決める。そのプログラムを使う EFX タイプをそれぞれ、エミュの
+読み込み後の本物の状態 (tools/dsp/lsp_realstate.py) から、直しありとなしで走らせる。無音時の出力が、XP の受け取る形 (>> 8) で
+元より大きく動かないときだけ直しを残す (一定の DC は XP1 のつなぎ目で取れるが、動く DC は取れない)。local/builds/lsp_validation.json に書く。
 
     local/venv/bin/python tools/dsp/lsp_validate.py
 """
@@ -20,10 +19,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 
 def job(item):
-    """The largest number of fixed blockers (in patch3's order) whose idle output does not move more than the
-    stock's: a fixed program may not wobble at idle where the stock sits at a constant DC (the XP's DC cut then
-    gives exact zero; a wobble of one XP unit would toggle the output). Returns (n, name, {'keep_fix', 'limit',
-    'types'}) or (n, name, None) when the program has no fix."""
+    """無音時の出力が純正より大きく動かない範囲で、直す妨げ (blocker) の数の最大 (patch3 の順で)。純正が一定の DC に
+    留まる所で、直したプログラムが無音時に揺れてはいけない (XP の DC カットでちょうど 0 になる所が、XP の 1 単位の揺れで
+    出力が切り替わってしまう)。(n, name, {'keep_fix', 'limit', 'types'}) を返す。プログラムに直しがなければ
+    (n, name, None)。"""
     n, name, w, types = item
     params = B.protected(n)
     new, used, _ = B.patch3(w, params)

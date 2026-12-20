@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Disassembler for the Mitsubishi 740 family (6502-based core of the SC-8850's M37640E8 USB/MIDI
-sub-MCU). Covers the 6502 subset the 740 keeps plus the 740 additions (BBS/BBC/SEB/CLB on A and
-zero page, LDM, BRA, COM, RRF, TST, CLT/SET, JSR/JMP indirect zero page, special-page JSR, MUL/DIV,
-WIT/STP).
+"""三菱の 740 系 (SC-8850 の USB/MIDI のサブ MCU M37640E8 の、6502 を元にした芯) の逆アセンブラー (disassembler)。
+740 が残す 6502 の部分集合と、740 の追加 (A とゼロページへの BBS/BBC/SEB/CLB、LDM、BRA、COM、RRF、TST、CLT/SET、
+ゼロページ間接の JSR/JMP、特殊ページの JSR、MUL/DIV、
+WIT/STP) を扱う。
 
     local/venv/bin/python tools/firmware/m740_dis.py local/rom/unpacked/submcu_program.bin [--base 0] [--from 470 --to 1090]
 """
@@ -12,7 +12,7 @@ M = {}
 def op(code, name, mode):
     M[code] = (name, mode)
 
-# 6502 subset: mode -> operand size
+# 6502 の部分集合: 番地の付け方 -> 被演算子の大きさ
 for base, name in ((0x00, 'ORA'), (0x20, 'AND'), (0x40, 'EOR'), (0x60, 'ADC'), (0x80, 'STA'), (0xa0, 'LDA'), (0xc0, 'CMP'), (0xe0, 'SBC')):
     for off, mode in ((0x01, '(zp,X)'), (0x05, 'zp'), (0x09, '#'), (0x0d, 'abs'), (0x11, '(zp),Y'), (0x15, 'zp,X'), (0x19, 'abs,Y'), (0x1d, 'abs,X')):
         if name == 'STA' and mode == '#':
@@ -22,7 +22,7 @@ for base, name in ((0x00, 'ASL'), (0x20, 'ROL'), (0x40, 'LSR'), (0x60, 'ROR')):
     op(base + 0x06, name, 'zp'); op(base + 0x0a, name, 'A'); op(base + 0x0e, name, 'abs'); op(base + 0x16, name, 'zp,X'); op(base + 0x1e, name, 'abs,X')
 for base, name in ((0xc0, 'DEC'), (0xe0, 'INC')):
     op(base + 0x06, name, 'zp'); op(base + 0x0e, name, 'abs'); op(base + 0x16, name, 'zp,X'); op(base + 0x1e, name, 'abs,X')
-op(0x1a, 'DEC', 'A'); op(0x3a, 'INC', 'A')    # 740 family: the reverse of the 65C02
+op(0x1a, 'DEC', 'A'); op(0x3a, 'INC', 'A')    # 740 系: 65C02 の逆
 for c, n in ((0x86, 'zp'), (0x8e, 'abs'), (0x96, 'zp,Y')): op(c, 'STX', n)
 for c, n in ((0x84, 'zp'), (0x8c, 'abs'), (0x94, 'zp,X')): op(c, 'STY', n)
 for c, n in ((0xa2, '#'), (0xa6, 'zp'), (0xae, 'abs'), (0xb6, 'zp,Y'), (0xbe, 'abs,Y')): op(c, 'LDX', n)
@@ -38,7 +38,7 @@ for c, n in ((0x00, 'BRK'), (0x40, 'RTI'), (0x60, 'RTS'), (0x08, 'PHP'), (0x28, 
              (0xba, 'TSX'), (0x9a, 'TXS'), (0xca, 'DEX'), (0x88, 'DEY'), (0xe8, 'INX'), (0xc8, 'INY'), (0xea, 'NOP'),
              (0x12, 'CLT'), (0x32, 'SET'), (0x42, 'STP'), (0xc2, 'WIT')):
     op(c, n, '')
-# 740 additions
+# 740 の追加
 for i in range(8):
     op((i << 5) | 0x03, f'BBS {i},A', 'rel'); op((i << 5) | 0x13, f'BBC {i},A', 'rel')
     op((i << 5) | 0x07, f'BBS {i},', 'zp,rel'); op((i << 5) | 0x17, f'BBC {i},', 'zp,rel')
@@ -51,7 +51,7 @@ SIZE = {'': 1, 'A': 1, '#': 2, 'zp': 2, 'zp,X': 2, 'zp,Y': 2, '(zp,X)': 2, '(zp)
 
 
 def decode(b, pc, base):
-    """(text, size, targets) for the instruction at address pc."""
+    """番地 pc の命令の (文字列, 大きさ, 跳び先)。"""
     i = pc - base
     c = b[i]
     if c not in M:
@@ -111,7 +111,7 @@ if __name__ == '__main__':
 
 
 def explore(b, base, entries):
-    """Recursive descent: returns {addr: (text, size)} of reached instructions and the set of call targets."""
+    """再帰でたどる: たどり着いた命令の {番地: (文字列, 大きさ)} と、呼び先の集合を返す。"""
     seen, calls, todo = {}, set(), list(entries)
     while todo:
         pc = todo.pop()

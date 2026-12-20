@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Hardware check of the level / count output (tools/custom/sc8850_meterout.py, round 93) at USB Part A.
-  meter          a chord on parts A01-A04 (organ, velocity 127 / 100 / 64, piano 127), then 30 0E 00: the 64 levels
-                 (the play screen's bars for parts 1-4 should match their heights)
-  push [n] [s]   30 0E 00 n, listen s seconds, then 30 0E 00 00: meter messages a second (n = 2: 20, 1: 40)
-  counts         30 0F 00: the USB 5 ms waits and the DIN Buffer Full alerts since power-on
+"""レベル・回数の出力 (tools/custom/sc8850_meterout.py、第 93 回) を USB の Part A で実機で確かめる。
+  meter          パート A01-A04 で和音 (オルガン、ベロシティー 127 / 100 / 64、ピアノ 127)、続いて 30 0E 00: 64 のレベル
+                 (演奏画面のパート 1-4 の棒の高さと合うはず)
+  push [n] [s]   30 0E 00 n、s 秒聞き、30 0E 00 00: 1 秒あたりのメーターのメッセージ数 (n = 2 で 20、1 で 40)
+  counts         30 0F 00: 電源投入からの USB の 5 ms 待ちと DIN の Buffer Full の警告の回数
     local/venv/bin/python tools/hwtest/sc8850_hwtest_meterout.py meter|push|counts [args]
 """
 import os
@@ -20,7 +20,7 @@ CHORD = [bytes([0xc0 | c, p]) for c, p in ((0, 16), (1, 16), (2, 16), (3, 0))] +
 
 
 def setup():
-    """GS reset, a second for it to settle, then the chord (sent right after the reset, the module drops it)."""
+    """GS リセット、落ち着くまで 1 秒、そのあと和音 (リセットの直後に送ると実機は捨てる)。"""
     H.talk([GSR], listen=1.0)
     H.talk(CHORD, listen=0.3)
 
@@ -45,11 +45,11 @@ def main():
         rep = H.talk([H.dt1(METER, bytes([n]))], listen=s)
         H.talk(OFF + [H.dt1(METER, b'\x00')], listen=0.3)
         got = [p for c, p in rep if c == METER]
-        print(f'n = {n}: {len(got)} meter messages in about {s:g} s ({len(got) / s:.1f} a second, expected {40 / n:.0f})')
+        print(f'n = {n}: 約 {s:g} 秒でメーターのメッセージ {len(got)} 個 (1 秒に {len(got) / s:.1f}、期待 {40 / n:.0f})')
     elif cmd == 'counts':
-        for c, p in H.talk([H.dt1(COUNTS)], listen=1.0):  # CoreMIDI hands the first ~0.45 s of input over late
+        for c, p in H.talk([H.dt1(COUNTS)], listen=1.0):  # CoreMIDI は入力の最初の約 0.45 秒を遅れて渡す
             if c == COUNTS:
-                print(f'USB 5 ms waits {H.unsept(p[0:5])}, DIN Buffer Full alerts {H.unsept(p[5:10])}')
+                print(f'USB の 5 ms 待ち {H.unsept(p[0:5])}、DIN の Buffer Full の警告 {H.unsept(p[5:10])}')
     else:
         sys.exit(__doc__)
 

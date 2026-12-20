@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Where each GS system-effect parameter (Reverb 40 01 30-37, Chorus 38-40, Delay 50-5A, EQ 40 02 00-03)
-lands in the XP chips' effect DSPs: values 0 / 64 / 127, dump both chips (xptrace dumpxpdsp: PRAM, CRAM,
-IRAM3) after each, report the cells that change. Cells that move on their own (LFO-driven IRAM3 cells)
-are found by dumping twice at the same value and are left out.
+"""GS のシステムのエフェクトのそれぞれのパラメーター (Reverb 40 01 30-37、Chorus 38-40、Delay 50-5A、EQ 40 02 00-03) が、
+XP のチップのエフェクトの DSP のどこに落ちるか: 値 0 / 64 / 127 を置き、そのたびに両方のチップを吸い出し (xptrace の dumpxpdsp: PRAM、CRAM、
+IRAM3)、変わるセルを報告する。勝手に動くセル (LFO で動く IRAM3 のセル) は、
+同じ値で 2 回吸い出して見つけ、除く。
 
     local/venv/bin/python tools/dsp/sc8850_sysfx_params.py OUT.json
 """

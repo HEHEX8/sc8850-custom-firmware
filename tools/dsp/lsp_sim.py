@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Sample-exact model of the SC-8850 effect DSP (Fujitsu MB87837 "LSP"), a port of gearmulator's reference
-interpreter (custom_chips/lsp/lsp_interpreter.h, lsp_program.h decode / ERAM addressing). For studying a
-program's fixed points and trying microcode changes before they go into the emulator.
+"""SC-8850 のエフェクト DSP (富士通 MB87837「LSP」) の標本単位で正確な模型。gearmulator の参照用の
+解釈器 (custom_chips/lsp/lsp_interpreter.h、lsp_program.h の解き方 / ERAM の番地) を移したもの。プログラムの
+固定点を調べたり、マイクロコードの変更をエミュに入れる前に試したりするため。
 
     from lsp_sim import Lsp
-    m = Lsp(words)                  # 384 program words (24 bit), e.g. from an xptrace 'dumplsp' image
-    m.load_state(ring, accs)        # optional: an xptrace 'lspring' dump (instruction view)
-    out = m.run(n, inL=0, inR=0)    # n samples; returns [(outL, outR), ...] (32-bit words, LSP format)
+    m = Lsp(words)                  # 384 個のプログラムの語 (24 ビット)、例えば xptrace の 'dumplsp' の像から
+    m.load_state(ring, accs)        # 任意: xptrace の 'lspring' のダンプ (命令の見方)
+    out = m.run(n, inL=0, inR=0)    # n 標本。[(outL, outR), ...] を返す (32 ビットの語、LSP の形)
 """
 import struct
 
 WORDS, SPLIT, RING, ERAM = 384, 192, 0x80, 0x10000
-DELAY_SLOTS = 1        # instructions after a jump word that still run (hardware: 1, round 85; the stock programs give the same either way)
+DELAY_SLOTS = 1        # 跳びの語の後でまだ動く命令の数 (実機: 1、第 85 回。純正のプログラムはどちらでも同じ結果)
 J_NEG, J_NONNEG, J_ALWAYS, S_WLATCH, S_TAP, S_C1, S_C2, S_OUT, S_RD0, S_IN = 0x0d, 0x0e, 0x0f, 0x10, 0x13, 0x14, 0x15, 0x18, 0x1a, 0x1e
 
 
@@ -39,8 +39,8 @@ class Ins:
 
 
 def eram_store(v):
-    """the ERAM word (in 20-bit units, value >> 4): a 16-bit float on the hardware (round 86), 14-bit signed mantissa,
-    2-bit exponent: floored to steps of 16 / 64 / 256 / 1024, the smallest whose mantissa fits -8192 .. 8191"""
+    """ERAM の語 (20 ビットの単位、value >> 4): 実機では 16 ビットの浮動小数 (第 86 回)。14 ビットの符号つきの仮数、
+    2 ビットの指数: 16 / 64 / 256 / 1024 の刻みのうち、仮数が -8192 .. 8191 に収まるいちばん小さいものへ切り捨てる"""
     for s in (4, 6, 8, 10):
         m = v >> s
         if -8192 <= m <= 8191:
@@ -73,7 +73,7 @@ def decode(w):
         o.accB, o.replace, o.slot = bool(o.ii & 0x20), bool(o.rr & 0x20), o.rr & 0x1f
         o.imm50 = o.src is None and o.slot == S_WLATCH
         if o.slot in (S_OUT, S_IN, J_NEG, J_NONNEG, J_ALWAYS) or S_RD0 <= o.slot <= S_RD0 + 3 or o.imm50:
-            o.writes = True              # a jump word writes A = src * cc too (hardware readback, round 85)
+            o.writes = True              # 跳びの語も A = src * cc を書く (実機での読み戻し、第 85 回)
     else:
         o.op = 'mac'
         o.abs = opc == 0xa0
@@ -102,19 +102,19 @@ class Lsp:
             self.ins[pc].prevMem = self.ins[pc - 1].mem
             o, p = self.ins[pc], self.ins[pc - 1]
             if p.imm50 and o.imm and o.op in ('mac', 'mul'):
-                o.imm = -1                # hardware (round 89, lspprobe set 17): an immediate right after a low-byte word adds 0
+                o.imm = -1                # 実機 (第 89 回、lspprobe の組 17): 下位バイトの語の直後の即値は 0 を足す
             if p.op == 'mul' and p.mlow and o.op in ('mac', 'mul'):
-                if p.imm:                 # set 18: after a MUL lo with an immediate, the next word multiplies that immediate
+                if p.imm:                 # 組 18: 即値つきの MUL の下位の後では、次の語はその即値を掛ける
                     o.imm = p.imm
-                elif o.imm:               # ... with a ring operand, the next word's immediate reads 0
+                elif o.imm:               # ... リングの被演算子があれば、次の語の即値は 0 を読む
                     o.imm = -1
-        # a taken jump lands after DELAY_SLOTS more instructions (1 on the hardware for the stock jump forms: round 85,
-        # LSP readback and Rhodes Multi takes; the 2 of 2026-10-04 came from Build 0005's non-stock 0xc00f jump; the stock
-        # programs behave the same either way); a jump word without a source (0xc00f.., Build 0005 / 0016) has 2.
-        # The jump is attached to the last delay-slot word: when that word has run, pc moves to the target.
+        # 跳ぶ跳びは、さらに DELAY_SLOTS 個の命令の後に着く (純正の跳びの形では実機で 1: 第 85 回、
+        # LSP の読み戻しと Rhodes Multi の録音。2026-10-04 の 2 は Build 0005 の純正でない 0xc00f の跳びから来た。純正の
+        # プログラムはどちらでも同じに動く)。源のない跳びの語 (0xc00f..、Build 0005 / 0016) は 2。
+        # 跳びは最後の遅延スロットの語に付ける: その語が動いたら、pc は跳び先へ移る。
         for pc in range(1, WORDS):
             o = self.ins[pc]
-            for k in (1, 2):              # a jump word without a source (0xc0.., non-stock) has two delay slots
+            for k in (1, 2):              # 源のない跳びの語 (0xc0..、純正でない) は遅延スロットが 2 つ
                 p = self.ins[pc - k] if pc >= k else None
                 if p is None or p.op != 'sp' or p.slot not in (J_NEG, J_NONNEG, J_ALWAYS):
                     continue
@@ -164,7 +164,7 @@ class Lsp:
         self.ring[(m + self.pos) & 0x7f] = v
 
     def load_state(self, ring_view, accs=None):
-        """ring_view: 128 values in instruction view (memOffs order) as 'lspring' writes them."""
+        """ring_view: 命令の見方 (memOffs の順) の 128 個の値。'lspring' が書くとおり。"""
         self.pos = 0
         self.ring = list(ring_view)
         if accs is not None:

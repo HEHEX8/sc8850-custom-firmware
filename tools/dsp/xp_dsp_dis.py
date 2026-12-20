@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Disassembler for the effects DSP inside the XP tone chips (SC-8850 system Reverb / Chorus /
-Delay), following gearmulator's decoder (custom_chips/xp/xp_dsp_program.cpp). Input: a dump from
-xptrace 'dumpxpdsp' (288 PRAM words u32 BE, then 288 CRAM words u16 BE).
+"""XP の音源チップの中のエフェクト DSP (SC-8850 のシステムの Reverb / Chorus /
+Delay) の逆アセンブラー。gearmulator の解き方 (custom_chips/xp/xp_dsp_program.cpp) に従う。入力: xptrace の
+'dumpxpdsp' のダンプ (PRAM の語 288 個 u32 BE、その後に CRAM の語 288 個 u16 BE)。
 
     local/venv/bin/python tools/dsp/xp_dsp_dis.py local/rom/unpacked/xpdsp/xp1_boot.bin [--eram-base 2000]
 
-Slot word (PRAM, low 28 bits): io 25-27, ERAM field 16-24 (bit 8 write, bit 7 read / write-acc;
-the 16-bit ERAM offset of a command = previous slot's ERAM field low 7 bits << 9 | this field),
-store 14-15 (1 load IRAM, 2 store ERAM read latch, 3 store accumulator), IRAM address 6-13,
-op 0-5 (mode = op >> 4, function = op & 15). CRAM: the coefficient (signed 14 bit << {0,1,2,4},
-1.0 = 8192) or the immediate / branch / parallel-op control.
+スロットの語 (PRAM、下位 28 ビット): io 25-27、ERAM の欄 16-24 (ビット 8 書き、ビット 7 読み / アキュムレーターの書き。
+命令の 16 ビットの ERAM のずれ = 前のスロットの ERAM の欄の下位 7 ビット << 9 | この欄)、
+蓄え 14-15 (1 IRAM へ読む、2 ERAM の読みの留めを蓄える、3 アキュムレーターを蓄える)、IRAM の番地 6-13、
+op 0-5 (mode = op >> 4、function = op & 15)。CRAM: 係数 (符号つき 14 ビット << {0,1,2,4}、
+1.0 = 8192)、または即値 / 分岐 / 並列の演算の制御。
 """
 import argparse
 import struct
@@ -44,7 +44,7 @@ def load(path):
 
 
 def slot(pram, cram, pc, st):
-    """st: {'pending': None | (write, src, high)} carried from slot to slot (the two-word ERAM command)."""
+    """st: スロットからスロットへ運ぶ {'pending': None | (write, src, high)} (2 語の ERAM の命令)。"""
     w = pram[pc] & 0x0fffffff
     c = cram[pc]
     io = (w >> 25) & 7

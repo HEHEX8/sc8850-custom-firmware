@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Which ROM tables each insertion-effect parameter uses: for every EFX type and each of its 20 parameters, writes values 0, 8, ... 120, 127 (GS 40 03 03+p, a note sounding, 150 ms each) with xptrace
-'readpc' armed on the bus range, and keeps per (type, parameter) the reading instructions whose address depends on the value; types from the data ROM name table (65). Literal-pool reads inside known code (funcmap) are dropped.
+"""インサーション・エフェクトのパラメーターごとに、どの ROM の表を使うかを調べる。EFX のタイプごと、その 20 個のパラメーターごとに、値 0, 8, ... 120, 127 を書き (GS 40 03 03+p、音を鳴らしたまま、各 150 ms)、
+xptrace の 'readpc' をバスの範囲に仕掛けて、(タイプ, パラメーター) ごとに、値によって読む番地が変わる読み取りの命令を残す。タイプはデータ ROM の名前の表 (65 個) から。分かっているコード (funcmap) の中の定数プール (literal pool) の読み取りは捨てる。
 
     local/venv/bin/python tools/dsp/sc8850_efx_tables.py OUT.json [--lo 220000 --hi 230000] [--jobs 9]
 """
@@ -20,9 +20,9 @@ import xp_probe as X  # noqa: E402
 
 ROOT = os.path.join(HERE, '..', '..')
 VALUES = tuple(range(0, 128, 8)) + (127,)
-SETTLE = 4800        # parameter changes reach the coefficient code 100-150 ms later (deferred update)
+SETTLE = 4800        # パラメーターの変更は 100-150 ms 後に係数のコードへ届く (遅らせた更新)
 def rom_types():
-    """(type, name) of the 65 EFX types in the data ROM name table 0x197998 (20 B: MSB, LSB, 0, 0, name 16)."""
+    """データ ROM の名前の表 0x197998 にある 65 個の EFX タイプの (タイプ, 名前) (20 B: MSB, LSB, 0, 0, 名前 16)。"""
     d = open(os.path.join(X.ROMS, 'sc8850_data.bin'), 'rb').read()
     return [((d[0x197998 + 20 * k] << 8) | d[0x197999 + 20 * k], d[0x19799c + 20 * k:0x1979ac + 20 * k].decode().strip()) for k in range(65)]
 
@@ -57,14 +57,14 @@ def main():
     ap.add_argument('--lo', default='220000')
     ap.add_argument('--hi', default='230000')
     ap.add_argument('--jobs', type=int, default=9)
-    ap.add_argument('--only', help='comma-separated hex types')
+    ap.add_argument('--only', help='タイプを 16 進で , 区切りに')
     a = ap.parse_args()
     lo, hi = int(a.lo, 16), int(a.hi, 16)
     funcs = json.load(open(os.path.join(ROOT, 'local', 'analysis', 'funcmap.json')))['functions']
     code = [(int(f['addr'], 16), int(f['end'], 16)) for f in funcs]
 
     def in_code(x):
-        return any(s <= x <= e + 0x80 for s, e in code)     # +0x80: the literal pool after a function
+        return any(s <= x <= e + 0x80 for s, e in code)     # +0x80: 関数の後ろの定数プール
 
     types = rom_types()
     names = dict(types)
@@ -79,7 +79,7 @@ def main():
                 pcs = collections.defaultdict(dict)
                 for v in VALUES:
                     for a_, pc, n in res.get((p, v), []):
-                        if not in_code(a_) and not (0x226e00 <= a_ < 0x227400) and a_ < 0x22f448:   # EFX type table walk, LSP directory
+                        if not in_code(a_) and not (0x226e00 <= a_ < 0x227400) and a_ < 0x22f448:   # EFX タイプの表をたどる所、LSP の目録
                             pcs[pc].setdefault(v, []).append(a_)
                 dep = {pc: d for pc, d in pcs.items() if len({tuple(sorted(x)) for x in d.values()}) >= 3}
                 if dep:

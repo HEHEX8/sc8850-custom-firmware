@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Fix for bug #19 (round 71): the parametric EQ records of the insertion EFX (Stereo-EQ M1 / M2, and the Spectrum bands, which
-share them) put the peak below the displayed frequency (315 Hz plays at 279 Hz, -2.1 semitones; 250 -> 239, 500 -> 478,
-630 -> 597, 2 kHz -> 1962 Hz), and the cuts with a high Q further down (200 Hz Q9 cut at 179 Hz).
+"""バグ #19 の直し (第 71 回): 挿入 EFX のパラメトリック EQ の記録 (Stereo-EQ M1 / M2、それを共有する Spectrum の帯) は、
+山を表示の周波数より下に置く (315 Hz が 279 Hz で鳴る、-2.1 半音。250 -> 239、500 -> 478、
+630 -> 597、2 kHz -> 1962 Hz)。Q の高い削りはさらに下 (200 Hz Q9 の削りが 179 Hz)。
 
-The records (0x22c74a + 0x271 x frequency step k (17 steps), 125 x 5 bytes = 25 gains (-12..+12 dB) x 5 Q (0.5 / 1 / 2 / 4 / 9))
-are [c1, c3, c2, c5, flags] (flags bit 7 / 6 / 5 / 4: c1 / c3 / c2 / c5 count in 1/32 instead of 1/128); with the step's F
-(table 0x22c728: byte / 128, x 4 with flag 0x80; 2 sin(pi f / fs) truncated to 8 bits) the section is
+記録 (0x22c74a + 0x271 x 周波数の段 k (17 段)、125 x 5 バイト = 25 の利得 (-12..+12 dB) x 5 の Q (0.5 / 1 / 2 / 4 / 9))
+は [c1, c3, c2, c5, flags] (flags のビット 7 / 6 / 5 / 4: c1 / c3 / c2 / c5 を 1/128 でなく 1/32 で数える)。段の F
+(表 0x22c728: バイト / 128、旗 0x80 で x 4。2 sin(pi f / fs) を 8 ビットに切り捨てたもの) を使うと、その部分は
     H(z) = 1 + g (1 - z^-2) / (1 + a1 z^-1 + a2 z^-2),  a2 = 1 + 2 c3 F,  a1 = -(1 + a2) - c2 F,  g = c1 c5 F
-(round 45; it reproduces the measured peaks: 279 Hz, the 381 Hz Q9 cut at 400 Hz, 179 Hz at 200 Hz). The records were made for
-the exact F, so the truncated F pulls every pole down. The pole is set by a1 / a2, i.e. by c2 / c3 together with F, so the
-records alone can put it back: this module keeps the F table (the Spectrum's LSP program carries the same F) and regenerates
-c2 / c3 / c5 of every record from the RBJ peaking EQ (Q = display / 2, as round 45 found) at the displayed frequency, choosing
-among the nearest codes in both scales the one with the smallest response error (c1 kept, so the section's internal levels
-stay as they were). Gain 0 records are left as they are.
+(第 45 回。測った山を再現する: 279 Hz、400 Hz での 381 Hz Q9 の削り、200 Hz での 179 Hz)。記録はちょうどの
+F 向けに作られていたので、切り捨てた F がどの極も下へ引っぱる。極は a1 / a2、つまり c2 / c3 と F で決まるので、
+記録だけで戻せる: このモジュールは F の表をそのままにし (Spectrum の LSP のプログラムも同じ F を持つ)、どの記録の
+c2 / c3 / c5 も、表示の周波数での RBJ のピーキング EQ (Q = 表示 / 2、第 45 回で分かったとおり) から作り直す。
+両方の目盛りのいちばん近い符号のうち、応答の誤差が最も小さいものを選ぶ (c1 は残すので、その部分の中の大きさは
+元のまま)。利得 0 の記録はそのまま。
 
-    local/venv/bin/python tools/custom/sc8850_peqfix.py [--report]     (patch lines, or the error report stock vs fixed)
+    local/venv/bin/python tools/custom/sc8850_peqfix.py [--report]     (直しの行、または純正と直した後の誤差の報告)
 """
 import os
 import sys
@@ -66,7 +66,7 @@ def rbj(f0, Q, dB):
 
 
 def codes(x):
-    """(byte, scale bit set) candidates for a value x: floor / ceil in 1/128 and in 1/32."""
+    """値 x の候補の (バイト, 目盛りのビットを立てるか): 1/128 と 1/32 のそれぞれで floor / ceil。"""
     out = []
     for big in (False, True):
         sc = 32 if big else 128
@@ -87,7 +87,7 @@ def regen(r, F, ideal):
             C2, C3 = b2 / (32 if big2 else 128), b3 / (32 if big3 else 128)
             a2 = 1 + 2 * C3 * F
             a1 = -(1 + a2) - C2 * F
-            if a2 >= 1 or abs(a1) >= 1 + a2:              # keep the pole inside the unit circle
+            if a2 >= 1 or abs(a1) >= 1 + a2:              # 極を単位円の中に保つ
                 continue
             for b5, big5 in codes(gi_ / (C1 * F)) if C1 else [(0, False)]:
                 g = C1 * (b5 / (32 if big5 else 128)) * F
@@ -138,7 +138,7 @@ def report(img):
                     d = resp_db(*decode(im[o:o + 5], F))
                     errs.append(np.max(np.abs(d - resp_db(*rbj(NOMINAL[k], QS[qi] / 2, gi - 12)))))
                     pk.append(1200 * np.log2(peak(d) / NOMINAL[k]))
-            rows.append(f'{which}: peak {min(pk):+5.0f}..{max(pk):+4.0f} cents, max error {max(errs):4.1f} dB')
+            rows.append(f'{which}: 山 {min(pk):+5.0f}..{max(pk):+4.0f} セント、最大の誤差 {max(errs):4.1f} dB')
         print(f'{NOMINAL[k]:5d} Hz  ' + '  |  '.join(rows))
 
 

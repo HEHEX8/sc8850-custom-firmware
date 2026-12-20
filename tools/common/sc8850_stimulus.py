@@ -1,23 +1,23 @@
-"""One stimulus for the hardware and the emulator (round 89: comparisons must use identical conditions).
+"""実機とエミュに共通の 1 つの刺激 (第 89 回: 比べるときは条件をそろえる)。
 
-The hardware side goes through tools/hwtest/sysexio.swift, which sleeps 50 ms after every message it sends and N ms on
-'wait:N'. The emulator side gets the same sequence as xptrace script lines: every message followed by 'wait 1600'
-(50 ms at 32 kHz), 'wait:N' as 'wait N * 32'. Build the sequence once with efx_tail() and hand it to either.
+実機の側は tools/hwtest/sysexio.swift を通る。これは送ったメッセージごとに 50 ms 眠り、'wait:N' では N ms 眠る。
+エミュの側は同じ並びを xptrace のスクリプトの行で受ける: メッセージごとに続けて 'wait 1600'
+(32 kHz で 50 ms)、'wait:N' は 'wait N * 32'。並びは efx_tail() で 1 回作り、どちらへも渡す。
 
-    seq = efx_tail(efx_type=0x1104, seed=0)          # sysexio tokens: hex messages and 'wait:N'
-    emu_lines(seq)                                   # the same, as xptrace lines
+    seq = efx_tail(efx_type=0x1104, seed=0)          # sysexio の語: 16 進のメッセージと 'wait:N'
+    emu_lines(seq)                                   # 同じものを xptrace の行で
 """
 SR = 32000
-MSG_GAP_MS = 50                 # sysexio: Thread.sleep(0.05) after each message
+MSG_GAP_MS = 50                 # sysexio: メッセージごとに Thread.sleep(0.05)
 
-# stimulus variants: (keys, velocity, hold ms after the last note-on); 0-3 hand-made, 4-11 generated
+# 刺激の種類: (鍵, ベロシティー, 最後のノートオンのあと伸ばす ms)。0-3 は手作り、4-11 は生成
 SEEDS = {0: ((48, 55, 60, 64, 67, 72), 0x7f, 1500), 1: ((43, 50, 59, 62, 71), 0x64, 1000),
          2: ((36, 52, 57, 64, 69, 76, 81), 0x7f, 2000), 3: ((55, 62, 67, 74), 0x50, 750)}
 
 
 def _more_seeds():
-    """seeds 4-11: chords from a fixed generator (3-7 keys in 36-84, velocity 64-127, hold 0.5-2.5 s), for checking a
-    fix over more histories than the four hand-made ones"""
+    """種 4-11: 決まった生成器で作る和音 (36-84 の鍵を 3-7 個、ベロシティー 64-127、伸ばし 0.5-2.5 秒)。修正を
+    手作りの 4 つより多くの履歴で確かめるため"""
     import random
     rng = random.Random(8850)
     out = {}
@@ -31,7 +31,7 @@ SEEDS.update(_more_seeds())
 
 
 def _lspwrite(items):
-    """LSPWRITE (30 0D) messages for [(host address, 24-bit word)], 12 per message"""
+    """[(ホストのアドレス, 24 ビットの語)] を書く LSPWRITE (30 0D) のメッセージ。1 つに 12 個"""
     def sept(v, n):
         return bytes((v >> (7 * k)) & 0x7f for k in reversed(range(n)))
     out = []
@@ -41,32 +41,32 @@ def _lspwrite(items):
     return [m.hex(' ').upper() for m in out]
 
 
-ERAM_CLEAR_MS = 2100             # 65536 samples at 32 kHz: the write position passes every ERAM address once
+ERAM_CLEAR_MS = 2100             # 32 kHz で 65536 標本: 書く位置が ERAM のすべての番地を 1 回通る
 
 
 def lsp_eram_clear():
-    """a program that writes 0 to ERAM every sample at the write position (base 0; the position moves one a sample, so
-    ERAM_CLEAR_MS later all 64 Ki words are 0): A = 0, then the stock write form (start word with ERAM bits 6, six
-    address-digit words 0, a pad, eram.write A = c850 00, round 86/88). The rest of the program area is zeroed so the
-    default effect's words do not run alongside. ERAM keeps its contents across effects (round 86), so without this a
-    take of a delay or reverb type starts from whatever the previous take left (round 90: 3D Delay / Gate Reverb /
-    GTR Multi 3 on the hardware)."""
-    # ... and, like every effect program, R[79] / R[77] (the outputs the framework reads) <- 0 each pass: the framework
-    # adds 128 into R[79] every pass, which a program that leaves them alone lets run to full scale (a loud pop, round 90)
+    """標本ごとに書く位置の ERAM へ 0 を書くプログラム (base 0。位置は 1 標本に 1 つ進むので、
+    ERAM_CLEAR_MS ののちに 64 Ki 語がすべて 0): A = 0、続いて純正の書きの形 (ERAM のビット 6 の始まりの語、アドレスの桁の
+    語 0 を 6 つ、詰め物、eram.write A = c850 00、第 86/88 回)。プログラムの領域の残りは 0 にして、
+    既定のエフェクトの語が並んで走らないようにする。ERAM はエフェクトをまたいで中身を保つ (第 86 回) ので、これがないと
+    ディレイやリバーブのタイプの録りは、前の録りが残したものから始まる (第 90 回: 実機の 3D Delay / Gate Reverb /
+    GTR Multi 3)。"""
+    # ... さらに、どのエフェクトのプログラムとも同じく、毎周 R[79] / R[77] (枠組み / framework が読む出力) <- 0: 枠組みは
+    # 毎周 R[79] に 128 を足すので、触らないプログラムだと最大まで振り切れる (大きなポップ、第 90 回)
     words = [0x200100, 0, 0, 0x060000, 0, 0, 0, 0, 0, 0, 0, 0xc85000, 0x087900, 0x087700]
     words += [0] * (0x170 - 0x0a - len(words))
-    # written with the LSP stopped (config 0x1001 ... 0x0001): a half-written program running on the old ring / ERAM
-    # gives bursts near full scale on the hardware (round 90)
+    # LSP を止めて書く (config 0x1001 ... 0x0001): 書きかけのプログラムが古いリング・ERAM の上で走ると、
+    # 実機では最大近くの破裂音が出る (第 90 回)
     return _lspwrite([(0x3fff, 0x1001)] + [(0x80 + 0x0a + k, w) for k, w in enumerate(words)] + [(0x3fff, 0x0001)])
 
 
 def lsp_clear():
-    """the custom firmware's LSPWRITE (30 0D, Build 0041+): stop the LSP (config 0x1001), zero the ring (host 0x00-0x7f),
-    run (0x0001). The stock firmware never clears the ring when it loads an effect, so whatever the previous effect left
-    there feeds the next one (a burst at the switch, and later stuck states that depend on the history, round 89);
-    starting every take from a zeroed ring makes the hardware and the emulator start from the same state. Clear it under
-    the default effect (after a GS reset): restarting an effect whose program has a DC offset of its own (Distortion's
-    shaper) from a zeroed ring gives a settling burst of its own. ERAM is not cleared."""
+    """改造ファームの LSPWRITE (30 0D、Build 0041 から): LSP を止め (config 0x1001)、リングを 0 にし (ホスト 0x00-0x7f)、
+    走らせる (0x0001)。純正のファームはエフェクトを読むときにリングを消さないので、前のエフェクトが残したものが
+    次へ流れ込む (切り替えでの破裂音や、後で履歴しだいで固まった状態になる、第 89 回)。
+    どの録りも 0 のリングから始めれば、実機とエミュが同じ状態から始まる。消すのは
+    既定のエフェクトのもとで (GS リセットのあと): プログラム自身が DC のずれを持つエフェクト (Distortion の
+    整形器) を 0 のリングから始め直すと、それ自身の落ち着くまでの破裂音が出る。ERAM は消さない。"""
     return _lspwrite([(0x3fff, 0x1001)] + [(a, 0) for a in range(0x80)] + [(0x3fff, 0x0001)])
 
 
@@ -76,17 +76,17 @@ def gs(addr, data):
 
 
 def efx_tail(efx_type=None, efx_params=(), seed=0, sys0=False, delay=None, chorus=None, notes=True, clear=True):
-    """GS reset, the effect set up, part 1 (program 0, volume 127, sends 0 except the one under test), a chord, release.
-    efx_type: insertion effect (part 1 through it); efx_params: (n, v) EFX parameter n (1-20) = v;
-    delay = (macro, feedback or None) / chorus = (macro, feedback or None) instead of an EFX; sys0: the system effects' levels 0;
-    clear: after the GS reset (the default through effect), zero ERAM (lsp_eram_clear) and the LSP ring (lsp_clear);
-    both need the custom firmware's 30 0D"""
+    """GS リセット、エフェクトの設定、パート 1 (プログラム 0、ボリューム 127、試すもの以外のセンドは 0)、和音、離鍵。
+    efx_type: インサーションエフェクト (パート 1 を通す)。efx_params: (n, v) で EFX のパラメーター n (1-20) = v。
+    EFX の代わりに delay = (マクロ, フィードバック または None) / chorus = (マクロ, フィードバック または None)。sys0: システムのエフェクトのレベルを 0。
+    clear: GS リセット (既定の素通しのエフェクト) のあと、ERAM (lsp_eram_clear) と LSP のリング (lsp_clear) を 0 にする。
+    どちらも改造ファームの 30 0D が要る"""
     keys, vel, hold = SEEDS[seed]
-    seq = [gs(0x40007f, [0]), 'wait:300']                # GS reset: back to the default (through) effect
-    if clear:                                             # then zeroed ERAM and ring under it, so every take starts alike
-        # the ERAM clear replaces the program behind the firmware's back; the firmware reloads only on a type change and
-        # the GS default is Thru (00 00), so go through Stereo EQ (01 00) and reset again: the default program is back
-        # (without this a Thru take stayed silent, round 90)
+    seq = [gs(0x40007f, [0]), 'wait:300']                # GS リセット: 既定の (素通しの) エフェクトへ戻す
+    if clear:                                             # その上で ERAM とリングを 0 にし、どの録りも同じに始める
+        # ERAM の消去はファームの知らないうちにプログラムを置き換える。ファームはタイプが変わったときだけ読み直し、
+        # GS の既定は Thru (00 00) なので、Stereo EQ (01 00) を経てもう一度リセットする: 既定のプログラムが戻る
+        # (これがないと Thru の録りが無音のままだった、第 90 回)
         seq += lsp_eram_clear() + [f'wait:{ERAM_CLEAR_MS}', gs(0x400300, [0x01, 0x00]), 'wait:300',
                                    gs(0x40007f, [0]), 'wait:300'] + lsp_clear() + ['wait:300']
     cc = None
@@ -110,7 +110,7 @@ def efx_tail(efx_type=None, efx_params=(), seed=0, sys0=False, delay=None, choru
 
 
 def emu_lines(seq, cmd='midi'):
-    """xptrace script lines with sysexio's timing (cmd 'midi', or 'midip 0' for the USB port)"""
+    """sysexio の時刻で並べた xptrace のスクリプトの行 (命令は 'midi'、USB のポートなら 'midip 0')"""
     out = []
     for tok in seq:
         if tok.startswith('wait:'):

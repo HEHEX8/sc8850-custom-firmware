@@ -1,4 +1,4 @@
-"""stock + oracle vs a fixed image, over coefficient variants: ccvar.py PROG IMAGE(json|hand) y,s[;y,s]"""
+"""純正 + oracle と固定の像を、係数の変種ごとに比べる: ccvar.py PROG IMAGE(json|hand) y,s[;y,s]"""
 import sys, json, random
 sys.path.insert(0,'tools'); import toolpath; sys.path.insert(0,'tools/custom'); sys.path.insert(0,'tools/dsp')
 import lsp_blockfix as B, lsp_relayout as R

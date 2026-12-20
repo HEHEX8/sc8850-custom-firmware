@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Plays a Standard MIDI File (format 0/1) through the instrumented SC-8850 emulator (local xptrace)
-and writes the output as a 32 kHz stereo WAV (16 bit), or with OUT.npy the raw float32 output.
+"""Standard MIDI File (フォーマット 0/1) を、計測用に手を入れた SC-8850 のエミュ (手元の xptrace) で鳴らし、
+出力を 32 kHz ステレオの WAV (16 ビット) に書く。OUT.npy なら float32 の生の出力を書く。
 
     local/venv/bin/python tools/common/smf_to_xptrace.py SONG.mid OUT.wav [--tail 3] [--patch LINES.txt]
 
---patch: 'progpatch' / 'rompatch' lines (e.g. tools/custom/sc8850_bugfix.py output) applied to the ROMs before boot.
+--patch: 起動の前に ROM に当てる 'progpatch' / 'rompatch' の行 (例: tools/custom/sc8850_bugfix.py の出力)。
 """
 import argparse
 import os
@@ -31,8 +31,8 @@ def vlq(b, p):
 
 
 def events(path):
-    """[(tick, bytes, port)] of channel and SysEx messages, merged over tracks (port from the track's SMF MIDI Port
-    meta event FF 21, 0 if none), plus [(tick, tempo us)], division."""
+    """チャンネルと SysEx のメッセージの [(tick, バイト列, ポート)] をトラックをまたいで混ぜたもの (ポートはトラックの SMF の
+    MIDI Port のメタイベント FF 21 から、なければ 0)、それに [(tick, テンポ us)] と分解能 (division)。"""
     d = open(path, 'rb').read()
     _, ntr, div = struct.unpack('>HHH', d[8:14])
     p, evs, tempos = 14, [], []
@@ -71,10 +71,10 @@ def events(path):
 def script(path, tail=3.0):
     evs, tempos, div = events(path)
     s = X.Script()
-    s.lines.append('writes 0')     # the module as powered on: the song sets itself up
+    s.lines.append('writes 0')     # 電源を入れたままの状態: 曲が自分で設定する
     s.wait(0.1)
     sec, last_tick, ti, tempo, last_sec = 0.0, 0, 0, tempos[0][1], 0.0
-    ported = any(port for _, _, port in evs)     # an SMF that names ports: each goes to its USB port (Part A-D)
+    ported = any(port for _, _, port in evs)     # ポートを名指しする SMF: それぞれを対応する USB のポート (Part A-D) へ
     for t, m, port in evs:
         while ti < len(tempos) and tempos[ti][0] <= t:
             sec += (tempos[ti][0] - last_tick) * tempo / div / 1e6
@@ -121,4 +121,4 @@ if __name__ == '__main__':
     ap.add_argument('--patch')
     a = ap.parse_args()
     dur, peak = render(a.smf, a.out, a.tail, a.patch)
-    print(f'{a.out}: {dur:.1f} s, peak {20 * np.log10(max(peak, 1e-9)):.1f} dBFS')
+    print(f'{a.out}: {dur:.1f} 秒、ピーク {20 * np.log10(max(peak, 1e-9)):.1f} dBFS')

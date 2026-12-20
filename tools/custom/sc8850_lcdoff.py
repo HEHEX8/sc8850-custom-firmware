@@ -167,7 +167,7 @@ def image_patches(img):
         assert v < 0x2e0000, hex(v)
     assert ng == ROM_GETKEY, hex(ng)
     code, lab = build(nt, nf, ng)
-    assert all(b == 0xff for b in img[ORG - BASE:ORG - BASE + len(code)]), 'lcdoff area not free'
+    assert all(b == 0xff for b in img[ORG - BASE:ORG - BASE + len(code)]), 'lcdoff の場所が空いていない'
     return [(ORG - BASE, code)] + [(lit - BASE, lab[n].to_bytes(4, 'big'))
                                    for lit, n in ((TICK_LITERAL, 'tick'), (FLUSH_LITERAL, 'flush'), (GETKEY_LITERAL, 'getkey'))]
 

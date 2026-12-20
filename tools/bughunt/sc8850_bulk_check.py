@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Bulk dump round-trip check (bug hunt, the kind of bug #17 was): moves every one-byte parameter of the parameter ID
-table away from its power-on value (as tools/bughunt/sc8850_reset_check.py does, user tone bank / user drum set
-included), reads all values with the firmware's getter (rangescan all, parts 0-15), asks for a parameter dump
-(RQ1 0C 00 00, size = ALL / ALL 1 / ALL 2 / 16-part GS 1 / GS 2 / USER TONE BANK / USER DRUM SET, manual p.242) and
-captures it from MIDI OUT; then, in a fresh run, clears the module (Initialize All from the panel: SHIFT + PART <,
-ENTER) and sends the captured packets back in their order, and reads all values again. Reports the parameters the
-dump does not bring back (those it does not carry at all show up too and are sorted out with the dump's table).
+"""バルク・ダンプの往復を確かめる (不具合探し、不具合 #17 の類い): パラメーター ID の表の 1 バイトのパラメーターを
+すべて電源投入時の値から動かし (tools/bughunt/sc8850_reset_check.py と同じく、ユーザーの音色バンク / ユーザーのドラム・セット
+も含める)、ファームの読み出しの関数 (getter) で全ての値を読み (rangescan all、パート 0-15)、パラメーターのダンプを頼み
+(RQ1 0C 00 00、大きさ = ALL / ALL 1 / ALL 2 / 16 パートの GS 1 / GS 2 / USER TONE BANK / USER DRUM SET、説明書 p.242)、
+MIDI OUT から取る。次に新しい回で実機を消し (パネルから Initialize All: SHIFT + PART <、
+ENTER)、取ったパケットを元の順に送り返し、全ての値をもう一度読む。ダンプが戻さないパラメーターを出す
+(ダンプがそもそも運ばないものも出るので、ダンプの表で仕分ける)。
 
     local/venv/bin/python tools/bughunt/sc8850_bulk_check.py OUT.json [--sizes all,all1] [--gap 0.06]
 """
@@ -83,7 +83,7 @@ def main():
             for (pid, sub), x, y in bad:
                 byid.setdefault(pid, []).append(f'{sub}: {x}->{y}' + (' (cleared value)' if y == cleared.get((pid, sub)) else ''))
             out[name] = {'packets': n, 'moved': len(moved), 'notRestored': {str(p): {'address': names.get(p, '?'), 'parts': v} for p, v in byid.items()}}
-            print(f'{name}: {n} packets, {len(moved)} values differ from Initialize All, {len(bad)} not restored in {len(byid)} parameters', flush=True)
+            print(f'{name}: パケット {n} 個、Initialize All と違う値 {len(moved)} 個、戻らないもの {len(bad)} 個 (パラメーター {len(byid)} 個のうち)', flush=True)
     json.dump(out, open(a.out, 'w'), indent=1)
 
 

@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Faster divisions in the ALL screen (PART< + PART> together; 16-A / 32-AB / 32-CD / 64PART meters).
+"""ALL 画面 (PART< と PART> を同時に。16-A / 32-AB / 32-CD / 64PART のメーター) の割り算を速くする。
 
-The meter refresh 0x287e24 and the bar routine 0x2882bc divide through the internal ROM's 32-step signed divide
-(0x4a4: R0 = R1 / R0) and remainder (0x650: R0 = R1 % R0), about 125 states each; with the divisor varying with the view
-(16 parts per row, row counts, bar heights), tools/custom/sc8850_drawfast.py's x / 6 tables do not apply. In a 64-part
-refresh they were 18 % of its 210,000 states.
+メーターの更新 0x287e24 と棒の処理 0x2882bc は、内蔵 ROM の 32 段の符号付きの割り算 (0x4a4: R0 = R1 / R0) と
+余り (0x650: R0 = R1 % R0) で割り、それぞれ約 125 ステート。割る数が表示によって変わる (1 行 16 パート、行の数、棒の高さ) ので、
+tools/custom/sc8850_drawfast.py の x / 6 の表は使えない。64 パートの更新では、21 万ステートの 18 % がこれだった。
 
-Both literal-pool slots in 0x287000-0x2886ff go to stubs that take dividends 0-65535 and divisors 1-255 by a
-reciprocal: q = (x * M[d]) >> 32 with M[d] = floor(2^32 / d) + 1 (exact for those ranges: the error is below
-x / 2^32 < 1 / d), the remainder as x - q * d; anything else goes to the internal-ROM routine with the registers
-untouched. Like the ROM routines they return in R0 and keep R1-R7; MACH / MACL are saved.
+0x287000-0x2886ff の定数プールの枠を、どちらも stub へ向ける。stub は割られる数 0-65535 と割る数 1-255 を逆数で扱う:
+q = (x * M[d]) >> 32、M[d] = floor(2^32 / d) + 1 (この範囲ならちょうど合う: 誤差は x / 2^32 < 1 / d より小さい)、
+余りは x - q * d。それ以外はレジスターに触らずに内蔵 ROM の処理へ回す。ROM の処理と同じく R0 で返し、R1-R7 を保つ。
+MACH / MACL は退避する。
 
     local/venv/bin/python tools/custom/sc8850_divfast.py > patch.txt
 """
@@ -24,7 +23,7 @@ from sc8850_modedisp import Asm  # noqa: E402
 BASE = 0x200000
 DIV_STUB = 0x2b6580
 MOD_STUB = 0x2b65e0
-RECIP = 0x2b6800                # 256 longwords: M[d] (M[0], M[1] unused)
+RECIP = 0x2b6800                # 256 ロングワード: M[d] (M[0]、M[1] は使わない)
 ROM_DIV, ROM_MOD = 0x4a4, 0x650
 REGION = (0x287000, 0x288700)
 
@@ -40,7 +39,7 @@ def recip_table():
 def stub(org, rem, original):
     a = Asm(org)
     a.w += [0x2f26, 0x2f36]                 # push r2 ; push r3
-    # range checks: 2 <= r0 <= 255 (1 is left to the ROM: rare), 0 <= r1 <= 0xffff
+    # 範囲の検査: 2 <= r0 <= 255 (1 は ROM に任せる: まれ)、0 <= r1 <= 0xffff
     a.w += [0x6203, 0x4211]                 # mov r0,r2 ; cmp/pz r2  (r0 >= 0)
     a.br(0x8b, 'orig')                      # bf orig
     a.w += [0xe302, 0x3233]                 # mov #2,r3 ; cmp/ge r3,r2
@@ -51,7 +50,7 @@ def stub(org, rem, original):
     a.br(0x8b, 'orig')                      # bf orig
     a.w += [0x4329, 0x2338]                 # shlr16 r3 ; tst r3,r3            (r1 < 65536)
     a.br(0x8b, 'orig')                      # bf orig
-    # fast path
+    # 速い道
     a.w += [0x4f12, 0x4f02]                 # sts.l macl,@-r15 ; sts.l mach,@-r15
     a.w += [0x6323, 0x4308]                 # mov r2,r3 ; shll2 r3              (4 d)
     a.lit(0, RECIP)
@@ -68,7 +67,7 @@ def stub(org, rem, original):
     a.w += [0x63f6, 0x62f6]                 # pop r3 ; pop r2
     a.w += [0x2f26]                         # push r2
     a.lit(2, original)
-    a.w += [0x422b, 0x62f6]                 # jmp @r2 ; pop r2 (delay slot)
+    a.w += [0x422b, 0x62f6]                 # jmp @r2 ; pop r2 (遅延スロット / delay slot)
     return a.finish()
 
 

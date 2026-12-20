@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Hardware test for bug candidate #27 (on a drum part, selecting the drum set again, even the same one, or resending
-Use For Rhythm Part puts Assign Mode back to 1, so a saved Assign Mode does not survive User Settings LOAD / Startup =
-User): an SMF for MIDI IN A / USB port A: part 10 (channel 10, Standard set) with Assign Mode 0 (SINGLE, 40 10 14 00);
-in each phase a loud crash cymbal (49) and 0.3 s later a soft one on the same key, three times: as is, after
-program change 1 on channel 10 (the same set again), after Assign Mode 0 is sent again; plus the measurement for a
-recording of it.
+"""バグ候補 #27 の実機の試験 (ドラムパートでドラムセットを選び直す (同じセットでも) か、Use For Rhythm Part を送り直すと
+Assign Mode が 1 に戻るので、保存した Assign Mode が User Settings の LOAD / Startup = User で残らない)。MIDI IN A / USB の
+ポート A 向けの SMF: パート 10 (チャンネル 10、Standard セット) を Assign Mode 0 (SINGLE、40 10 14 00) にする。
+各段で、大きなクラッシュ・シンバル (49) と、0.3 秒後に同じキーで小さな 1 打を 3 回: そのまま、チャンネル 10 に
+プログラム・チェンジ 1 (同じセットをもう一度) の後、Assign Mode 0 を送り直した後。それを録音したものの測り方も付ける。
 
     local/venv/bin/python tools/hwtest/sc8850_hwtest_drumassign.py make OUTDIR
     local/venv/bin/python tools/hwtest/sc8850_hwtest_drumassign.py measure REC.wav [REC2.wav ...]
 
-With SINGLE the soft hit cuts the loud one, so the level 0.1-0.6 s after the soft hit is low; with Assign Mode 1
-(LIMITED-MULTI) the loud tail goes on. Expected from the firmware (0x209f7e, run by the drum-set selection, writes
-Assign Mode 1 unless the tone's flags say 0): phase 1 low, phase 2 high, phase 3 low.
+SINGLE なら小さな打が大きな打を切るので、小さな打の 0.1-0.6 秒後の音量は低い。Assign Mode 1 (LIMITED-MULTI) なら大きな打の
+余韻が続く。ファームから見込む結果 (0x209f7e はドラムセットを選ぶと走り、音色の旗が 0 と言わない限り Assign Mode 1 を書く):
+段 1 は低い、段 2 は高い、段 3 は低い。
 """
 import os
 import sys
@@ -23,7 +22,7 @@ import toolpath  # noqa: E402,F401
 from sc8850_debug_entry import GS_RESET, smf  # noqa: E402
 from sc8850_hwtest_revtime import load_wav  # noqa: E402
 
-PHASES = ('as is (SINGLE)', 'after PC 1 on ch 10 (same set)', 'after Assign Mode 0 resent')
+PHASES = ('そのまま (SINGLE)', 'ch 10 に PC 1 の後 (同じセット)', 'Assign Mode 0 を送り直した後')
 HITS, GAP, START, SOFT = 3, 2.0, 2.0, 0.3
 
 
@@ -58,7 +57,7 @@ def measure(path):
     for k, t in enumerate(times()):
         i = first + int((t - t0 + SOFT + 0.1) * sr)
         s = x[i:i + int(0.5 * sr)]
-        print(f'  {PHASES[k // HITS]:32s} hit {k % HITS + 1}: {20 * np.log10(np.sqrt(np.mean(s ** 2)) + 1e-12):7.1f} dB')
+        print(f'  {PHASES[k // HITS]:32s} 打 {k % HITS + 1}: {20 * np.log10(np.sqrt(np.mean(s ** 2)) + 1e-12):7.1f} dB')
 
 
 def main():

@@ -151,7 +151,7 @@ pb_row:     mov     r9,r0
             mov.b   @(r0,r8),r1             ; 列 1〜7
             extu.b  r1,r1
             shll8   r1
-            shll    r1                      ; bit 6 → bit 15
+            shll    r1                      ; ビット 6 → ビット 15
             add     #16,r0
             mov.b   @(r0,r8),r2             ; 列 8〜14
             extu.b  r2,r2
@@ -163,7 +163,7 @@ pb_row:     mov     r9,r0
             extu.b  r2,r2
             shlr2   r2
             shlr2   r2
-            shlr    r2                      ; bit 6 → bit 1
+            shlr    r2                      ; ビット 6 → ビット 1
             mov     #3,r0
             and     r0,r2
             or      r2,r1                   ; r1 = 16 列 (bit 15 が列 1)

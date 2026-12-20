@@ -1,4 +1,4 @@
-"""build44 image with LSP programs replaced: make_rom.py SRC.bin OUTDIR n=result.json ..."""
+"""LSP のプログラムを差し替えた build44 の像を作る: make_rom.py SRC.bin OUTDIR n=result.json ..."""
 import sys, os, json, struct
 sys.path.insert(0,'tools'); import toolpath; sys.path.insert(0,'tools/custom')
 import sc8850_dcfix_patch as P
@@ -22,7 +22,7 @@ for n in range(P.LSP_COUNT):
     end = max(end, o + 4 * cnt)
 for n, w in rep.items():
     old = progs[n]
-    # keep the stock length when the tail beyond it is zero (the loader zero-fills)
+    # 純正の長さを超えた末尾が 0 なら純正の長さに留める (ローダーが 0 で埋める)
     while len(w) > len(old) and w[-1] == 0:
         w = w[:-1]
     progs[n] = w

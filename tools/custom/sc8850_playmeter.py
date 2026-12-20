@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Play-screen meter bars drawn in one pass (the 16-part screen's level meters).
+"""演奏画面のメーターの棒を 1 回で描く (16 パートの画面のレベルメーター)。
 
-0x29411e(part R4, level R5, peak R6) draws one part's bar: cell = (33 - H) / H with H = word 0x2805ec (1: the cell is
-rows 15-47), x = byte 8 + (part & 15) of the frame buffer row, fill = level * cell / 127 rows up from row 47, the peak
-mark one row at 47 - peak * cell / 127. The original takes three 32-step divisions (internal ROM 0x4a4) and three
-calls of the column writer 0x273f22 (clear 33 rows, fill, peak), all from flash: about 2,000 states a bar, up to 16 bars
-per refresh at 40 refreshes a second.
+0x29411e(パート R4、レベル R5、ピーク R6) は 1 パートの棒を描く: 升 = (33 - H) / H、H = 語 0x2805ec (1 なら升は
+行 15-47)、x = フレームバッファーの行のバイト 8 + (part & 15)、塗りは行 47 から上へ level * 升 / 127 行、ピークの
+印は 47 - peak * 升 / 127 の 1 行。元の処理は 32 段の割り算 (内蔵 ROM 0x4a4) を 3 回と、列を書く処理 0x273f22 を
+3 回 (33 行を消す、塗る、ピーク) 呼び、どれもフラッシュから走る: 棒 1 本で約 2,000 ステート、1 回の描き直しで最大 16 本、
+1 秒に 40 回描き直す。
 
-The replacement looks the two heights up in a 128-entry table and writes the 33 bytes of the column once: 0x7c (dots 1-5)
-where the row is in the fill or is the peak row, 0 elsewhere, exactly what the three passes leave (a negative level: the clear only, as the original). A level above 127,
-a peak outside 0-127 or H != 1 goes to the original code. R8-R14, MACH and MACL are untouched; the LCD dirty word is set
-as 0x273f22 sets it. The first six instructions of 0x29411e become a jump to the stub (the stub's address sits in the
-replaced bytes themselves, at the 4-aligned 0x294124); the stub replays them for the fallback and continues at 0x29412a.
+置き換えは 2 つの高さを 128 項目の表で引き、列の 33 バイトを 1 回で書く: 塗りの中かピークの行なら 0x7c (ドット 1-5)、
+ほかは 0。3 回の書きが残すものとちょうど同じ (レベルが負なら、元と同じく消すだけ)。レベルが 127 を超える、
+ピークが 0-127 の外、H != 1 のときは元のコードへ行く。R8-R14、MACH、MACL には触らない。液晶の書き換えの印の語 (dirty) は
+0x273f22 と同じように立てる。0x29411e の頭の 6 命令は stub への跳びに変える (stub の番地は置き換えた
+バイトの中の、4 にそろった 0x294124 に置く)。stub は元へ戻るときのためにその 6 命令を代わりに実行し、0x29412a へ続く。
 
     local/venv/bin/python tools/custom/sc8850_playmeter.py > patch.txt
 """
@@ -45,20 +45,20 @@ def stub(fast=False):
     a.w += [0x655f, 0x666f]                 # exts.w r5,r5 ; exts.w r6,r6
     a.w += [0xe07f, 0x3507]                 # mov #127,r0 ; cmp/gt r0,r5        level > 127
     a.br(0x89, 'orig')
-    a.w += [0x3606]                         # cmp/hi r0,r6                       peak > 127 or < 0
+    a.w += [0x3606]                         # cmp/hi r0,r6                       peak > 127 または < 0
     a.br(0x89, 'orig')
     a.lit(1, H_WORD)
     a.w += [0x6011, 0x8801]                 # mov.w @r1,r0 ; cmp/eq #1,r0
     a.br(0x8b, 'orig')
     a.lit(1, TABLE)
-    a.w += [0x6063, 0x001c, 0xe22f, 0x3208]  # r0 = peak ; r0 = px[peak] ; r2 = 47 ; r2 -= r0   peak row
+    a.w += [0x6063, 0x001c, 0xe22f, 0x3208]  # r0 = peak ; r0 = px[peak] ; r2 = 47 ; r2 -= r0   ピークの行
     a.w += [0x4511]                         # cmp/pz r5
     a.br(0x8b, 'nofill')
-    a.w += [0x6053, 0x001c, 0xe72f, 0x3708]  # r0 = level ; r0 = px[level] ; r7 = 47 - px      first fill row
+    a.w += [0x6053, 0x001c, 0xe72f, 0x3708]  # r0 = level ; r0 = px[level] ; r7 = 47 - px      塗る最初の行
     a.br(0xa0, 'col')
     a.w += [0x0009]
-    a.label('nofill')                       # level < 0: the original draws neither the fill nor the peak
-    a.w += [0xe730, 0xe230]                 # r7 = 48, r2 = 48: no row reaches them
+    a.label('nofill')                       # level < 0: 元の処理は塗りもピークも描かない
+    a.w += [0xe730, 0xe230]                 # r7 = 48, r2 = 48: どの行も届かない
     a.label('col')
     a.w += [0x6043, 0xc90f, 0x7008]         # r0 = 8 + (part & 15)
     a.lit(3, FB + TOP * 27)
@@ -86,7 +86,7 @@ def stub(fast=False):
         a.w += [0x310c, 0xe000 | FILL, 0x2100]  # mov.b #FILL,@(r1 + r0)
         a.label('done')
         a.lit(1, DIRTY)
-        a.w += [0xe001, 0x2101]                 # LCD dirty
+        a.w += [0xe001, 0x2101]                 # 液晶の書き換えの印 (dirty)
         a.w += [0x000b, 0x0009]                 # rts ; nop
         a.label('orig')
         a.w += [0x2fe6, 0x2fd6, 0x2fc6, 0x2fb6, 0x4f22, 0x4f12]
@@ -95,9 +95,9 @@ def stub(fast=False):
         return a.finish()
     a.w += [0x330c, 0xe40f, 0xe62f]         # r3 = row 15 byte ; r4 = 15 ; r6 = 47
     a.label('row')
-    a.w += [0xe000, 0x3473]                 # r0 = 0 ; cmp/ge r7,r4             row >= first fill row
+    a.w += [0xe000, 0x3473]                 # r0 = 0 ; cmp/ge r7,r4             行 >= 塗る最初の行
     a.br(0x89, 'set')
-    a.w += [0x3420]                         # cmp/eq r2,r4                       row == peak row
+    a.w += [0x3420]                         # cmp/eq r2,r4                       行 == ピークの行
     a.br(0x8b, 'store')
     a.label('set')
     a.w += [0xe000 | FILL]
@@ -105,10 +105,10 @@ def stub(fast=False):
     a.w += [0x2300, 0x731b, 0x7401, 0x3467]  # mov.b r0,@r3 ; r3 += 27 ; r4 += 1 ; cmp/gt r6,r4
     a.br(0x8b, 'row')
     a.lit(1, DIRTY)
-    a.w += [0xe001, 0x2101]                 # LCD dirty
+    a.w += [0xe001, 0x2101]                 # 液晶の書き換えの印 (dirty)
     a.w += [0x000b, 0x0009]                 # rts ; nop
     a.label('orig')
-    a.w += [0x2fe6, 0x2fd6, 0x2fc6, 0x2fb6, 0x4f22, 0x4f12]   # the six replaced instructions
+    a.w += [0x2fe6, 0x2fd6, 0x2fc6, 0x2fb6, 0x4f22, 0x4f12]   # 置き換えた 6 命令
     a.lit(0, CONTINUE)
     a.w += [0x402b, 0x0009]                 # jmp @r0 ; nop
     return a.finish()

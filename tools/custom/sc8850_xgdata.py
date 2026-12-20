@@ -54,15 +54,15 @@ XG_KIT_ROW = 4
 XG_STD_SLOT = 89
 # MU の PC (0 始まり): (名前, 当てるもの)。('slot', n) は今ある通し番号、('kit', k) は新しい通し番号でキット・レコード k
 KITS = {
-    9: ('DarkRKit', ('slot', 91)),        # room kit
-    17: ('RockKit2', ('slot', 92)),       # rock kit
+    9: ('DarkRKit', ('slot', 91)),        # ルーム・キット
+    17: ('RockKit2', ('slot', 92)),       # ロック・キット
     26: ('AnlgKit2', ('kit', 11)),        # TR-808
     27: ('DanceKit', ('kit', 12)),        # DANCE
     28: ('HipHpKit', ('kit', 4)),         # HIP HOP
     29: ('JunglKit', ('kit', 5)),         # JUNGLE
     30: ('ApogeeKt', ('kit', 6)),         # TECHNO
     31: ('PergeeKt', ('kit', 16)),        # TR-909
-    33: ('JazzKit2', ('slot', 95)),       # jazz kit
+    33: ('JazzKit2', ('slot', 95)),       # ジャズ・キット
     41: ('BrshKit2', ('kit', 20)),        # BRUSH 2
 }
 # MSB 126 の行の番号 (sc8850_xgbank.MAP126) → キット・レコード。xg2 だけ

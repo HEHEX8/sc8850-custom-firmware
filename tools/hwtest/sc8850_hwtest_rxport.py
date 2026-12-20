@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Hardware test for bug candidate #26 (sending CHANNEL MSG RX PORT turns a part whose Rx channel is OFF back on at
-channel 1 of that port): an SMF on MIDI IN A (port A) / USB port A: part 1 = Piano 1, three notes on channel 1 in
-each phase: as is, after part 1's Rx channel is set OFF (40 11 02 10), and after CHANNEL MSG RX PORT of block 01
-(part 1) is sent with its current value, port A (00 01 01 00); plus the measurement for a recording of it.
+"""バグ候補 #26 (CHANNEL MSG RX PORT を送ると、受信チャンネルが OFF のパートが、そのポートのチャンネル 1 で
+また入る) の実機の試験: MIDI IN A (ポート A) / USB のポート A への SMF。パート 1 = Piano 1、各段階でチャンネル 1 に音符 3 つ:
+そのまま、パート 1 の受信チャンネルを OFF にした後 (40 11 02 10)、ブロック 01 (パート 1) の CHANNEL MSG RX PORT を
+今の値、ポート A (00 01 01 00) で送った後。それに、その録音の測り。
 
     local/venv/bin/python tools/hwtest/sc8850_hwtest_rxport.py make OUTDIR
     local/venv/bin/python tools/hwtest/sc8850_hwtest_rxport.py measure REC.wav [REC2.wav ...]
 
-Expected from the firmware (0x20ed60: new byte = (old & 0x0F) + port x 16, which drops the OFF value 0x40): phase 1
-sounds, phase 2 is silent, phase 3 sounds again although part 1 was never set back to a channel. Other parts stay off
-channel 1 (they listen on channels 2-16), so phase 2 is silence.
+ファームからの見込み (0x20ed60: 新しいバイト = (古い値 & 0x0F) + ポート x 16。これで OFF の値 0x40 が落ちる): 段階 1 は
+鳴り、段階 2 は無音、段階 3 は、パート 1 をチャンネルに戻していないのにまた鳴る。ほかのパートはチャンネル 1 を
+聞かない (チャンネル 2-16 を聞く) ので、段階 2 は無音になる。
 """
 import os
 import sys
@@ -21,7 +21,7 @@ import toolpath  # noqa: E402,F401
 from sc8850_debug_entry import GS_RESET, smf  # noqa: E402
 from sc8850_hwtest_revtime import load_wav  # noqa: E402
 
-PHASES = ('as is', 'after Rx channel OFF', 'after Rx port A resent')
+PHASES = ('そのまま', '受信チャンネル OFF の後', '受信ポート A を送り直した後')
 NOTES, GAP, START = 3, 1.0, 2.0
 
 
@@ -56,7 +56,7 @@ def measure(path):
     for k, t in enumerate(times()):
         i = first + int((t - t0) * sr)
         s = x[i:i + int(0.5 * sr)]
-        print(f'  {PHASES[k // NOTES]:24s} note {k % NOTES + 1}: {20 * np.log10(np.sqrt(np.mean(s ** 2)) + 1e-12):7.1f} dB')
+        print(f'  {PHASES[k // NOTES]:24s} 音符 {k % NOTES + 1}: {20 * np.log10(np.sqrt(np.mean(s ** 2)) + 1e-12):7.1f} dB')
 
 
 def main():

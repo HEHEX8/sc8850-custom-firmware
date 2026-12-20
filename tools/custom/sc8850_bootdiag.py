@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""Boot-time diagnostics (measurement build, not for everyday use): time stamps of the start-up steps shown on the
-play screen, so the hardware's 3.4 s to the play screen (emulator: 0.45 s) can be split up.
+"""起動の診断 (計測用のビルド、普段使いではない): 起動の段階の時刻を演奏画面に出し、実機で演奏画面まで
+3.4 秒かかるのを (エミュ: 0.45 秒) 分けて見られるようにする。
 
-Clock: the firmware's millisecond counter *(0xfffff004) only runs once the RTOS has started MTU channel 0 (0x2208ee);
-the C start-up before that (including the 32 KB program upload to the USB sub-MCU) runs with interrupts masked. MTU
-channels 1 and 2 and the CMT are unused, so the reset stub makes channel 2 free-run at phi/1024 (28.224 MHz: 36.3 us a
-tick) with channel 1 counting its overflows (cascade), a 32-bit clock from the program's reset entry; the program's
-own TSTR write (OR.B #1) leaves them running.
+時計: ファームのミリ秒の数え *(0xfffff004) は、RTOS が MTU のチャンネル 0 を動かしてから (0x2208ee) しか進まない。
+その前の C の起動 (USB のサブ MCU への 32 KB のプログラムの送り込みを含む) は割り込みを止めて走る。MTU の
+チャンネル 1 と 2 と CMT は使われていないので、リセットの stub がチャンネル 2 を phi/1024 で回しっぱなしにし (28.224 MHz: 1 刻み
+36.3 us)、チャンネル 1 がその桁あふれを数える (cascade)。プログラムのリセットの入口からの 32 ビットの時計になる。プログラム
+自身の TSTR への書き込み (OR.B #1) はそれらを止めない。
 
-Stamps (TCNT1:TCNT2, longs in DRAM 0x107f800, never used by the firmware and cleared at boot before the start-up calls):
-  0-5  the C start-up 0x220db4 after each of its calls: 0x220e48, 0x21f100, internal ROM 0x3674, 0x2761a4 (the sub-MCU
-       program upload with its handshake), 0x275be0, internal ROM 0x21ec (literals 0x220de4-0x220dfc)
-  6    MAIN's initialisation 0x259e30 returned (literal 0x220e38)
-  7    the first LCD flush (literal 0x2748c0, chained in front of whatever it points at)
-After every full play-screen draw (literals 0x28cbc0 message 1 and 0x28cee8 message 3, chained behind whatever they
-point at) two text lines are written with the small font 0x273c74, milliseconds since the reset entry, 4 digits each:
-  dot row 11: upload start (after 0x3674), upload end (after 0x2761a4), start-up end (after 0x21ec), MAIN init done, first flush
-  dot row 48, from column 11 (right of the instrument icon): after 0x220e48, after 0x21f100, after 0x275be0
-Applied on the finished image (tools/custom/sc8850_build_custom.py --diag).
+時刻 (TCNT1:TCNT2。DRAM 0x107f800 の long。ファームは使わず、起動の呼び出しの前に起動時に消す):
+  0-5  C の起動 0x220db4 の、各呼び出しの後: 0x220e48、0x21f100、内蔵 ROM 0x3674、0x2761a4 (サブ MCU への
+       プログラムの送り込みと、そのやり取り)、0x275be0、内蔵 ROM 0x21ec (定数 0x220de4-0x220dfc)
+  6    MAIN の初期化 0x259e30 が戻った (定数 0x220e38)
+  7    最初の液晶への転送 (定数 0x2748c0。それが指すものの前につなぐ)
+演奏画面をまるごと描くたびに (定数 0x28cbc0 のメッセージ 1 と 0x28cee8 のメッセージ 3。それが指すものの後ろに
+つなぐ)、小さなフォント 0x273c74 で 2 行書く。リセットの入口からのミリ秒、それぞれ 4 桁:
+  点の行 11: 送り込みの始め (0x3674 の後)、送り込みの終わり (0x2761a4 の後)、起動の終わり (0x21ec の後)、MAIN の初期化の終わり、最初の転送
+  点の行 48、列 11 から (楽器のアイコンの右): 0x220e48 の後、0x21f100 の後、0x275be0 の後
+仕上がった像に当てる (tools/custom/sc8850_build_custom.py --diag)。
 """
 import os
 import sys
@@ -29,8 +29,8 @@ from sc8850_modedisp import Asm  # noqa: E402
 BASE = 0x200000
 RESET_VECTOR, RESET_ENTRY = 0x200000, 0x220c38
 TSTR, TCR1, TCNT1, TCR2, TCNT2 = 0xffff8240, 0xffff8280, 0xffff8286, 0xffff82a0, 0xffff82a6
-SLOTS = 0x107f800                   # 10 longs
-GATHER = 0x107f830                  # the ten longs of the two lines, in display order
+SLOTS = 0x107f800                   # long 10 個
+GATHER = 0x107f830                  # 2 行の 10 個の long、表示の順
 STARTUP_LITERALS = [0x220de4, 0x220de8, 0x220dec, 0x220df4, 0x220df8, 0x220dfc]
 MAIN_INIT_LITERAL = 0x220e38
 FLUSH_LITERAL = 0x2748c0
@@ -40,13 +40,13 @@ DIRTY = 0x105eeec
 ROM_DIV, ROM_MOD = 0x4a4, 0x650
 TICKS_PER_S = 28224000 // 1024      # 27562.5 -> ms = ticks * 1024 / 28224
 ORG = 0x2b7a00
-LINE1 = [2, 3, 5, 6, 7]             # slot indices: upload start, upload end, start-up end, MAIN init, first flush
-LINE2 = [0, 1, 4]                   # after 0x220e48, 0x21f100, 0x275be0 (right of the instrument icon)
+LINE1 = [2, 3, 5, 6, 7]             # 枠の番号: 送り込みの始め、送り込みの終わり、起動の終わり、MAIN の初期化、最初の転送
+LINE2 = [0, 1, 4]                   # 0x220e48、0x21f100、0x275be0 の後 (楽器のアイコンの右)
 ROWS, COLS = (11, 48), (0, 11)
 
 
 def stamp(a, slot):
-    """r1-r3: TCNT1:TCNT2 -> long at slot."""
+    """r1-r3: TCNT1:TCNT2 -> 枠の long。"""
     a.lit(1, TCNT1)
     a.w += [0x6211, 0x4228]                 # mov.w @r1,r2 ; shll16 r2
     a.lit(1, TCNT2)
@@ -58,9 +58,9 @@ def stamp(a, slot):
 def reset_stub(org):
     a = Asm(org)
     a.lit(1, TCR2)
-    a.w += [0xe007, 0x2100]                 # TCR2 = 7: phi/1024, free-running
+    a.w += [0xe007, 0x2100]                 # TCR2 = 7: phi/1024、回しっぱなし
     a.lit(1, TCR1)
-    a.w += [0x2100]                         # TCR1 = 7: count TCNT2 overflows
+    a.w += [0x2100]                         # TCR1 = 7: TCNT2 の桁あふれを数える
     a.lit(1, TCNT1)
     a.w += [0xe000, 0x2101]                 # TCNT1 = 0
     a.lit(1, TCNT2)
@@ -73,7 +73,7 @@ def reset_stub(org):
 
 
 def wrap_stub(org, target, slot):
-    """Call target (arguments untouched), stamp afterwards, return target's R0."""
+    """行き先を呼び (引数はそのまま)、後で時刻を取り、行き先の R0 を返す。"""
     a = Asm(org)
     a.w += [0x4f22]                         # sts.l pr,@-r15
     a.lit(1, target)
@@ -84,7 +84,7 @@ def wrap_stub(org, target, slot):
 
 
 def flush_stub(org, target, slot):
-    """Stamp once (slot still 0), then the original flush."""
+    """1 回だけ時刻を取り (枠がまだ 0 のとき)、次に元の転送。"""
     a = Asm(org)
     a.lit(1, slot)
     a.w += [0x6212, 0x2228]                 # mov.l @r1,r2 ; tst r2,r2
@@ -115,7 +115,7 @@ def draw_routine(org):
     for k, idx in enumerate(LINE1 + LINE2):
         a.w += [0x5020 | idx, 0x1100 | k]   # mov.l @(4 idx,r2),r0 ; mov.l r0,@(4 k,r1)
     a.lit(9, GATHER)
-    a.w += [0xec00 | ROWS[0], 0xeb00 | COLS[0], 0xee00 | len(LINE1)]   # row, first column, numbers
+    a.w += [0xec00 | ROWS[0], 0xeb00 | COLS[0], 0xee00 | len(LINE1)]   # 行、最初の列、数の個数
     a.br(0xb0, 'line')                      # bsr line
     a.w += [0x0009]
     a.w += [0xec00 | ROWS[1], 0xeb00 | COLS[1], 0xee00 | len(LINE2)]
@@ -124,9 +124,9 @@ def draw_routine(org):
     a.lit(1, DIRTY)
     a.w += [0xe001, 0x2101]
     a.w += [0x68f6, 0x69f6, 0x6af6, 0x6bf6, 0x6cf6, 0x6df6, 0x6ef6, 0x4f26, 0x000b, 0x0009]
-    # line: r9 = longs (advanced), r12 = dot row; r8 = column, r14 = numbers left, r13 = digits left, r11 = divisors
+    # line: r9 = long の並び (進める)、r12 = 点の行。r8 = 列、r14 = 残りの数の個数、r13 = 残りの桁、r11 = 割る数の並び
     a.label('line')
-    a.w += [0x4f22, 0x68b3]                 # sts.l pr ; mov r11,r8 (column); r14 = numbers
+    a.w += [0x4f22, 0x68b3]                 # sts.l pr ; mov r11,r8 (列)。r14 = 数の個数
     a.label('num')
     a.w += [0x6196, 0x4118, 0x4108]         # mov.l @r9+,r1 ; shll8 ; shll2  (ticks * 1024)
     a.lit(0, 28224)
@@ -134,25 +134,25 @@ def draw_routine(org):
     a.w += [0x430b, 0x0009]                 # r0 = ticks * 1024 / 28224 = ms
     a.w += [0x6a03, 0x4a11]                 # mov r0,r10 ; cmp/pz r10
     a.br(0x89, 'pos')
-    a.w += [0x6aab]                         # neg r10,r10   (the emulator's MTU counts down when started at reset; the hardware counts up)
+    a.w += [0x6aab]                         # neg r10,r10   (エミュの MTU はリセットで動かすと下へ数える。実機は上へ数える)
     a.label('pos')
-    a.lit(11, 0xdeadbeef)                   # divisor table (filled below)
+    a.lit(11, 0xdeadbeef)                   # 割る数の表 (下で埋める)
     a.w += [0xed04]                         # mov #4,r13
     a.label('dig')
     a.w += [0x67b5, 0x677d, 0x6073, 0x61a3]  # mov.w @r11+,r7 ; extu.w r7,r7 ; mov r7,r0 ; mov r10,r1
     a.lit(3, ROM_DIV)
-    a.w += [0x430b, 0x0009]                 # r0 = value / divisor
+    a.w += [0x430b, 0x0009]                 # r0 = 値 / 割る数
     a.w += [0x6603, 0x7630]                 # mov r0,r6 ; add #'0',r6
     a.w += [0x6073, 0x61a3]                 # mov r7,r0 ; mov r10,r1
     a.lit(3, ROM_MOD)
-    a.w += [0x430b, 0x0009]                 # r0 = value % divisor
+    a.w += [0x430b, 0x0009]                 # r0 = 値 % 割る数
     a.w += [0x6a03]                         # mov r0,r10
     a.w += [0x6483, 0x65c3]                 # mov r8,r4 ; mov r12,r5
     a.lit(3, DRAW_CHAR)
     a.w += [0x430b, 0x7801]                 # jsr @r3 ; add #1,r8
     a.w += [0x4d10]                         # dt r13
     a.br(0x8b, 'dig')
-    a.w += [0x6483, 0x65c3, 0xe620]         # space
+    a.w += [0x6483, 0x65c3, 0xe620]         # 空白
     a.lit(3, DRAW_CHAR)
     a.w += [0x430b, 0x7801]
     a.w += [0x4e10]                         # dt r14

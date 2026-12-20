@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Panel and LCD helpers for the instrumented SC-8850 emulator (local xptrace): press buttons,
-turn the encoder, capture the LCD as PBM/PNG.
+"""計測用の SC-8850 エミュ (手元の xptrace) のパネルと液晶の補助。ボタンを押し、
+エンコーダーを回し、液晶を PBM/PNG に撮る。
 
     from xp_ui import B, run, pbm, png
     imgs = run([('snap',), ('btn', 'Instrument'), ('snap',)], 'out.png')
 
-B maps button names to the board's Sc8850Button index (also the firmware's key code).
-Environment for xptrace (see local/xptrace/xptrace.cpp): XPTRACE_BOOTBUTTONS=<hex> with
-XPTRACE_BOOTALL=1 and XPTRACE_BOOTSCAN=1 hold keys through power-on (boot ROM key table 0x11a4:
-F2+EDIT+EXIT+MUTE program updater, F3+EDIT+EXIT+MUTE parameter updater, F3+PART<+DEC version,
-F3+PART<+INC test mode with XPTRACE_DIN=1).
+B はボタンの名前を基板の Sc8850Button の番号 (ファームのキーコードでもある) へ引く。
+xptrace の環境変数 (local/xptrace/xptrace.cpp を見る): XPTRACE_BOOTBUTTONS=<hex> を
+XPTRACE_BOOTALL=1、XPTRACE_BOOTSCAN=1 と合わせると、電源投入の間キーを押したままにする (ブート ROM のキーの表 0x11a4:
+F2+EDIT+EXIT+MUTE はプログラムのアップデーター、F3+EDIT+EXIT+MUTE はパラメーターのアップデーター、F3+PART<+DEC は版、
+F3+PART<+INC は試験モード、XPTRACE_DIN=1 と合わせる)。
 """
 import sys, os, subprocess, tempfile, zlib, struct
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -25,7 +25,7 @@ def png(imgs, path, scale=3):
     def ch(t,d): return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
     open(path,'wb').write(b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',w,h,8,0,0,0,0))+ch(b'IDAT',zlib.compress(raw))+ch(b'IEND',b''))
 def run(steps, out, env=None, trace=None):
-    """steps: list of ('btn',name) | ('enc',d) | ('wait',s) | ('snap',) | ('midi',bytes) | raw str"""
+    """steps: ('btn',name) | ('enc',d) | ('wait',s) | ('snap',) | ('midi',bytes) | 生の文字列 の並び"""
     tmp=tempfile.mkdtemp(); lines=['writes 0']; shots=[]
     for st in steps:
         if isinstance(st,str): lines.append(st)
